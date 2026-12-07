@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { isDireksiReviewSubject } from '@/lib/report';
+import { loadManagedOrphans } from '@/lib/orphan-team';
 import { logAuditAsService } from '@/lib/audit/log';
 
 /**
@@ -37,6 +38,11 @@ async function logAcc(actor: { id: string; name: string | null }, via: string, e
   } catch {
     // Pencatatan gagal tak boleh menggagalkan ACC (selaras logHrdAction).
   }
+}
+
+/** Anak buah SPV yang keluar (tanpa koordinator) → tanggung jawab HRD Mode SPV & Direksi. */
+async function isManagedOrphan(employeeId: string): Promise<boolean> {
+  return (await loadManagedOrphans()).some((o) => o.id === employeeId);
 }
 
 export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccResult> {
@@ -79,8 +85,8 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
   // target=SPV & sudah dirilis di server — batas kewenangan nyata, bukan sekadar UI.
   if (me?.role === 'direksi') {
     const admin = createAdminClient();
-    if (!(await isDireksiReviewSubject(employeeId))) {
-      return { ok: false, error: 'Direksi hanya dapat menyetujui laporan SPV / pemimpin tim' };
+    if (!(await isDireksiReviewSubject(employeeId)) && !(await isManagedOrphan(employeeId))) {
+      return { ok: false, error: 'Direksi hanya dapat menyetujui laporan SPV / pemimpin tim, atau pegawai yang SPV-nya sudah keluar' };
     }
     const { data: rep } = await admin.from('final_reports').select('status')
       .eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
@@ -107,7 +113,8 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
     via = 'SPV';
   } else if (me?.role === 'hrd') {
     const { data: t } = await admin.from('employees').select('dept, role, is_external').eq('id', employeeId).maybeSingle();
-    if (!t || !me.dept || t.dept !== me.dept || t.role === 'direksi' || t.is_external) {
+    const own = !!t && !!me.dept && t.dept === me.dept && t.role !== 'direksi' && !t.is_external;
+    if (!own && !(await isManagedOrphan(employeeId))) {
       return { ok: false, error: 'HRD (Mode SPV) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi dan pegawai eksternal.' };
     }
     via = 'HRD (Mode SPV)';

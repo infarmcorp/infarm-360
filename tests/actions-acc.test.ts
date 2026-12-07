@@ -3,6 +3,7 @@ import { makeClient, type MockClient } from './helpers/mock-supabase';
 
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/orphan-team', () => ({ loadManagedOrphans: vi.fn(async () => []) }));
 vi.mock('@/lib/report', () => ({ isDireksiReviewSubject: vi.fn() }));
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';

@@ -26,7 +26,7 @@ const ROLE_LABEL: Record<Role, string> = {
 
 type AdminItem = Item & { section?: string };
 
-function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator: boolean, hrdSections: string[] | null, pageGrants: { section: string; scope: string }[] = [], aiSettings = false, isExternal = false): Section[] {
+function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator: boolean, hrdSections: string[] | null, pageGrants: { section: string; scope: string }[] = [], aiSettings = false, isExternal = false, direksiKpi = false): Section[] {
   // Akses HRD granular (Jalur A, migrasi 0023): hrd_sections NULL/kosong = akses penuh;
   // berisi daftar = hanya bagian tercantum. Item tanpa `section` (mis. Suksesi) selalu tampil.
   const allowSec = (s?: string) => !s || !hrdSections || hrdSections.length === 0 || hrdSections.includes(s);
@@ -129,6 +129,8 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
       title: 'Menu Direksi',
       items: [
         { href: '/admin/dashboard', label: 'Dashboard Organisasi', icon: LayoutDashboard },
+        // Anak buah SPV yang keluar (lib/orphan-team.ts) — hanya selama ada.
+        ...(direksiKpi ? [{ href: '/kpi', label: 'Input KPI Anggota', icon: Target }] : []),
         { href: '/laporan-tim', label: 'Laporan Kinerja Tim', icon: Users },
         { href: '/review-hasil', label: 'Tinjauan Hasil Akhir', icon: ClipboardCheck },
         { href: '/admin/pelanggaran', label: 'Laporan Pelanggaran', icon: Flag },
@@ -179,9 +181,9 @@ const TODO_DOT: Record<TodoTone, string> = {
 const SIDEBAR_COOKIE = 'sidebar_collapsed';
 
 export function AppShell({
-  role, canAdmin, isCoordinator = false, hrdSections = null, pageGrants = [], aiSettings = false, isExternal = false, hrdMode, name, dept, empCode, periodLabel, periodActive, periodDaysLeft, todos, initialCollapsed = false, children,
+  role, canAdmin, isCoordinator = false, hrdSections = null, pageGrants = [], aiSettings = false, isExternal = false, direksiKpi = false, hrdMode, name, dept, empCode, periodLabel, periodActive, periodDaysLeft, todos, initialCollapsed = false, children,
 }: {
-  role: Role; canAdmin: boolean; isCoordinator?: boolean; hrdSections?: string[] | null; pageGrants?: { section: string; scope: string }[]; aiSettings?: boolean; isExternal?: boolean; hrdMode: HrdMode; name: string; dept: string; empCode: string;
+  role: Role; canAdmin: boolean; isCoordinator?: boolean; hrdSections?: string[] | null; pageGrants?: { section: string; scope: string }[]; aiSettings?: boolean; isExternal?: boolean; direksiKpi?: boolean; hrdMode: HrdMode; name: string; dept: string; empCode: string;
   periodLabel: string | null; periodActive: boolean; periodDaysLeft?: number | null;
   todos: TodoItem[]; initialCollapsed?: boolean; children: React.ReactNode;
 }) {
@@ -189,7 +191,7 @@ export function AppShell({
   const [open, setOpen] = useState(false);                        // laci menu (HP)
   const [collapsed, setCollapsed] = useState(initialCollapsed);   // sidebar desktop ditutup
   const [popover, setPopover] = useState<'pages' | 'todos' | null>(null);
-  const sections = menuFor(role, canAdmin, hrdMode, isCoordinator, hrdSections, pageGrants, aiSettings, isExternal);
+  const sections = menuFor(role, canAdmin, hrdMode, isCoordinator, hrdSections, pageGrants, aiSettings, isExternal, direksiKpi);
 
   const isActive = (href: string) => {
     const path = href.split('?')[0];

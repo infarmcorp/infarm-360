@@ -1,3 +1,4 @@
+import { loadOrphanIds } from '@/lib/orphan-team';
 import { createAdminClient, type createClient } from '@/lib/supabase/server';
 import { finalScoreOf, kpiAvgOf, displayedFinalOf } from '@/lib/scoring';
 import { classOf, weightedScore360, effectiveModel, type Groups360, type Model360 } from '@/lib/score360';
@@ -353,7 +354,7 @@ export async function loadTeamReportForHrdSpv(
   if (!isSelf) {
     const { data: me } = await admin.from('employees').select('dept').eq('id', hrdId).maybeSingle();
     const { data: emp } = await admin.from('employees').select('dept, role').eq('id', employeeId).maybeSingle();
-    if (!inSpvDivisionScope(me, emp)) return null; // di luar divisi
+    if (!inSpvDivisionScope(me, emp) && !(await loadOrphanIds()).includes(employeeId)) return null; // di luar divisi & bukan anak buah SPV yang keluar
   }
 
   const { data: fr } = await admin.from('final_reports')
@@ -403,7 +404,8 @@ export async function loadSpvReportForDireksi(
   const { data: actor } = await admin.from('employees').select('role').eq('id', direksiId).maybeSingle();
   if (actor?.role !== 'direksi') return null; // hanya Direksi
 
-  if (!(await isDireksiReviewSubject(employeeId, admin))) return null; // hanya subjek SPV / pemimpin tim
+  // hanya subjek SPV / pemimpin tim, atau anak buah SPV yang keluar
+  if (!(await isDireksiReviewSubject(employeeId, admin)) && !(await loadOrphanIds()).includes(employeeId)) return null;
 
   const { data: fr } = await admin.from('final_reports')
     .select('status').eq('employee_id', employeeId).eq('period_id', period.id).maybeSingle();

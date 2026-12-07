@@ -6,6 +6,7 @@ import { canAdmin, canCoordinate, grantedAccess, employeeInScopes } from '@/lib/
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { CARD, CardTitle, PageTitle } from '@/components/infarm-ui';
 import { TabBar, Tab, TabPanel } from '@/components/tab-nav';
+import { caresForOrphans, deptOrIds, loadManagedOrphans } from '@/lib/orphan-team';
 import { KpiForm } from './kpi-form';
 import { RekapView } from './rekap-view';
 import { RiwayatView } from './riwayat-view';
@@ -36,15 +37,17 @@ export default async function KpiPage({
   const role = me?.role ?? 'employee';
   const admin = canAdmin(me);
   // Koordinator "murni" (grant is_coordinator, bukan SPV/HRD): input KPI HANYA pegawai naungannya.
-  const isCoord = canCoordinate(me) && role !== 'spv' && role !== 'hrd';
+  const isCoord = canCoordinate(me) && role !== 'spv' && role !== 'hrd' && role !== 'direksi';
   const jar = await cookies();
   // Cookie absen = base/SPV (konsisten dgn layout.tsx & app/page.tsx; login mereset ke base).
   const hrdMode = jar.get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
 
   // Input KPI: SPV / HRD-posisi mode-SPV (supervisi tim/divisi) + KOORDINATOR (tim naungannya).
   // Monitoring & Audit KPI (baca semua) untuk pemegang izin HRD (admin) / SPV (tim).
-  // Direksi TIDAK punya akses ke halaman ini (Rekapitulasi Kuartal dihapus untuk Direksi).
-  const canInput = role === 'spv' || (role === 'hrd' && hrdMode === 'spv') || isCoord;
+  // Direksi hanya Input KPI, dan hanya selama ada anak buah SPV yang keluar (lib/orphan-team.ts). `?view=` = jalur grant.
+  const direksiInput = role === 'direksi' && !viewParam && (await loadManagedOrphans()).length > 0;
+  const canInput = role === 'spv' || (role === 'hrd' && hrdMode === 'spv') || isCoord || direksiInput;
+  const inputOnly = isCoord || direksiInput;
   const canAudit = role === 'spv' || admin;
   const canView = canAudit;
   if (!canView && !canInput) {
@@ -129,7 +132,7 @@ export default async function KpiPage({
   // yang butuh scoping baca tim; lihat keputusan "Input saja"). Tab dipaksa 'input' untuknya.
   const allowed = new Set<string>(['input', 'riwayat', 'rekap']);
   const requested = tabParam && allowed.has(tabParam) ? tabParam : null;
-  const tab = isCoord ? 'input' : (requested ?? 'input');
+  const tab = inputOnly ? 'input' : (requested ?? 'input');
 
   // Section (kartu) hanya untuk tampilan TABEL BESAR (Riwayat & Rekap). Input KPI mengatur section-nya
   // sendiri di KpiForm — toolbar filter tanpa kartu, tabel input yang dibungkus kartu.
@@ -147,14 +150,16 @@ export default async function KpiPage({
 
   return (
     <Shell>
-      <PageTitle title={isCoord ? 'Input KPI' : 'Kinerja Tim'}>
-        {isCoord
+      <PageTitle title={inputOnly ? 'Input KPI' : 'Kinerja Tim'}>
+        {direksiInput
+          ? 'Input KPI bulanan untuk pegawai yang SPV-nya sudah keluar.'
+          : isCoord
           ? 'Input KPI bulanan untuk pegawai yang Anda koordinasikan.'
           : 'Input KPI bulanan, riwayat audit, dan rekapitulasi per kuartal anggota tim.'}
       </PageTitle>
 
       {/* Sub-tab disembunyikan untuk koordinator (hanya Input KPI) → isi langsung di kanvas. */}
-      {isCoord ? <div className="mt-5">{content}</div> : (
+      {inputOnly ? <div className="mt-5">{content}</div> : (
         <>
           <TabBar>
             <Tab href="/kpi?tab=input" active={tab === 'input'} icon={PencilLine}>Input KPI</Tab>
@@ -204,6 +209,7 @@ function Panel({ title, icon, children }: { title: string; icon: LucideIcon; chi
  *  - SPV       → anggota tim (RLS is_my_member) + dirinya, KECUALI pegawai berkoordinator
  *    (itu diinput koordinatornya) — dikeluarkan dari daftar (paritas dgn alur ACC).
  *  - HRD mode-SPV → pegawai DIVISINYA, juga KECUALI pegawai berkoordinator (paritas UX).
+ *    HRD mode-SPV & Direksi → + anak buah SPV yang keluar (lib/orphan-team.ts).
  *  - Koordinator → HANYA pegawai di coordinator_team_members-nya. Koordinator = pegawai biasa
  *    di RLS → baca lewat service_role (RLS blokir baca KPI/tim); tulis lewat cabang koordinator
  *    di saveKpiScores (juga service_role, berlingkup).
@@ -255,11 +261,17 @@ async function InputTab({
         .in('id', ids).eq('is_external', false);
       return inputable(data);
     }
+    const orphanIds = caresForOrphans(role) ? (await loadManagedOrphans()).map((o) => o.id) : [];
+    if (role === 'direksi') {
+      if (!orphanIds.length) return [];
+      const { data } = await svc.from('employees').select(EMP_COLS).in('id', orphanIds);
+      return inputable(data);
+    }
     if (role === 'hrd') {
       const { data: me } = await supabase.from('employees').select('dept').eq('id', userId).maybeSingle();
       const { data } = await supabase
         .from('employees').select(EMP_COLS)
-        .eq('dept', me?.dept ?? '__none__').neq('role', 'direksi').eq('is_external', false);
+        .or(deptOrIds(me?.dept ?? '__none__', orphanIds)).neq('role', 'direksi').eq('is_external', false);
       return excludeCoordinated(inputable(data));
     }
     const { data: teamRows } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', userId);

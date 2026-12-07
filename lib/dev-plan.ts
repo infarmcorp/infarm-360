@@ -16,7 +16,7 @@ import type { DevPlanStatus } from '@/lib/database.types';
  * Isi hanya bisa diubah di draft/revision — persetujuan selalu atas isi yang sama dengan yang dibaca.
  */
 
-export type SupervisorKind = 'none' | 'direksi' | 'coordinator' | 'spv' | 'hrd';
+export type SupervisorKind = 'none' | 'direksi' | 'coordinator' | 'spv' | 'caretaker' | 'hrd';
 /**
  * Atasan yang berkomentar & menyetujui. `ids` = pegawai yang boleh bertindak (kosong untuk direksi/hrd: siapa pun
  * berperan itu); `viewerIds` = SPV dari pegawai berkoordinator (hanya melihat, paritas aturan ACC/KPI).
@@ -29,7 +29,8 @@ export type SupervisorInfo = { kind: SupervisorKind; ids: string[]; viewerIds: s
  *  2. SPV, atau pegawai/HRD yang memimpin tim SPV → Direksi.
  *  3. Anggota tim koordinator → koordinatornya (SPV-nya hanya melihat).
  *  4. Anggota tim SPV (termasuk koordinator, dan tim HRD Mode SPV) → SPV-nya.
- *  5. Selain itu → HRD (posisi HRD, Mode Admin).
+ *  5. Semua SPV-nya sudah nonaktif → HRD posisi (Mode SPV) atau Direksi (`caretaker`, keputusan pemilik 2026-12-07).
+ *  6. Selain itu → HRD (posisi HRD, Mode Admin).
  * Pegawai tak pernah menjadi atasan dirinya sendiri.
  */
 export function resolveSupervisor(input: {
@@ -38,6 +39,8 @@ export function resolveSupervisor(input: {
   leadsTeam: boolean;
   coordinatorIds: string[];
   spvIds: string[];
+  /** Punya SPV, tetapi semuanya sudah nonaktif. */
+  spvLeft?: boolean;
 }): SupervisorInfo {
   const notSelf = (ids: string[]) => [...new Set(ids)].filter((id) => id !== input.employeeId);
   if (input.role === 'direksi') return { kind: 'none', ids: [], viewerIds: [] };
@@ -46,6 +49,7 @@ export function resolveSupervisor(input: {
   const spvs = notSelf(input.spvIds);
   if (coords.length) return { kind: 'coordinator', ids: coords, viewerIds: spvs };
   if (spvs.length) return { kind: 'spv', ids: spvs, viewerIds: [] };
+  if (input.spvLeft) return { kind: 'caretaker', ids: [], viewerIds: [] };
   return { kind: 'hrd', ids: [], viewerIds: [] };
 }
 
@@ -74,6 +78,7 @@ export function canActAsSupervisor(info: SupervisorInfo, actor: PlanActor | null
     case 'direksi': return actor.role === 'direksi';
     case 'coordinator':
     case 'spv': return info.ids.includes(actor.id) && !inAdminView(actor, mode); // atasan SPV/Koordinator hanya di Mode SPV
+    case 'caretaker': return actor.role === 'direksi' || (actor.role === 'hrd' && !inAdminView(actor, mode));
     case 'hrd': return canHrdSign(actor, mode);
     default: return false;
   }
@@ -152,7 +157,7 @@ export function planStatusLabel(status: DevPlanStatus | null, ownerRole: string 
 }
 
 export const SUPERVISOR_KIND_LABEL: Record<SupervisorKind, string> = {
-  none: '—', direksi: 'Direksi', coordinator: 'Koordinator', spv: 'SPV', hrd: 'HRD',
+  none: '—', direksi: 'Direksi', coordinator: 'Koordinator', spv: 'SPV', caretaker: 'SPV HRD / Direksi', hrd: 'HRD',
 };
 
 /** "Q3 2026" → "Q4 2026"; "Q4 2026" → "Q1 2027". Label lain → "setelah <label>". */

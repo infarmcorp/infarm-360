@@ -2,6 +2,7 @@ import { createAdminClient, type createClient } from '@/lib/supabase/server';
 import { finalScoreOf, kpiAvgOf, hasScoreDrift } from '@/lib/scoring';
 import { fetchAllPaged, fetchAllByIds } from '@/lib/supabase/paginate';
 import { canActAsSupervisor, canHrdSign, planTitle } from '@/lib/dev-plan';
+import { caresForOrphans, loadManagedOrphans } from '@/lib/orphan-team';
 import { loadSupervisorResolver } from '@/lib/dev-plan-server';
 
 /**
@@ -31,7 +32,7 @@ export async function getTodos(
       assesses && ap.has_360 && ap.form_open ? countAssessPending(supabase, ap.id, userId) : Promise.resolve(0),
       assesses && ap.has_360 ? myRequestNews(supabase, ap.id, userId) : Promise.resolve({ ajuanToDo: 0, decided: 0 }),
       (role === 'employee' || role === 'spv') ? countReportReady(supabase, ap.id, userId) : Promise.resolve(0),
-      isSpvLike ? countKpiMissing(supabase, ap.id, userId) : Promise.resolve(null),
+      isSpvLike || role === 'direksi' ? countKpiMissing(supabase, ap.id, userId, role) : Promise.resolve(null),
       role === 'hrd' && hrdMode === 'admin' ? hrdAdminTodos(supabase, ap.id, ap.has_360) : Promise.resolve([]),
       role === 'direksi' ? direksiSuksesi(supabase) : Promise.resolve([]),
     ]);
@@ -101,9 +102,11 @@ async function countReportReady(supabase: SB, periodId: string, userId: string):
 }
 
 /** Anggota tim SPV yang belum punya skor KPI di bulan TERAKHIR periode aktif. */
-async function countKpiMissing(supabase: SB, periodId: string, userId: string): Promise<{ missing: number; ym: string } | null> {
+async function countKpiMissing(supabase: SB, periodId: string, userId: string, role: Role): Promise<{ missing: number; ym: string } | null> {
   const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', userId);
-  const ids = (team ?? []).map((t) => t.employee_id);
+  // HRD Mode SPV & Direksi: + anak buah SPV yang keluar.
+  const orphans = caresForOrphans(role) ? (await loadManagedOrphans()).filter((o) => o.isActive && o.id !== userId).map((o) => o.id) : [];
+  const ids = [...new Set([...(team ?? []).map((t) => t.employee_id), ...orphans])];
   if (!ids.length) return null;
   const { data: months } = await supabase.from('period_months').select('ym').eq('period_id', periodId).order('ym', { ascending: false }).limit(1);
   const ym = months?.[0]?.ym;

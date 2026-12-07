@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { ClipboardCheck } from 'lucide-react';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { playerClassOf, finalScoreOf, displayedFinalOf } from '@/lib/scoring';
+import { deptOrIds, loadManagedOrphans, loadOrphanIds } from '@/lib/orphan-team';
 import { trendOf } from '@/lib/trend';
 import { scoreMaps, companyAverages, teamAverages } from '@/lib/team-metrics';
 import { TeamTable, type TeamRow } from './team-table';
@@ -76,9 +77,9 @@ export default async function LaporanTimPage({
   // disaring belakangan kecuali punya laporan di periode (pegawai resign tetap bisa ditinjau).
   let members: { id: string; name: string; dept: string | null; is_active: boolean }[] = [];
   if (me.role === 'hrd') {
-    // HRD mode-SPV: pegawai sedivisinya sendiri (kecuali Direksi & diri sendiri).
+    // HRD mode-SPV: pegawai sedivisinya sendiri + anak buah SPV yang keluar (kecuali Direksi & diri sendiri).
     const { data } = await supabase.from('employees')
-      .select('id, name, dept, is_active').eq('dept', me.dept ?? '__none__').neq('role', 'direksi').neq('id', user.id).eq('is_external', false);
+      .select('id, name, dept, is_active').or(deptOrIds(me.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').neq('id', user.id).eq('is_external', false);
     members = data ?? [];
   } else {
     const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', user.id);
@@ -202,7 +203,12 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
     admin.from('spv_team_members').select('spv_id'),
   ]);
   const leaderIds = new Set((tm ?? []).map((t) => t.spv_id));
-  const list = (cands ?? []).filter((e) => e.role === 'spv' || leaderIds.has(e.id));
+  // + anak buah SPV yang keluar; yang berkoordinator hanya dilihat (persetujuan tetap di koordinatornya).
+  const [orphans, managed] = await Promise.all([loadOrphanIds(), loadManagedOrphans()]);
+  const orphanSet = new Set(orphans);
+  const managedSet = new Set(managed.map((o) => o.id));
+  const isLeader = (e: { id: string; role: string }) => e.role === 'spv' || leaderIds.has(e.id);
+  const list = (cands ?? []).filter((e) => isLeader(e) || orphanSet.has(e.id));
   const ids = list.map((e) => e.id);
   const { data: reports } = ids.length
     ? await admin.from('final_reports').select('employee_id, status, spv_acc, final_score')
@@ -220,6 +226,7 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
     const kpiAvg = kpiBy.get(e.id) ?? null;
     const s360 = s360By.get(e.id) ?? null;
     const kpiMonths = (monthlyBy.get(e.id) ?? []).slice(0, 3);
+    const mayAcc = isLeader(e) || managedSet.has(e.id);
     return {
       id: e.id, name: e.name, dept: e.dept,
       kpiAvg, s360,
@@ -229,7 +236,8 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
       kpiMonths,
       status, hasReport: !!rep, spvAcc: !!rep?.spv_acc, isSelf: false,
       detailOpen: canOpenDetail(status),
-      canAcc: periodActive && (status === 'in_review' || status === 'finalized'),
+      accReadonly: !mayAcc,
+      canAcc: periodActive && mayAcc && (status === 'in_review' || status === 'finalized'),
       accLocked: !periodActive,
     };
   })
@@ -243,7 +251,7 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
     <Shell>
       <PageTitle title="Laporan Kinerja Tim">
         {periodActive
-          ? <>Periode aktif: <span className="font-semibold text-ink">{ap.label}</span> · tinjau &amp; beri ACC laporan hasil akhir para Supervisor (SPV).</>
+          ? <>Periode aktif: <span className="font-semibold text-ink">{ap.label}</span> · tinjau &amp; beri ACC laporan hasil akhir para Supervisor (SPV){list.some((e) => !isLeader(e)) && ' dan pegawai yang SPV-nya sudah keluar'}.</>
           : <>Meninjau periode lampau: <span className="font-semibold text-ink">{ap.label}</span> · lihat-saja.</>}
       </PageTitle>
       <div className="mb-4"><PeriodFilter periods={periods} current={ap.id} basePath="/laporan-tim" /></div>

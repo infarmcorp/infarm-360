@@ -13,7 +13,7 @@ Peran (`employees.role`, logika di `lib/auth/roles.ts`):
 - **HRD Admin** — **izin** (`is_hrd_admin`), bukan posisi. Cek via `canAdmin()`/`canSection()` atau RLS
   `is_hrd()` (= `role='hrd' OR is_hrd_admin`), **jangan** `role === 'hrd'` mentah. Mode ganda: cookie
   `hrd_mode` = `admin` | `spv` (base); **default login = base**.
-- **Direksi** — Dashboard Organisasi, ACC suksesi, ACC laporan **SPV saja** (laporan non-SPV ditolak),
+- **Direksi** — Dashboard Organisasi, ACC suksesi, ACC laporan **SPV** dan anak buah SPV yang keluar (laporan lain ditolak),
   Tinjauan Hasil Akhir (read-only).
 - Tambahan sebagai **izin**, bukan peran baru: **Koordinator** (`is_coordinator` + `coordinator_team_members`)
   dan **grant halaman berlingkup** (`page_grants`).
@@ -184,11 +184,15 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Paritas yang sama berlaku ke jalur grant halaman.
 - Pegawai berkoordinator: ACC & input KPI oleh **koordinator**; SPV/HRD Mode-SPV hanya lihat status.
   Koordinator dinonaktifkan → baris `coordinator_team_members`-nya dihapus (anggota kembali ke SPV; pemilik 2026-11-09).
+- **SPV nonaktif → anak buahnya (termasuk koordinator) diurus HRD posisi Mode SPV & Direksi** (pemilik 2026-12-07,
+  `lib/orphan-team.ts`): KPI, ACC, detail laporan, Rencana Pengembangan (`caretaker`). Diturunkan dari data — jangan hapus
+  `spv_team_members` saat SPV dinonaktifkan. Pegawai berkoordinator tetap wewenang koordinatornya. Direksi punya Input KPI
+  hanya selama ada pegawai seperti ini (menu `direksiKpi`).
 - Aktif/nonaktif pegawai (`setEmployeeActive`) hanya mengubah pemetaan periode yang **belum berakhir** per tanggal aksi;
   aktif kembali tidak menghidupkan pasangan hasil permohonan hapus yang disetujui (`lib/employee-activation.ts`).
 - **ACC (`setSpvAcc`) lingkupnya ditegakkan server** lalu ditulis via service_role (RLS tak cukup: `hrd_can('laporan')`
   lolos untuk laporan siapa pun): tak ada yang meng-ACC laporannya sendiri (+ trigger 0049); SPV = `spv_team_members`;
-  HRD posisi = sedivisi (bukan Direksi/eksternal), juga HRD tanpa bagian Laporan (paritas). Log ACC dicatat app.
+  HRD posisi = sedivisi (bukan Direksi/eksternal) + anak buah SPV yang keluar, juga HRD tanpa bagian Laporan (paritas). Log ACC dicatat app.
 - **Riwayat laporan = bukti** (2026-10-16): perubahan ACC/status/Skor Akhir `final_reports` dicatat trigger DB ke
   `final_report_history` (0052) — jangan tulis tabel itu dari app; jalur baru yang menulis `final_reports` otomatis tercatat.
 - Izin HRD Admin (`is_hrd_admin`) hanya boleh diberikan ke pegawai divisi **HRD-GA** (`isHrdDept`); pencabutan

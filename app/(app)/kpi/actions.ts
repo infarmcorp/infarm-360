@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { rpcMissing } from '@/lib/supabase/rpc';
 import { finalLockErrorForMonths } from '@/lib/final-lock';
+import { loadManagedOrphans } from '@/lib/orphan-team';
 
 /**
  * Input KPI bulanan (peran SPV). PANDUAN: "Pengisian Manual Apps".
@@ -32,11 +33,15 @@ async function assertKpiScope(svc: Svc, me: Me, userId: string, empIds: string[]
     const { data, error } = await svc.from('employees').select('id, dept, role').in('id', empIds);
     if (error) return 'Gagal memeriksa divisi pegawai: ' + error.message;
     const byId = new Map((data ?? []).map((e) => [e.id, e]));
-    const ok = empIds.every((id) => {
+    const outside = empIds.filter((id) => {
       const e = byId.get(id);
-      return !!e && (id === userId || (e.dept === me.dept && e.role !== 'direksi'));
+      return !(e && (id === userId || (e.dept === me.dept && e.role !== 'direksi')));
     });
-    return ok ? null : 'Sebagian pegawai berada di luar divisi Anda.';
+    // Di luar divisi: hanya anak buah SPV yang keluar (lib/orphan-team.ts).
+    return await allManagedOrphans(outside) ? null : 'Sebagian pegawai berada di luar divisi Anda.';
+  }
+  if (me?.role === 'direksi') {
+    return await allManagedOrphans(empIds) ? null : 'Direksi hanya dapat mengisi KPI pegawai yang SPV-nya sudah keluar.';
   }
   if (me?.role !== 'spv') return 'Hanya SPV, Koordinator, atau HRD (Mode SPV) yang dapat mengubah KPI.';
   const { data: team, error } = await svc.from('spv_team_members')
@@ -44,6 +49,12 @@ async function assertKpiScope(svc: Svc, me: Me, userId: string, empIds: string[]
   if (error) return 'Gagal memeriksa tim: ' + error.message;
   const allowed = new Set([userId, ...(team ?? []).map((t) => t.employee_id)]); // tim + diri sendiri (0008)
   return empIds.every((id) => allowed.has(id)) ? null : 'Sebagian pegawai berada di luar tim Anda.';
+}
+
+async function allManagedOrphans(ids: string[]): Promise<boolean> {
+  if (ids.length === 0) return true;
+  const managed = new Set((await loadManagedOrphans()).map((o) => o.id));
+  return ids.every((id) => managed.has(id));
 }
 
 // Fungsi DB belum ada (migrasi 0042 belum diterapkan) → pakai jalur lama 2-langkah via service_role (rpcMissing).

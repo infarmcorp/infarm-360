@@ -15,7 +15,7 @@ export type PlanItemRow = Database['public']['Tables']['development_plan_items']
 
 /**
  * Pemeta atasan untuk banyak pegawai sekaligus (satu kali baca tabel tim). Atasan (SPV/koordinator) yang sudah
- * NONAKTIF dilewati → rencana jatuh ke tingkat berikutnya (koordinator → SPV → HRD), agar tak tertahan di
+ * NONAKTIF dilewati → rencana jatuh ke tingkat berikutnya (koordinator → SPV → SPV HRD/Direksi), agar tak tertahan di
  * "Menunggu Atasan" pada orang yang tak bisa login lagi. Keanggotaan tim sengaja tak dihapus saat SPV dinonaktifkan.
  */
 export async function loadSupervisorResolver(admin: SB): Promise<(emp: { id: string; role: string | null }) => SupervisorInfo> {
@@ -30,6 +30,7 @@ export async function loadSupervisorResolver(admin: SB): Promise<(emp: { id: str
   const active = new Set(activeRows.map((r) => r.id));
   const leads = new Set(spvRows.map((r) => r.spv_id));
   const spvBy = new Map<string, string[]>();
+  const hadSpv = new Set(spvRows.filter((r) => r.spv_id !== r.employee_id).map((r) => r.employee_id));
   for (const r of spvRows) {
     if (!active.has(r.spv_id)) continue;
     spvBy.set(r.employee_id, [...(spvBy.get(r.employee_id) ?? []), r.spv_id]);
@@ -42,6 +43,7 @@ export async function loadSupervisorResolver(admin: SB): Promise<(emp: { id: str
   return (emp) => resolveSupervisor({
     employeeId: emp.id, role: emp.role, leadsTeam: leads.has(emp.id),
     coordinatorIds: coordBy.get(emp.id) ?? [], spvIds: spvBy.get(emp.id) ?? [],
+    spvLeft: hadSpv.has(emp.id), // hanya dipakai bila tak ada SPV aktif
   });
 }
 

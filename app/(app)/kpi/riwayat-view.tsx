@@ -1,4 +1,5 @@
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
 import { formatDateTimeWib } from '@/lib/datetime';
 import { RiwayatList, type FlatAudit } from './riwayat-list';
 
@@ -61,7 +62,7 @@ export async function RiwayatView({
   } else if (role === 'hrd') {
     const { data: me } = await supabase.from('employees').select('dept').eq('id', userId).maybeSingle();
     const { data } = await supabase.from('employees').select('id, name, dept')
-      .eq('dept', me?.dept ?? '__none__').neq('role', 'direksi').eq('is_external', false);
+      .or(deptOrIds(me?.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').eq('is_external', false);
     empRows = data ?? [];
   } else {
     const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', userId);

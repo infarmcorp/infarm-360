@@ -6,6 +6,7 @@ import { makeClient, type MockClient, type QResult } from './helpers/mock-supaba
 // anggota timnya; disimpan via service_role (HRD tanpa akses bagian Laporan tetap bisa — paritas SPV).
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
+vi.mock('@/lib/orphan-team', () => ({ loadManagedOrphans: vi.fn(async () => []) }));
 vi.mock('@/lib/report', () => ({ isDireksiReviewSubject: vi.fn(async () => true) }));
 vi.mock('@/lib/audit/log', () => ({ logAuditAsService: vi.fn(async () => {}) }));
 

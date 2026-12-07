@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { canAdmin, canCoordinate } from '@/lib/auth/roles';
 import { finalScoreOf, kpiAvgOf, displayedFinalOf, playerClassOf } from '@/lib/scoring';
+import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
 import { trendOf } from '@/lib/trend';
 import { scoreMaps, companyAverages, teamAverages } from '@/lib/team-metrics';
 import { TeamTable, type TeamRow } from '@/app/(app)/laporan-tim/team-table';
@@ -84,7 +85,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
     empRows = data ?? [];
   } else {
     const { data } = await supabase.from('employees').select('id, name, nickname, dept, is_active')
-      .eq('dept', me?.dept ?? '__none__').neq('role', 'direksi').eq('is_external', false);
+      .or(deptOrIds(me?.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').eq('is_external', false);
     empRows = data ?? [];
   }
   if (empRows.length === 0) {

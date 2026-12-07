@@ -6,6 +6,16 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ---
 
+## Desember 2026
+
+### 2026-12-07 — SPV keluar: anak buahnya menjadi tanggung jawab SPV HRD dan Direksi (di `dev`, belum dirilis)
+- Sebelumnya, bila SPV dinonaktifkan tanpa pengganti, tidak ada yang bisa mengisi KPI atau menyetujui laporan anak buahnya.
+- Keputusan pemilik: koordinator keluar → anggotanya kembali ke SPV (sudah berlaku); **SPV keluar → anak buahnya,
+  termasuk koordinator, diurus SPV HRD dan Direksi**. Keduanya setara; salah satu cukup. Anggota berkoordinator tetap diurus
+  koordinatornya.
+- Berlaku otomatis, juga untuk SPV yang sudah lebih dulu dinonaktifkan, dan berakhir sendiri begitu SPV baru dipilih. Tanpa
+  perubahan database.
+
 ## November 2026
 
 ### 2026-11-25 — Pemilih Periode laporan di Rencana Pengembangan dibatasi empat tombol (di `dev`)

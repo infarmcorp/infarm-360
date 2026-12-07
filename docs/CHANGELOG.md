@@ -8,6 +8,17 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-07 — Pemeriksaan keamanan: aturan di layar ditegakkan juga di server (di `dev`, belum dirilis)
+- **Data dasar tidak lagi terbaca tanpa login.** Daftar pegawai (nama, divisi, jabatan, status), periode, dan soal penilaian
+  bisa diambil langsung dari database tanpa masuk ke aplikasi. Nilai, komentar, dan laporan tidak ikut terbuka.
+- **Akun yang dinonaktifkan langsung kehilangan akses**, tidak menunggu sesinya habis, dan akun dikunci lebih dulu sebelum
+  langkah lain yang bisa gagal.
+- **Skor 360° sendiri** baru bisa dibaca setelah laporan Final, juga lewat jalur teknis.
+- **Pegawai berkoordinator:** KPI-nya kini ditolak server bila diisi HRD (dulu hanya disembunyikan dari daftar). Persetujuan
+  SPV/HRD juga tidak lagi lolos bila pegawai itu punya dua koordinator.
+- **Usulan Promosi & Suksesi** yang sudah diputuskan Direksi benar-benar terkunci.
+- Butuh perubahan database 0066.
+
 ### 2026-12-07 — SPV keluar: anak buahnya menjadi tanggung jawab SPV HRD dan Direksi (rilis 2026-12-07)
 - Sebelumnya, bila SPV dinonaktifkan tanpa pengganti, tidak ada yang bisa mengisi KPI atau menyetujui laporan anak buahnya.
 - Keputusan pemilik: koordinator keluar → anggotanya kembali ke SPV (sudah berlaku); **SPV keluar → anak buahnya,

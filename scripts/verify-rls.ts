@@ -545,6 +545,23 @@ async function main() {
       }
     }
 
+    console.log('\n== TANPA LOGIN & AKUN NONAKTIF (0066) ==');
+    {
+      const anon = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
+      for (const t of ['employees', 'periods', 'culture_aspects', 'indicators', 'qualitative_questions', 'weight_schemes']) {
+        const { data, error } = await anon.from(t).select('*').limit(1);
+        check(`Tanpa login BACA ${t} DITOLAK [0066]`, !!error || (data?.length ?? 0) === 0);
+      }
+      const x = await loginAs(FIX.HRD.email);
+      const seen = async () => (await x.from('employees').select('id').limit(1)).data?.length ?? 0;
+      check('Pegawai aktif BACA direktori DIIZINKAN (kontrol positif) [0066]', (await seen()) === 1);
+      await admin.from('employees').update({ is_active: false }).eq('id', id.HRD);
+      check('Akun dinonaktifkan (sesi masih terbuka) BACA direktori DITOLAK [0066]', (await seen()) === 0);
+      check('Akun HRD dinonaktifkan BACA penilaian DITOLAK [0066]', (await asmtVisible(x)) === 0);
+      await admin.from('employees').update({ is_active: true }).eq('id', id.HRD);
+      await x.auth.signOut();
+    }
+
     console.log(`\n== HASIL: ${pass} lolos, ${fail} gagal ==`);
   } finally {
     await cleanup();

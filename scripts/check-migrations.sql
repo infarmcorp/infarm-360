@@ -77,7 +77,8 @@ select * from (values
   ('0062', 'kolom outside_mapping_notes.reporter_ref & status (tindak lanjut laporkan pelanggaran)', exists(select 1 from information_schema.columns where table_name='outside_mapping_notes' and column_name='reporter_ref') and exists(select 1 from information_schema.columns where table_name='outside_mapping_notes' and column_name='status')),
   ('0063', 'kolom periods.pa_pdf (pengaturan PDF Pegawai)', exists(select 1 from information_schema.columns where table_name='periods' and column_name='pa_pdf')),
   ('0064', 'kolom ai_settings.rules_prompt & notes_prompt (Pengaturan AI — eksperimen dev)', exists(select 1 from information_schema.columns where table_name='ai_settings' and column_name='rules_prompt')),
-  ('0065', 'kolom employees.coordinator_area (bidang koordinator)', exists(select 1 from information_schema.columns where table_name='employees' and column_name='coordinator_area'))
+  ('0065', 'kolom employees.coordinator_area (bidang koordinator)', exists(select 1 from information_schema.columns where table_name='employees' and column_name='coordinator_area')),
+  ('0066', 'fungsi is_active_user (baca wajib login pegawai aktif)', exists(select 1 from pg_proc where proname='is_active_user'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

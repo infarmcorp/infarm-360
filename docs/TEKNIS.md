@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0065](#6-daftar-migrasi-00010065)
+6. [Daftar migrasi 0001–0066](#6-daftar-migrasi-00010066)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -470,7 +470,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
   Judul = kuartal sesudahnya (`planTitle`: laporan Q3 → "Rencana Pengembangan Q4").
 - **Atasan** (`resolveSupervisor`, `lib/dev-plan.ts`): Direksi → tanpa atasan (tanpa alur, label "Tersimpan") · SPV /
   pemimpin tim `spv_team_members` → Direksi · anggota `coordinator_team_members` → koordinator (SPV-nya
-  `viewerIds`, lihat saja) · anggota `spv_team_members` → SPV (termasuk HRD Mode SPV) · lainnya → HRD. Dihitung ulang
+  `viewerIds`, lihat saja) · anggota `spv_team_members` → SPV (termasuk HRD Mode SPV) · semua SPV-nya nonaktif → `caretaker` (Direksi atau HRD posisi di luar Mode Admin; `lib/orphan-team.ts`) · lainnya → HRD. Dihitung ulang
   saat dibuka. Tak ada yang bertindak atas rencananya sendiri sebagai atasan.
 - **Tulis** hanya `app/(app)/pengembangan/actions.ts` (Zod + service_role; tabel tanpa policy tulis): `saveMyPlan`
   (isi hanya di draft/revision; sisip baru dulu lalu hapus lama), `submitMyPlan` (= persetujuan pegawai; semua
@@ -487,7 +487,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
   hanya rencana SPV / pemimpin tim `spv_team_members`, bukan Direksi — sama dengan `resolveSupervisor` kind `direksi`);
   atasan & SPV-pengamat via service_role setelah `canViewPlan`. Halaman: `/pengembangan` (Rencana Saya / Tim Saya),
   `/pengembangan/[employeeId]`, `/admin/pengembangan` (pantauan HRD saja; Direksi dicabut 2026-11-11 — `canViewPlan`
-  Direksi = rencana sendiri + yang ia atasi). Aturan baca Direksi di app & RLS wajib sinkron. Tugas & Notifikasi: `devPlanTodos` (`lib/todos/compute.ts`).
+  Direksi = rencana sendiri + yang ia atasi). RLS Direksi tak boleh lebih longgar dari app (rencana `caretaker` dibaca lewat service_role, tak ada di RLS). Tugas & Notifikasi: `devPlanTodos` (`lib/todos/compute.ts`).
 - **Tahap 2 (0056) — catatan sesi** `development_plan_sessions` (`kind` `one_on_one` | `hrd_monthly`, tanggal, catatan,
   `overall_status`, `item_progress` jsonb divalidasi Zod, `employee_note`). Hanya untuk rencana `agreed` & bukan Direksi
   (`sessionsOpen`), selama periode terbuka. 1-on-1 dicatat atasan (`canRecordSession` = `canActAsSupervisor`, termasuk
@@ -504,7 +504,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 
 ---
 
-## 6. Daftar migrasi 0001–0065
+## 6. Daftar migrasi 0001–0066
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -573,6 +573,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0063 | PDF Pegawai: kolom `periods.pa_pdf` (jsonb `{reportDate, tenggat[4]}`) — tanggal laporan & tenggat tindak lanjut per periode. Ditulis hanya `savePaPdfSettings` (HRD Mode Admin, service_role). Tanpa kolom → bawaan dari `end_date` (`lib/pa-pdf.ts`), simpan "belum aktif". **Staging lalu production** |
 | 0064 | **Eksperimen dev** — kolom `ai_settings.rules_prompt` (aturan umum Prompt PA v2.0, ditempel di depan semua prompt via `composePrompt`) & `notes_prompt` (Kesimpulan + Masukan Lain, `kind: notes`). Null = bawaan `lib/ai/summary-prompt.ts`. Tanpa kolom → `promptsReady=false`, keduanya bawaan & read-only. Cukup di staging; production saat fitur dirilis |
 | 0065 | Bidang Koordinator: kolom `employees.coordinator_area` (teks 1–60, null = tanpa bidang) — keterangan di Manajemen Akses (§5). Ditulis hanya `setCoordinatorArea` (HRD penuh). Tanpa kolom → bidang "belum aktif". **Staging lalu production** |
+| 0066 | Pengetatan audit 2026-12-07: baca `employees`/`periods`/pertanyaan/bobot wajib login **dan** pegawai aktif (`is_active_user()`; dulu `using (true)` terbuka tanpa login); fungsi wewenang (`is_hrd`, `hrd_can`, `is_full_hrd`, `is_direksi`, `is_spv`, `is_my_member`) menolak akun nonaktif; Skor 360° sendiri terbaca setelah laporan Final; usulan suksesi yang sudah diputuskan terkunci |
 
 ---
 

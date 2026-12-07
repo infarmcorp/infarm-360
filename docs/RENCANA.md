@@ -47,6 +47,8 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑⬜ **Pengetatan keamanan** (2026-12-07, di `dev`, belum dirilis): jalankan perubahan database **0066** di staging, uji login
+  dan halaman utama tiap peran, lalu jalankan di production. Dijalankan **sebelum** kodenya di-push; tidak bergantung pada rilis aplikasi.
 - 🔑⬜ **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): jalankan perubahan database **0065** di staging
   lalu production. Tanpa itu Manajemen Akses tetap jalan, hanya isian Bidang yang "belum aktif". Setelah aktif, HRD
   boleh mengisi bidang tiap koordinator (keterangan saja).

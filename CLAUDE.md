@@ -52,7 +52,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0065` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0066` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -107,7 +107,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   - Monitor boleh menampilkan skor 360° **berjalan** sebelum laporan dirilis. Setelah dirilis/Final, angkanya
     harus sama dengan laporan.
 - Lingkup raw SPV = seluruh pegawai **sedivisi** (`inSpvDivisionScope`) — hanya untuk detail laporan; KPI/Monitor/
-  ACC/RLS `is_my_member` tetap `spv_team_members`. Laporan **diri sendiri tanpa raw** (`withoutRaw`) kecuali HRD
+  ACC/RLS `is_my_member` tetap `spv_team_members`. HRD Mode SPV & Direksi juga membuka detail laporan anak buah SPV yang keluar (§6). Laporan **diri sendiri tanpa raw** (`withoutRaw`) kecuali HRD
   Mode Admin & Direksi. Anggota tim koordinator wajib sedivisi.
 - **RISIKO YANG DITERIMA SECARA SADAR (pemilik, 2026-10-16) — laporan diri sendiri pemegang izin HRD:** HRD Mode
   Admin melihat komentar mentah anonim di laporannya sendiri **dan** boleh meringkas, merilis, serta memfinalisasi
@@ -154,7 +154,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
     hanya indikator berganti), bukan FK aspek periode aktif.
 - **Rencana Pengembangan** (0055, TEKNIS.md §5.5): melekat ke periode **laporan** (terbuka bila laporan Final & HRD
   belum menutup; periode aktif tak berpengaruh). Atasan = `resolveSupervisor` (koordinator → SPV → Direksi untuk SPV/
-  pemimpin tim → HRD cadangan; atasan **nonaktif** dilewati di `loadSupervisorResolver`); SPV dari pegawai
+  pemimpin tim → `caretaker` = Direksi/HRD posisi di luar Mode Admin bila semua SPV-nya nonaktif → HRD cadangan; atasan **nonaktif** dilewati di `loadSupervisorResolver`); SPV dari pegawai
   berkoordinator hanya melihat. Rencana milik pegawai nonaktif = lihat saja (`planById` menolak semua aksi tulis). Persetujuan HRD hanya
   **posisi** `role='hrd'` di Mode Admin (`canHrdSign`, pengecualian sadar dari aturan `is_hrd()`); boleh atas rencana
   sendiri setelah atasan. **Tak ada Buka Kembali** (pemilik 2026-11-03): pemilik hanya bisa Tarik Kembali selama
@@ -166,10 +166,15 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Pengaman DB 0057: prioritas hanya berubah di Draf/Perlu Perbaikan (trigger, juga untuk service_role), simpan lewat
   `dev_plan_replace_items` (atomik), kolom `periods.dev_plan_*` hanya diubah server — jangan tulis langsung dari app.
 - **KPI hanya lewat Server Action** (`kpi_write` RLS dicabut): lingkup `assertKpiScope` (HRD = divisinya sendiri
-  + diri, apa pun modenya · SPV tim+diri · Koordinator tim), tulis atomik `kpi_save_with_audit`/`kpi_delete_with_audit`. Audit KPI tak boleh
+  + diri + anak buah SPV yang keluar, apa pun modenya · Direksi = anak buah SPV yang keluar saja · SPV tim+diri · Koordinator tim;
+  pegawai berkoordinator hanya oleh koordinatornya, **juga menolak HRD**, gagal baca = ditolak), tulis atomik `kpi_save_with_audit`/`kpi_delete_with_audit`. Audit KPI tak boleh
   diubah/dihapus dari client.
 - Periode terkunci & form tertutup ditolak server (`assessment_writable`, trigger). Kirim ulang hanya sampai
   deadline (`assessment_locked_after_deadline`).
+- **Baca database wajib login + pegawai aktif** (0066): kebijakan RLS baru **jangan** `using (true)` tanpa `to authenticated` —
+  kunci publik terlihat di browser; pakai `(select is_active_user())`. Halaman tanpa login membaca lewat service_role.
+  Akun nonaktif dikunci **sebelum** langkah lain di `setEmployeeActive`. Aturan di layar (tombol hilang/terkunci) wajib
+  punya penolakan yang sama di Server Action; cek keberadaan baris yang bisa > 1 pakai `.limit(1)` (`maybeSingle` galat = lolos).
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
 - **Cek sesi hemat log** (2026-11-05, TEKNIS.md §5.0): proxy = `getClaims()` (gerbang + refresh); halaman & Server
   Action **tetap** `getUser()` sebelum membaca data — jangan diganti. Tautan menu/tab/daftar baru pakai
@@ -186,7 +191,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Koordinator dinonaktifkan → baris `coordinator_team_members`-nya dihapus (anggota kembali ke SPV; pemilik 2026-11-09).
 - **SPV nonaktif → anak buahnya (termasuk koordinator) diurus HRD posisi Mode SPV & Direksi** (pemilik 2026-12-07,
   `lib/orphan-team.ts`): KPI, ACC, detail laporan, Rencana Pengembangan (`caretaker`). Diturunkan dari data — jangan hapus
-  `spv_team_members` saat SPV dinonaktifkan. Pegawai berkoordinator tetap wewenang koordinatornya. Direksi punya Input KPI
+  `spv_team_members` saat SPV dinonaktifkan. Pegawai berkoordinator tetap wewenang koordinatornya,
+  tetapi **tetap tampil lihat-saja** di Laporan Kinerja Tim HRD/Direksi (pemilik 2026-12-07). Direksi punya Input KPI
   hanya selama ada pegawai seperti ini (menu `direksiKpi`).
 - Aktif/nonaktif pegawai (`setEmployeeActive`) hanya mengubah pemetaan periode yang **belum berakhir** per tanggal aksi;
   aktif kembali tidak menghidupkan pasangan hasil permohonan hapus yang disetujui (`lib/employee-activation.ts`).
@@ -324,8 +330,8 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1200 tes / 71 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
-- `npm run verify:rls` (85 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
+  disentuh (±1300 tes / 79 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+- `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),
   dan `scripts/check-migrations.sql` diperbarui.
@@ -341,6 +347,8 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
     lebih awal, atau perbaikan mendesak), **segera** buat PR "sinkron main → dev" agar kedua branch tak bercabang.
   - **Satu fitur dibuat SEKALI.** Tidak ada lagi branch versi `-main` terpisah (dulu fitur yang sama dibuat dua
     kali → 4 bentrokan saat rilis Q3). Fitur yang dirilis lebih awal: satu branch, PR ke `main`, lalu sinkron ke `dev`.
+  - **Rilis sebagian** (selama `dev` memuat pekerjaan yang belum boleh rilis, mis. AI): branch `rilis/<tanggal>` dari `main` +
+    cherry-pick commit yang disetujui → PR ke `main` (pemilik merge) → sinkron `main` → `dev`.
   - `main` **dilindungi** di GitHub (sejak 2026-10-16): semua perubahan lewat PR yang lulus pemeriksaan otomatis.
 
 ## 10. Perintah

@@ -488,6 +488,11 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
   const { error } = await supabase.from('employees').update({ is_active: active, ...datePatch }).eq('id', id);
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
 
+  // Kunci/buka akun LANGSUNG, sebelum langkah lain yang bisa gagal — agar akun nonaktif tak sempat tetap bisa login.
+  const admin = createAdminClient();
+  const { error: bErr } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? 'none' : BAN_FOREVER });
+  if (bErr) return { ok: false, error: 'Status diubah, tetapi gagal mengunci akun: ' + bErr.message };
+
   // Pemetaan ikut dinonaktifkan/diaktifkan → orang keluar/masuk siklus penilaian (tak lagi
   // dihitung di Progress 360 & tak jadi tugas penilai lain) TANPA menghapus data (reversibel).
   // Hanya periode yang BELUM BERAKHIR per tanggal aksi (lib/employee-activation.ts, keputusan 2026-11-09):
@@ -538,10 +543,6 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
       if (mErr) return { ok: false, error: 'Status diubah, tapi gagal memperbarui pemetaan: ' + mErr.message };
     }
   }
-
-  const admin = createAdminClient();
-  const { error: bErr } = await admin.auth.admin.updateUserById(id, { ban_duration: active ? 'none' : BAN_FOREVER });
-  if (bErr) return { ok: false, error: 'Status diubah, tetapi gagal mengunci akun: ' + bErr.message };
 
   const { data: emp } = await supabase.from('employees').select('name').eq('id', id).maybeSingle();
   await logHrdAction({

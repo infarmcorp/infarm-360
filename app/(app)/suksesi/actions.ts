@@ -29,6 +29,10 @@ async function ctx(): Promise<
   return { ok: true, supabase, userId: user.id, role, isAdmin, periodId: ap.id };
 }
 
+// Keputusan Direksi mengunci usulan — sama dengan layar (DB juga menegakkan, migrasi 0066).
+const DECIDED = 'Usulan ini sudah diputuskan Direksi dan terkunci';
+const isDecided = (status: string | null | undefined) => status === 'approved' || status === 'rejected';
+
 const PlanText = z.string().trim().min(3, 'Rencana terlalu pendek').max(200);
 const Just = z.string().trim().max(1000).optional();
 
@@ -44,7 +48,8 @@ export async function upsertPlan(employeeId: string, rawPlan: string, rawJust: s
 
   const status = submit ? 'submitted' : 'draft';
   const { data: existing } = await c.supabase
-    .from('succession_plans').select('id').eq('employee_id', employeeId).eq('period_id', c.periodId).maybeSingle();
+    .from('succession_plans').select('id, status').eq('employee_id', employeeId).eq('period_id', c.periodId).maybeSingle();
+  if (isDecided(existing?.status)) return { ok: false, error: DECIDED };
 
   if (existing) {
     const { error } = await c.supabase.from('succession_plans')
@@ -75,7 +80,8 @@ export async function deletePlan(planId: string): Promise<Result> {
   if (!c.isAdmin) return { ok: false, error: 'Hanya HRD yang dapat menghapus rencana' };
   // Ambil pegawai terkait SEBELUM hapus (untuk ringkasan audit).
   const { data: plan } = await c.supabase.from('succession_plans')
-    .select('employee_id').eq('id', planId).maybeSingle();
+    .select('employee_id, status').eq('id', planId).maybeSingle();
+  if (isDecided(plan?.status)) return { ok: false, error: DECIDED };
   const empName = await empNameOf(c.supabase, plan?.employee_id ?? null);
   const { error } = await c.supabase.from('succession_plans').delete().eq('id', planId);
   if (error) return { ok: false, error: 'Gagal menghapus: ' + error.message };
@@ -104,6 +110,7 @@ export async function respondPlan(planId: string, decision: 'approved' | 'reject
   if (!plan) return { ok: false, error: 'Rencana tidak ditemukan' };
   // Draf HRD belum diajukan → belum boleh direspons (DB juga menegakkan, migrasi 0045).
   if (plan.status === 'draft') return { ok: false, error: 'Rencana ini masih draf HRD — belum diajukan ke Direksi' };
+  if (isDecided(plan.status)) return { ok: false, error: DECIDED };
   const empName = await empNameOf(c.supabase, plan?.employee_id ?? null);
 
   const { error } = await c.supabase.from('succession_plans')

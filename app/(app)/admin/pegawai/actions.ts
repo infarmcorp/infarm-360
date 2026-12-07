@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { loadOrphans } from '@/lib/orphan-team';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { canAdmin, canSection, isFullHrd, isHrdDept, HRD_SECTIONS } from '@/lib/auth/roles';
 import { logHrdAction } from '@/lib/audit/log';
@@ -495,6 +496,7 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
   if (pErr) return { ok: false, error: 'Status diubah, tetapi gagal membaca periode: ' + pErr.message };
   const openPeriodIds = (openPeriods ?? []).map((p) => p.id);
   let releasedMembers = 0;
+  let orphaned = 0;
   if (!active) {
     // Nonaktif: matikan pemetaan orang ini (sebagai penilai maupun yang dinilai) di periode yang belum berakhir.
     if (openPeriodIds.length) {
@@ -508,6 +510,13 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
       .delete().eq('coordinator_id', id).select('employee_id');
     if (cErr) return { ok: false, error: 'Status diubah, tetapi gagal melepas anggota tim koordinator: ' + cErr.message };
     releasedMembers = released?.length ?? 0;
+    // SPV nonaktif: keanggotaan tim TIDAK dihapus; anak buahnya otomatis diurus HRD Mode SPV & Direksi (lib/orphan-team.ts).
+    const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', id);
+    const teamIds = (team ?? []).map((t) => t.employee_id);
+    if (teamIds.length) {
+      const now = new Set((await loadOrphans().catch(() => [])).filter((o) => o.isActive).map((o) => o.id));
+      orphaned = teamIds.filter((t) => now.has(t)).length;
+    }
   } else if (openPeriodIds.length) {
     const { data: myMaps } = await supabase.from('mappings')
       .select('id, period_id, assessor_id, target_id').in('period_id', openPeriodIds).or(`assessor_id.eq.${id},target_id.eq.${id}`);
@@ -544,7 +553,8 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
   });
   revalidate();
   const releasedMsg = releasedMembers ? ` ${releasedMembers} anggota tim koordinatornya kembali ke SPV masing-masing.` : '';
-  return { ok: true, msg: active ? 'Pegawai diaktifkan.' : `Pegawai dinonaktifkan (akun dikunci).${releasedMsg}` };
+  const orphanMsg = orphaned ? ` ${orphaned} anak buahnya kini menjadi tanggung jawab SPV HRD dan Direksi sampai SPV baru dipilih.` : '';
+  return { ok: true, msg: active ? 'Pegawai diaktifkan.' : `Pegawai dinonaktifkan (akun dikunci).${releasedMsg}${orphanMsg}` };
 }
 
 /** Reset sandi pegawai (HRD). Pegawai sebaiknya menggantinya sendiri setelah login. */

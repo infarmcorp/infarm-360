@@ -359,7 +359,7 @@ belum bisa dihitung tertulis **"No Score"**. Pegawai dengan KPI atau 360° koson
 | **Setujui** / **✔ Disetujui · batalkan** | Beri atau cabut persetujuan | Saat Ditinjau/Final; bukan untuk pegawai berkoordinator | — |
 
 ### 3.5 Monitor Kinerja
-- SPV melihat **anggota tim + dirinya**. HRD Mode SPV melihat pegawai **sedivisi**. Koordinator melihat
+- SPV melihat **anggota tim + dirinya**. HRD Mode SPV melihat pegawai **sedivisi** dan pegawai yang SPV-nya sudah keluar. Koordinator melihat
   **pegawai binaannya** (tanpa dirinya).
 - Satu filter: **Periode**. Grafik tren lintas periode tidak ikut filter.
 - Urutan bagian: **Ringkasan** (KPI, 360°, Skor Akhir tim + selisih dengan rata-rata perusahaan) →
@@ -469,7 +469,8 @@ Mengelola akun dan data pegawai. Pemberian izin dan akses **tidak** di sini, tet
 - **Nonaktifkan**: akun terkunci (tak bisa login), riwayat tetap ada, dan **pemetaannya ikut nonaktif** (keluar
   dari siklus) — hanya di periode yang **belum berakhir** pada tanggal itu; pemetaan kuartal yang sudah lewat tidak
   diubah. Bila dia **koordinator**, anggota timnya otomatis kembali ke SPV masing-masing (kecuali yang masih punya
-  koordinator lain). **Aktifkan** menghidupkan lagi pemetaannya, juga hanya di periode yang belum berakhir pada tanggal
+  koordinator lain). Bila dia **SPV**, anak buahnya (termasuk koordinator) otomatis menjadi tanggung jawab **SPV HRD dan
+  Direksi** sampai HRD memilih SPV baru di kolom Atasan/SPV (lihat §9.2). **Aktifkan** menghidupkan lagi pemetaannya, juga hanya di periode yang belum berakhir pada tanggal
   diaktifkan, dan tidak menghidupkan pasangan yang dulu dihapus lewat permohonan. Tim koordinator **tidak** kembali
   otomatis — tetapkan ulang di Manajemen Akses bila perlu. Di halaman pelaporan (Dashboard, Rekap, Monitor, Laporan
   Tim, Review & Finalisasi) pegawai nonaktif yang punya data periode **tetap tampil** dengan penanda "nonaktif",
@@ -1004,7 +1005,7 @@ catatan sesi bisa diunduh lewat Ekspor Dataset → **Rencana Pengembangan & Sesi
   ganti tab/periode.
 - **Filter periode** menyaring Rekapitulasi; Riwayat menampilkan semua periode.
 - Riwayat dicari di server (ketik lalu **Enter**), **5 baris per halaman**, terbaru di atas, tidak bisa diubah.
-- Di Mode SPV, semua bagian hanya menampilkan divisi HRD-nya sendiri.
+- Di Mode SPV, semua bagian hanya menampilkan divisi HRD-nya sendiri dan pegawai yang SPV-nya sudah keluar.
 - Tidak mengubah data — alat pengawasan atas input SPV/Koordinator. Bisa diberikan ke non-HRD lewat Manajemen
   Akses (hanya divisi dalam lingkupnya; filter tidak muncul bila lingkupnya satu divisi).
 
@@ -1124,8 +1125,11 @@ flowchart TD
 - **Log Aktivitas HRD** — hanya baca, untuk pengawasan.
 - **Promosi & Suksesi** — **Setujui** atau **Tolak** rencana yang diajukan HRD (komentar opsional). Keputusan
   mengunci rencana. Hanya rencana yang sudah diajukan yang bisa direspons.
-- **Laporan Kinerja Tim** — meninjau dan menyetujui laporan **SPV** (dan pegawai yang memimpin tim). Laporan
-  pegawai biasa ditolak. Detail tersedia setelah HRD merilis: ringkasan, radar/aspek, dan umpan balik asli
+- **Bila seorang SPV keluar** dan belum ada penggantinya, anak buahnya (termasuk koordinator) menjadi tanggung jawab
+  Direksi bersama SPV HRD. Selama itu Direksi mendapat menu **Input KPI Anggota**, dan nama mereka muncul di Laporan
+  Kinerja Tim serta Rencana Pengembangan → **Tim Saya**. Pegawai yang punya koordinator tetap diurus koordinatornya.
+- **Laporan Kinerja Tim** — meninjau dan menyetujui laporan **SPV** (dan pegawai yang memimpin tim, serta pegawai yang
+  SPV-nya sudah keluar). Laporan pegawai biasa lainnya ditolak. Detail tersedia setelah HRD merilis: ringkasan, radar/aspek, dan umpan balik asli
   tanpa nama. Persetujuan tidak menghambat finalisasi, tercatat, dan batal bila laporan kembali ke draf atau dirilis
   ulang dengan skor berbeda.
 - **Tinjauan Hasil Akhir** — hanya baca: hasil **semua pegawai** (termasuk yang masih draf) dengan umpan balik
@@ -1319,7 +1323,10 @@ flowchart TD
 2. **Manajemen Akses → Seorang pegawai**: cabut **HRD Admin**, **Koordinator** (timnya ikut kosong), dan semua
    akses halaman.
 3. Bila dia atasan/koordinator orang lain: pindahkan bawahannya ke pengganti **sebelum** dinonaktifkan. (Koordinator
-   tanpa pengganti: anggotanya otomatis kembali ke SPV saat dinonaktifkan.)
+   tanpa pengganti: anggotanya otomatis kembali ke SPV saat dinonaktifkan. **SPV** tanpa pengganti: anak buahnya,
+   termasuk koordinator, otomatis menjadi tanggung jawab SPV HRD (pegawai berposisi HRD di Mode SPV) dan Direksi. Salah
+   satu dari keduanya cukup untuk mengisi KPI, menyetujui laporan, dan menangani Rencana Pengembangan. Anggota yang punya
+   koordinator tetap diurus koordinatornya. Berakhir sendiri begitu SPV baru dipilih atau SPV lama diaktifkan lagi.)
 4. **Kelola Pegawai → Nonaktifkan**: akun terkunci, pemetaannya di periode berjalan ikut nonaktif, riwayat tetap.
 5. Isi **Tanggal Keluar**.
 6. (Opsional) Pasangan di mana dia **penilai** dan belum terisi: hapus (bila Belum Mulai/Draf) atau **Paksa

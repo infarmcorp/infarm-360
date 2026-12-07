@@ -5,6 +5,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { canAdmin, canSection, grantedAccess, employeeInScopes, reportDetailRoute } from '@/lib/auth/roles';
 import { finalScoreOf } from '@/lib/scoring';
 import { loadReport, reportForGrantViewer, withoutNamedFeedback, loadTeamReportForSpv, loadTeamReportForHrdSpv, loadTeamReportForCoordinator, loadSpvReportForDireksi, isDireksiReviewSubject } from '@/lib/report';
+import { loadOrphanIds } from '@/lib/orphan-team';
 import { ReportDoc } from '../report-doc';
 import { ReportActions } from '../report-actions';
 import { ReportHistoryPanel } from '../report-history-panel';
@@ -232,7 +233,7 @@ export default async function LaporanDetailPage({
   // Direksi meninjau laporan SPV → jalur AGREGAT L2 (eskalasi Pegawai→SPV, SPV→Direksi),
   // sama seperti SPV meninjau timnya: tanpa komentar mentah, tampak setelah HRD rilis.
   // Target non-SPV → jatuh ke jalur Direksi lama (laporan penuh read-only) di bawah.
-  if (role === 'direksi' && subjectIsSpv) {
+  if (role === 'direksi' && (subjectIsSpv || (await loadOrphanIds()).includes(employeeId))) {
     const data = await loadSpvReportForDireksi(user.id, employeeId, ap);
     if (!data) {
       return (
@@ -261,7 +262,7 @@ export default async function LaporanDetailPage({
     return (
       <Shell>
         <BackLink href="/laporan-tim">Laporan Kinerja Tim</BackLink>
-        <p className={MSG}>Direksi hanya dapat meninjau laporan Supervisor (SPV).</p>
+        <p className={MSG}>Direksi hanya dapat meninjau laporan Supervisor (SPV) dan pegawai yang SPV-nya sudah keluar.</p>
       </Shell>
     );
   }

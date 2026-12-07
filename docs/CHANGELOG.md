@@ -8,7 +8,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
-### 2026-12-07 — SPV keluar: anak buahnya menjadi tanggung jawab SPV HRD dan Direksi (di `dev`, belum dirilis)
+### 2026-12-07 — SPV keluar: anak buahnya menjadi tanggung jawab SPV HRD dan Direksi (rilis 2026-12-07)
 - Sebelumnya, bila SPV dinonaktifkan tanpa pengganti, tidak ada yang bisa mengisi KPI atau menyetujui laporan anak buahnya.
 - Keputusan pemilik: koordinator keluar → anggotanya kembali ke SPV (sudah berlaku); **SPV keluar → anak buahnya,
   termasuk koordinator, diurus SPV HRD dan Direksi**. Keduanya setara; salah satu cukup. Anggota berkoordinator tetap diurus
@@ -53,7 +53,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   menyuruh "Klik Review" ditulis "Klik Tinjau" karena tombolnya memang bernama Tinjau.
 - Kalimat tentang Folder Laporan (Drive) yang sudah dipensiunkan dilewati.
 
-### 2026-11-17 — Impor Ringkasan dari Excel ikut memuat Kesimpulan & Masukan Lain dari Penilai (di `dev`)
+### 2026-11-17 — Impor Ringkasan dari Excel ikut memuat Kesimpulan & Masukan Lain dari Penilai (rilis)
 - Isian **Kesimpulan** dan **Masukan Lain dari Penilai** (untuk PDF Pegawai) sudah ada di production, tetapi templat
   Impor Ringkasan dari Excel hanya memuat ringkasan aspek dan kualitatif, sehingga keduanya harus diketik satu per
   satu di tiap laporan. Permintaan pemilik: templat diperbarui.

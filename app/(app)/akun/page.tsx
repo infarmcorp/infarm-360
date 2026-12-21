@@ -1,6 +1,6 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { BookOpen, ExternalLink, KeyRound, Plug, UserRound, type LucideIcon } from 'lucide-react';
+import { BookOpen, ExternalLink, KeyRound, UserRound, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
@@ -8,7 +8,7 @@ import { GUIDES, guidesFor } from '@/lib/panduan';
 import { mcpClientIds, mcpEnabled, MCP_PATHS, type Connector } from '@/lib/mcp/config';
 import { mcpEligibility } from '@/lib/mcp/access';
 import { AkunForm } from './akun-form';
-import { ClaudeCard } from './claude-card';
+import { ClaudeSection } from './claude-section';
 
 const ROLE_LABEL: Record<string, string> = {
   employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
@@ -72,10 +72,10 @@ export default async function AkunPage() {
               ))}
             </ul>
           </Section>
+          {claude.length === 1 && <ClaudeSection items={claude} />}
         </div>
 
-        {/* Kolom kanan — ganti sandi + koneksi Claude (hanya yang diberi akses HRD) */}
-        <div className="grid gap-4">
+        {/* Kolom kanan — ganti sandi */}
         <Section title="Ganti Sandi" icon={KeyRound}>
           <div className="mb-4">
             <Note tone="warn">
@@ -84,10 +84,8 @@ export default async function AkunPage() {
           </div>
           <AkunForm />
         </Section>
-        {claude.map((c) => (
-          <Section key={c.connector} title={c.connector === 'hrd' ? 'Hubungkan Claude untuk HRD' : 'Hubungkan ke Claude'} icon={Plug}><ClaudeCard {...c} /></Section>
-        ))}
-        </div>
+        {/* Koneksi Claude (hanya yang diberi akses HRD): satu konektor di kolom kiri, dua konektor selebar halaman. */}
+        {claude.length > 1 && <div className="lg:col-span-2"><ClaudeSection items={claude} /></div>}
       </div>
     </main>
   );

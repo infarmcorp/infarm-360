@@ -1,30 +1,26 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, ChevronDown, Copy } from 'lucide-react';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusChip } from '@/components/status-chip';
-import { Note } from '@/components/infarm-ui';
 import { callAction } from '@/lib/call-action';
 import { PermissionPicker } from '@/components/claude-permissions';
 import type { Connector } from '@/lib/mcp/config';
 import { disconnectClaude, setClaudeWrite } from './claude-actions';
 
-const COPY: Record<Connector, { intro: string; note: string }> = {
-  pegawai: {
-    intro: 'Tanya hasil penilaian Anda langsung di Claude, misalnya "Bandingkan hasil Q2 dan Q3 saya". Akun Claude gratis cukup.',
-    note: 'Claude hanya membuka data Anda sendiri.',
-  },
-  hrd: {
-    intro: 'Bantu meringkas umpan balik 360° periode aktif, misalnya "Laporan mana yang belum diringkas?".',
-    note: 'Pakai akun Claude kantor: bahannya komentar tentang pegawai lain. Nama penilai tidak dikirim.',
-  },
+export type ClaudeConnection = { connector: Connector; url: string; clientId: string; connected: boolean; canWrite: boolean };
+
+const COPY: Record<Connector, { title: string; intro: string }> = {
+  pegawai: { title: 'Konektor Pegawai', intro: 'Bertanya tentang hasil Anda sendiri. Tidak memuat komentar penilai. Akun Claude gratis cukup.' },
+  hrd: { title: 'Konektor HRD', intro: 'Meringkas 360° pegawai lain dari komentar anonim. Pakai akun Claude kantor.' },
 };
 
-/** Isi kartu koneksi Claude satu konektor: alamat, langkah, izin, dan pemutusan akses. */
-export function ClaudeCard({ connector, url, clientId, connected, canWrite }: { connector: Connector; url: string; clientId: string; connected: boolean; canWrite: boolean }) {
+/** Satu konektor Claude: sudah terhubung = izinnya; belum = langkah menyambungkan. */
+export function ClaudeCard({ connector, url, clientId, connected, canWrite }: ClaudeConnection) {
   const [ask, setAsk] = useState(false);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
@@ -44,35 +40,53 @@ export function ClaudeCard({ connector, url, clientId, connected, canWrite }: { 
   }
 
   return (
-    <div className="grid gap-3">
-      <p className="text-[13px] text-ink-soft">{COPY[connector].intro}</p>
-      <CopyField label="Link konektor" value={url} />
-      <CopyField label="Client ID" value={clientId} />
-      <ol className="list-decimal pl-5 space-y-1 text-[13px] text-ink-soft">
-        <li>Di Claude, buka <strong className="text-ink">Settings → Connectors → Add custom connector</strong>.</li>
-        <li>Tempel link konektor. Isi Client ID di pengaturan lanjutan; kosongkan Client secret.</li>
-        <li>Klik <strong className="text-ink">Connect</strong>, login ke website ini, pilih izinnya, lalu klik <strong className="text-ink">Izinkan</strong>.</li>
-      </ol>
-      <Note>
-        {COPY[connector].note} Jawabannya tersimpan di riwayat chat akun Claude Anda. Matikan izin
-        pemakaian chat untuk pelatihan AI di Settings → Privacy pada Claude.
-      </Note>
+    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-line p-4">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[13px] font-bold text-ink">{COPY[connector].title}</h3>
+          <StatusChip tone={connected ? 'brand' : 'neutral'}>{connected ? 'Terhubung' : 'Belum terhubung'}</StatusChip>
+        </div>
+        <p className="mt-1 text-xs text-ink-soft">{COPY[connector].intro}</p>
+      </div>
       {error && <p className="text-xs text-danger-ink">{error}</p>}
       {connected && <PermissionPicker connector={connector} write={canWrite} onWrite={changeWrite} disabled={busy} />}
+      {(!connected || open) && <Steps url={url} clientId={clientId} />}
       {connected && (
-        <div className="flex items-center justify-between gap-2">
-          <StatusChip tone="brand">Terhubung</StatusChip>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <button type="button" onClick={() => setOpen(!open)} className="inline-flex min-h-8 items-center gap-1 text-xs font-semibold text-ink-soft hover:text-brand">
+            Cara menyambungkan <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
           <Button variant="danger" size="sm" disabled={busy} onClick={() => setAsk(true)}>Putuskan akses</Button>
         </div>
       )}
       <ConfirmDialog open={ask} title="Putuskan akses Claude?" confirmLabel="Putuskan" busy={busy} onConfirm={disconnect} onCancel={() => setAsk(false)}>
-        Claude tidak bisa lagi membaca data Anda. Chat yang sudah ada tetap tersimpan di akun Claude Anda.
+        Claude tidak bisa lagi membaca data lewat {COPY[connector].title}. Chat yang sudah ada tetap tersimpan di akun Claude Anda.
       </ConfirmDialog>
     </div>
   );
 }
 
-function CopyField({ label, value }: { label: string; value: string }) {
+function Steps({ url, clientId }: { url: string; clientId: string }) {
+  return (
+    <ol className="grid grid-cols-1 gap-3">
+      <Step n={1}>Di Claude, buka <b className="text-ink">Settings → Connectors → Add custom connector</b>.</Step>
+      <Step n={2}>Tempel link ini.<CopyField value={url} /></Step>
+      <Step n={3}>Buka pengaturan lanjutan, isi Client ID. Kosongkan Client secret.<CopyField value={clientId} /></Step>
+      <Step n={4}>Klik <b className="text-ink">Connect</b>, login ke website ini, pilih izinnya, lalu klik <b className="text-ink">Izinkan</b>.</Step>
+    </ol>
+  );
+}
+
+function Step({ n, children }: { n: number; children: React.ReactNode }) {
+  return (
+    <li className="flex min-w-0 gap-2.5 text-xs text-ink-soft">
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-tint font-mono text-[11px] font-bold text-brand-ink">{n}</span>
+      <div className="min-w-0 flex-1 pt-0.5">{children}</div>
+    </li>
+  );
+}
+
+function CopyField({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {
@@ -84,15 +98,12 @@ function CopyField({ label, value }: { label: string; value: string }) {
     }
   }
   return (
-    <div>
-      <p className="text-xs font-semibold text-ink-soft mb-1">{label}</p>
-      <div className="flex items-center gap-2">
-        <code className="min-w-0 flex-1 select-all break-all rounded-control border border-line bg-infarm-surface px-3 py-2 font-mono text-xs text-ink">{value}</code>
-        <Button variant="ghost" size="sm" onClick={copy}>
-          {copied ? <Check className="w-3.5 h-3.5" aria-hidden /> : <Copy className="w-3.5 h-3.5" aria-hidden />}
-          {copied ? 'Tersalin' : 'Salin'}
-        </Button>
-      </div>
+    <div className="mt-1.5 flex items-center rounded-control border border-line bg-infarm-surface pl-3">
+      <code title={value} className="min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap font-mono text-xs text-ink [scrollbar-width:none]">{value}</code>
+      <button type="button" onClick={copy} className="inline-flex min-h-8 shrink-0 items-center gap-1 px-3 text-xs font-semibold text-brand-ink hover:text-brand">
+        {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+        {copied ? 'Tersalin' : 'Salin'}
+      </button>
     </div>
   );
 }

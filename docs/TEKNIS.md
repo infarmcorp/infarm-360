@@ -524,7 +524,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   (izin `hrd_can_write`). Hanya periode aktif & laporan belum Final; pegawai = `emp_code`.
 - **Usulan ringkasan** `summary_proposals` (`lib/summary-proposals.ts`): tampil di `AspectSummaryEditor` (prop `proposal`, HRD Mode Admin). Pakai = simpan
   lewat aksi ringkasan biasa dulu, baru `dropSummaryProposal`. Jangan menulis `final_reports` dari MCP.
-- **Layar:** kartu Hubungkan ke Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
+- **Layar:** kartu Koneksi Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
   Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus). Mencabut akses berlaku pada panggilan berikutnya.
 - **Keluar** (`app/auth/signout`) memakai `scope: 'local'`; bawaan `global` ikut mematikan sambungan Claude dan perangkat lain.
 - **Catatan pemakaian** `mcp_usage`: siapa, alat, waktu, berhasil/tidak. Baris > 90 hari dibuang setiap kali alat dipakai.

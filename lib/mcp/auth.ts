@@ -2,7 +2,7 @@ import { createClient as createSupabase } from '@supabase/supabase-js';
 import { mcpEligibility } from './access';
 import { mcpClientIds, type Connector } from './config';
 
-export type McpActor = { id: string; name: string; role: string; canWrite: boolean; canProgress: boolean };
+export type McpActor = { id: string; name: string; role: string; canWrite: boolean; canProgress: boolean; hasHrd: boolean };
 export type McpAuth = { ok: true; actor: McpActor } | { ok: false; status: 401 | 403 | 503; error: string };
 
 /**
@@ -32,7 +32,7 @@ export async function authenticateMcp(req: Request, connector: Connector): Promi
       ? { ok: false, status: 503, error: 'Gagal memeriksa akun' }
       : { ok: false, status: 403, error: who.reason === 'no_access' ? 'Akses koneksi Claude belum diberikan HRD' : 'Akun tidak aktif' };
   }
-  const base = { id: user.id, name: who.name, role: who.role };
+  const base = { id: user.id, name: who.name, role: who.role, hasHrd: !!who.hrd };
   if (connector === 'pegawai') return { ok: true, actor: { ...base, canWrite: who.canWrite, canProgress: false } };
   if (!who.hrd) return { ok: false, status: 403, error: 'Akses konektor HRD belum diberikan' };
   return { ok: true, actor: { ...base, ...who.hrd } };

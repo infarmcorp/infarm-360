@@ -11,7 +11,7 @@ const instructions = (canWrite: boolean) => `Alat bantu HRD Infarm untuk meringk
 - Alur: daftar_belum_diringkas → bahan_ringkasan → tulis ringkasan sesuai aturan_penulisan → tunjukkan ke pengguna.
 - ${canWrite
     ? 'Izin Tulis AKTIF, hanya untuk menyimpan USULAN (simpan_usulan_ringkasan) setelah pengguna setuju. Usulan baru masuk laporan setelah HRD menekan Pakai di website.'
-    : 'Hanya baca. Untuk menyimpan usulan ke website, minta pengguna menyalakan izin Tulis di Akun Saya, kartu Hubungkan Claude untuk HRD.'}
+    : 'Hanya baca. Untuk menyimpan usulan ke website, minta pengguna menyalakan izin Tulis di Akun Saya, kartu Koneksi Claude.'}
 - Kerjakan satu laporan dulu, minta tanggapan pengguna, baru lanjut ke laporan lain. Bila pengguna belum menyebut laporan atau jenisnya, tanyakan.
 - Pegawai disebut dengan kode. Jangan menebak nama pegawai maupun penilainya, dan jangan menambah hal yang tidak ada di bahan.
 - Skor, rilis, dan finalisasi hanya bisa diubah di website.

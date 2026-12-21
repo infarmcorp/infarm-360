@@ -17,6 +17,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   penilai di komentar belum tersaring, jadi konektor ini untuk akun Claude kantor.
 - Konektornya terpisah dari konektor pegawai, dan aksesnya dibuka per orang di Manajemen Akses khusus untuk pemegang izin HRD. Begitu
   izin HRD dicabut, Claude langsung ditolak.
+- Kartu di Akun Saya dirapikan menjadi satu kartu **Koneksi Claude**: kedua konektor berdampingan dengan status dan izinnya. Langkah
+  menyambungkan disembunyikan setelah terhubung.
 - Penyamaran nama kini hanya mengenai kata utuh. Dulu nama pendek seperti "Adi" ikut mengubah kata "menjadi".
 - Butuh perubahan database 0070.
 

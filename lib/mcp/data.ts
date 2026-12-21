@@ -110,10 +110,17 @@ export async function compareQuarters(db: Db, employeeId: string, quarters: Quar
 }
 
 export async function developmentPlan(db: Db, employeeId: string, role: string, quarters: Quarter[], q: Quarter) {
-  const { missing, plan, items } = await loadPlan(db, employeeId, q.id);
+  const [{ missing, plan, items }, per] = await Promise.all([
+    loadPlan(db, employeeId, q.id),
+    db.from('periods').select('dev_plan_closed_at, dev_plan_due').eq('id', q.id).maybeSingle(),
+  ]);
+  if (per.error) throw new Error(per.error.message);
   if (missing) throw new Error('tabel rencana belum ada');
   const target = nextQuarterLabel(q.label);
-  const base = { dari_laporan: q.label, dijalankan_di: target, hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target) };
+  const base = {
+    dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!per.data?.dev_plan_closed_at, batas_pengisian: per.data?.dev_plan_due ?? null,
+    hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target),
+  };
   if (!plan) return { ...base, status: planStatusLabel(null, role), prioritas: [], catatan_sesi: [] };
   const { sessions } = await loadSessions(db, plan.id);
   const area = new Map(items.map((i) => [i.id, i.area]));

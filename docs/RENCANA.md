@@ -250,7 +250,7 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 Dipindah ke §2 bila diputuskan dikerjakan.
 
 - **Koneksi Claude (MCP) — tahap pegawai (2026-12-21), kode di `dev`, hanya hidup di staging.** Uji teknis berhasil dengan akun
-  Claude gratis. 🔑 Jalankan perubahan database 0068 di staging, beri akses akun uji di Manajemen Akses, lalu coba keenam alatnya.
+  Claude gratis. Tahap pegawai sudah dicoba pemilik di staging lewat Claude. 🔑 Pilih 5–10 pegawai untuk uji coba.
   Perubahan database 0067 dan 0068 wajib dijalankan di production sebelum fitur ini dirilis. Pegawai bertanya tentang laporannya sendiri yang sudah
   Final lewat akun Claude pribadi (cukup yang gratis), hanya baca. HRD menyusul dengan akun kantor: Claude menyimpan usulan
   ringkasan, HRD yang menyetujui di aplikasi. Alternatif dari API berbayar yang ditolak karena biaya. Urutan: uji teknis di

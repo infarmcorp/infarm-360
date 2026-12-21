@@ -128,6 +128,12 @@ async function uji() {
     const em = await fetch(`${URL_}/auth/v1/user`, { method: 'PUT', headers: H, body: JSON.stringify({ data: { mcp: 1 } }) });
     check('Token DITOLAK mengubah data akun', !em.ok, String(em.status));
 
+    // --- Keluar dari website (scope sama dengan app/auth/signout) ---
+    const other = createClient(URL_, ANON, opts);
+    await other.auth.signInWithPassword({ email, password });
+    await other.auth.signOut({ scope: 'local' });
+    check('Keluar dari website tidak memutus Claude', (await call(tok.access_token)).status === 200);
+
     // --- Putus akses ---
     const rv = await sess.auth.oauth.revokeGrant({ clientId });
     check('Pegawai bisa memutus akses', !rv.error, rv.error?.message);

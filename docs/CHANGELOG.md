@@ -14,6 +14,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - **Komentar asli dan nama penilai tidak pernah dikirim**; yang ada hanya skor dan ringkasan HRD, sama dengan laporan pegawai.
 - **Bawaannya tertutup.** HRD Admin dengan akses penuh memberi akses per orang di Manajemen Akses. Pegawai yang diberi akses
   melihat kartu Hubungkan ke Claude di Akun Saya dan bisa memutusnya kapan saja.
+- **Tombol Keluar kini hanya mengakhiri sesi di browser itu.** Dulu semua perangkat ikut keluar, dan sambungan Claude ikut putus.
 - HRD melihat siapa yang memakai dan kapan, tanpa pertanyaan atau jawabannya. Catatan dibuang setelah 90 hari.
 - Akun Claude gratis sudah dicoba dan bisa dipakai. Butuh perubahan database 0068.
 

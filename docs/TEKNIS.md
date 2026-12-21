@@ -514,6 +514,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   seperti Mode SPV). Status Final dicek dua kali; galat database diganti pesan umum.
 - **Layar:** kartu Hubungkan ke Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
   Manajemen Akses (HRD penuh). Mencabut akses berlaku pada panggilan berikutnya.
+- **Keluar** (`app/auth/signout`) memakai `scope: 'local'`; bawaan `global` ikut mematikan sambungan Claude dan perangkat lain.
 - **Catatan pemakaian** `mcp_usage`: siapa, alat, waktu, berhasil/tidak. Baris > 90 hari dibuang setiap kali alat dipakai.
 - **Token = JWT pengguna biasa**, scope OAuth tidak membatasi REST API. Pagar: kebijakan RESTRICTIVE `no_oauth_token` di semua tabel
   (0067; tabel baru wajib ikut) dan proxy menolak klaim `client_id` yang dipasang sebagai cookie.

@@ -297,6 +297,10 @@ describe('persetujuan', () => {
   });
 });
 
+it('Keluar dari website tidak memutus sambungan Claude', () => {
+  expect(readFileSync('app/auth/signout/route.ts', 'utf8')).toContain("signOut({ scope: 'local' })");
+});
+
 it('tabel baru sesudah 0067 wajib memasang pagar token OAuth', () => {
   const dir = 'supabase/migrations/';
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.sql') && n > '0067_z')) {

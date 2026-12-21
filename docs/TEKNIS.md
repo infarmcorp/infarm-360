@@ -511,7 +511,8 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   baris `mcp_access` (`mcpEligibility`; halaman persetujuan memakai cek yang sama).
 - **Alat** (`lib/mcp/server.ts`, isi `lib/mcp/data.ts`; hanya baca, argumen hanya `kuartal`): `daftar_kuartal`, `hasil_kuartal`,
   `bandingkan_kuartal` (≤ 4 kuartal), `rencana_pengembangan`, `link_pdf` (link ke route unduh, tetap butuh login), `tugas_saya` (HRD dihitung
-  seperti Mode SPV). Status Final dicek dua kali; galat database diganti pesan umum.
+  seperti Mode SPV). `rencana_pengembangan` membawa `tanyakan_sebelum_membuat_draf` (`draftQuestions`: kuartal, tenggat lewat, pendamping) — arahan
+  untuk Claude, bukan penolakan server. Status Final dicek dua kali; galat database diganti pesan umum.
 - **Izin Tulis** (`mcp_access.can_write`, 0069): dipilih pegawai di halaman persetujuan atau Akun Saya, bawaan mati, dibaca ulang tiap
   permintaan. Supabase melewati halaman persetujuan bila sudah pernah disetujui, karena itu ada saklar di Akun Saya. Membuka satu alat,
   `simpan_draf_rencana` → `savePlanDraft` (`lib/dev-plan-write.ts`, jalur yang sama dengan formulir). Tak pernah mengirim ke atasan; isi lama

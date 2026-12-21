@@ -47,7 +47,7 @@ import { POST, GET } from '@/app/api/mcp/route';
 import { GET as metadata } from '@/app/.well-known/oauth-protected-resource/[[...path]]/route';
 import { decideConsent } from '@/app/oauth/consent/actions';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
-import { pickQuarter } from '@/lib/mcp/data';
+import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
 import { setClaudeAccess } from '@/app/(app)/admin/akses/claude-actions';
 import { disconnectClaude, setClaudeWrite } from '@/app/(app)/akun/claude-actions';
 
@@ -202,6 +202,16 @@ describe('alat', () => {
     expect(await answer('rencana_pengembangan')).toMatchObject({ dari_laporan: 'Q3 2026', dijalankan_di: 'Q4 2026', pengisian_ditutup_hrd: false, format_draf: expect.stringContaining('Tenggat | Pendamping') });
     tables.periods = { data: Q.map((q) => ({ ...q, dev_plan_closed_at: '2026-12-01' })), error: null };
     expect((await answer('rencana_pengembangan')).pengisian_ditutup_hrd).toBe(true);
+  });
+  it('rencana: menyuruh Claude bertanya kuartal & tenggat, bukan menebak', async () => {
+    const quarter = /kuartal mana/, late = /sudah berakhir/;
+    expect((await answer('rencana_pengembangan')).tanyakan_sebelum_membuat_draf[0]).toContain('Q3 2026, Q2 2026');
+    // Kuartal yang ditutup HRD bukan pilihan; tinggal satu → tak perlu ditanya.
+    tables.periods = { data: [Q[0], { ...Q[1], dev_plan_closed_at: '2026-12-01' }], error: null };
+    expect((await answer('rencana_pengembangan')).tanyakan_sebelum_membuat_draf.join()).not.toMatch(quarter);
+    expect(draftQuestions(Q[1], Q, '2026-12-21').join()).toMatch(/Q3 2026\) sudah berakhir 2026-09-30/);
+    expect(draftQuestions(Q[1], Q, '2026-09-30').join()).not.toMatch(late);
+    expect(draftQuestions({ ...Q[0], label: 'Q4 2026' }, [Q[0]], '2026-12-21').join()).not.toMatch(late);
   });
   it('hanya membaca laporan Final', async () => {
     await runTool('daftar_kuartal');

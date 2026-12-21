@@ -128,19 +128,43 @@ export async function saveDraftPlan(db: Db, owner: { id: string; role: string },
   };
 }
 
+/** Tanggal terakhir kuartal "Q3 2026" → "2026-09-30"; label lain → null. */
+export function quarterEnd(label: string): string | null {
+  const m = /^Q([1-4])\s+(\d{4})$/.exec(label.trim());
+  return m ? new Date(Date.UTC(Number(m[2]), Number(m[1]) * 3, 0)).toISOString().slice(0, 10) : null;
+}
+
+/** Hal yang harus ditanyakan Claude sebelum menyusun draf — dikirim di jawaban supaya tidak menebak kuartal & tenggat. */
+export function draftQuestions(q: Quarter, open: Quarter[], today: string): string[] {
+  const target = nextQuarterLabel(q.label), end = quarterEnd(target);
+  return [
+    ...(open.length > 1
+      ? [`Dari laporan kuartal mana rencananya dibuat? Pilihan yang masih bisa diisi: ${open.map((o) => o.label).join(', ')}. Lewati hanya bila pengguna sudah menyebut kuartalnya sendiri.`]
+      : []),
+    ...(end && end < today
+      ? [`Kuartal pelaksanaannya (${target}) sudah berakhir ${end}, sedangkan hari ini ${today}. Beri tahu pengguna dan tanyakan tenggat yang ia inginkan; jangan mengisi tanggal yang sudah lewat.`]
+      : []),
+    'Siapa Pendamping tiap prioritas? Boleh ditanyakan bersamaan saat menunjukkan draf.',
+  ];
+}
+
 export async function developmentPlan(db: Db, employeeId: string, role: string, quarters: Quarter[], q: Quarter) {
   const [{ missing, plan, items }, per] = await Promise.all([
     loadPlan(db, employeeId, q.id),
-    db.from('periods').select('dev_plan_closed_at, dev_plan_due').eq('id', q.id).maybeSingle(),
+    db.from('periods').select('id, dev_plan_closed_at, dev_plan_due').in('id', quarters.map((x) => x.id)),
   ]);
   if (per.error) throw new Error(per.error.message);
   if (missing) throw new Error('tabel rencana belum ada');
   const target = nextQuarterLabel(q.label);
+  const row = new Map((per.data ?? []).map((p) => [p.id, p]));
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   const base = {
-    dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!per.data?.dev_plan_closed_at, batas_pengisian: per.data?.dev_plan_due ?? null,
+    dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!row.get(q.id)?.dev_plan_closed_at, batas_pengisian: row.get(q.id)?.dev_plan_due ?? null,
     hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target),
+    hari_ini: today,
     // Di jawaban, bukan hanya di petunjuk server: petunjuk bisa tersimpan versi lama di Claude.
     format_draf: `Bila membuat draf, tiap prioritas WAJIB memakai tepat kolom formulir website ini: ${PLAN_ITEM_FIELDS.map((f) => f.label).join(' | ')}.`,
+    tanyakan_sebelum_membuat_draf: draftQuestions(q, quarters.filter((x) => row.has(x.id) && !row.get(x.id)!.dev_plan_closed_at), today),
   };
   if (!plan) return { ...base, status: planStatusLabel(null, role), prioritas: [], catatan_sesi: [] };
   const { sessions } = await loadSessions(db, plan.id);

@@ -121,19 +121,19 @@ export default async function AdminAksesPage({
 async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Promise<ClaudeAccessData> {
   try {
     const [access, people, usage] = await Promise.all([
-      fetchAllPaged((from, to) => admin.from('mcp_access').select('employee_id, granted_at').order('employee_id').range(from, to)),
+      fetchAllPaged((from, to) => admin.from('mcp_access').select('*').order('employee_id').range(from, to)),
       fetchAllPaged((from, to) => admin.from('employees').select('id, name, dept, is_active').eq('is_external', false).order('name').order('id').range(from, to)),
       fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, created_at').order('id').range(from, to)),
     ]);
     const use = new Map<string, { calls: number; last: string }>();
     for (const u of usage) use.set(u.employee_id, { calls: (use.get(u.employee_id)?.calls ?? 0) + 1, last: u.created_at });
-    const grantedAt = new Map(access.map((a) => [a.employee_id, a.granted_at]));
+    const granted = new Map(access.map((a) => [a.employee_id, a]));
     return {
       ready: true,
-      rows: people.filter((p) => grantedAt.has(p.id)).map((p) => ({
-        id: p.id, name: p.name, dept: p.dept ?? '—', grantedAt: grantedAt.get(p.id)!, lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
+      rows: people.filter((p) => granted.has(p.id)).map((p) => ({
+        id: p.id, name: p.name, dept: p.dept ?? '—', canWrite: granted.get(p.id)!.can_write === true, lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
       })),
-      candidates: people.filter((p) => p.is_active && !grantedAt.has(p.id)).map((p) => ({ value: p.id, label: `${p.name} — ${p.dept}` })),
+      candidates: people.filter((p) => p.is_active && !granted.has(p.id)).map((p) => ({ id: p.id, name: p.name, dept: p.dept ?? '—' })),
     };
   } catch {
     return { ready: false, rows: [], candidates: [] };

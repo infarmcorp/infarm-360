@@ -3,20 +3,23 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { fetchAllByIds } from '@/lib/supabase/paginate';
 import { isFullHrd } from '@/lib/auth/roles';
 import { logHrdAction } from '@/lib/audit/log';
 import { mcpEnabled } from '@/lib/mcp/config';
 
-const Input = z.object({ employeeId: z.string().uuid(), allow: z.boolean() });
+const Input = z.object({ employeeIds: z.array(z.string().uuid()).min(1).max(500), allow: z.boolean() });
 
 /**
- * Beri / cabut akses koneksi Claude (0068). Hanya HRD penuh. Boleh untuk diri sendiri: akses ini hanya membuka
- * laporan Final miliknya, yang memang sudah bisa ia baca — bukan kenaikan wewenang.
+ * Beri / cabut akses koneksi Claude (0068) untuk satu atau banyak pegawai. Hanya HRD penuh. Boleh untuk diri sendiri:
+ * akses ini hanya membuka laporan Final miliknya, yang memang sudah bisa ia baca — bukan kenaikan wewenang.
+ * Pegawai nonaktif/eksternal dilewati saat memberi; `count` = yang benar-benar diproses.
  */
-export async function setClaudeAccess(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function setClaudeAccess(raw: unknown): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   const parsed = Input.safeParse(raw);
   if (!parsed.success || !mcpEnabled()) return { ok: false, error: 'Permintaan tidak valid.' };
-  const { employeeId, allow } = parsed.data;
+  const { allow } = parsed.data;
+  const wanted = [...new Set(parsed.data.employeeIds)];
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -25,20 +28,36 @@ export async function setClaudeAccess(raw: unknown): Promise<{ ok: true } | { ok
   if (!isFullHrd(me)) return { ok: false, error: 'Hanya HRD Admin dengan akses penuh yang dapat mengatur akses.' };
 
   const admin = createAdminClient();
-  const { data: emp } = await admin.from('employees').select('name, is_active, is_external').eq('id', employeeId).maybeSingle();
-  if (!emp) return { ok: false, error: 'Pegawai tidak ditemukan.' };
-  if (allow && (!emp.is_active || emp.is_external)) return { ok: false, error: 'Hanya pegawai aktif yang dapat diberi akses.' };
+  let people: { id: string; name: string; is_active: boolean; is_external: boolean }[];
+  try {
+    people = await fetchAllByIds(wanted, (ids, from, to) =>
+      admin.from('employees').select('id, name, is_active, is_external').in('id', ids).order('id').range(from, to));
+  } catch {
+    return { ok: false, error: 'Gagal membaca data pegawai. Coba lagi.' };
+  }
+  const target = allow ? people.filter((p) => p.is_active && !p.is_external) : people;
+  if (!target.length) return { ok: false, error: allow ? 'Hanya pegawai aktif yang dapat diberi akses.' : 'Pegawai tidak ditemukan.' };
 
-  const { error } = allow
-    ? await admin.from('mcp_access').upsert({ employee_id: employeeId, granted_by: user.id })
-    : await admin.from('mcp_access').delete().eq('employee_id', employeeId);
-  if (error) return { ok: false, error: 'Gagal menyimpan. Hubungi admin aplikasi.' };
+  // Yang sudah punya akses dibiarkan apa adanya (tanggal & pilihan izin Tulis-nya tidak berubah).
+  const FAIL = { ok: false as const, error: 'Gagal menyimpan. Hubungi admin aplikasi.' };
+  if (allow) {
+    const { error } = await admin.from('mcp_access')
+      .upsert(target.map((p) => ({ employee_id: p.id, granted_by: user.id })), { onConflict: 'employee_id', ignoreDuplicates: true });
+    if (error) return FAIL;
+  } else {
+    for (let i = 0; i < target.length; i += 150) { // .in() terlalu panjang bila sekaligus
+      const { error } = await admin.from('mcp_access').delete().in('employee_id', target.slice(i, i + 150).map((p) => p.id));
+      if (error) return FAIL;
+    }
+  }
 
+  const one = target.length === 1 ? target[0] : null;
   await logHrdAction({
     action: allow ? 'access.grant_claude' : 'access.revoke_claude', category: 'pegawai',
-    summary: `${allow ? 'Memberi' : 'Mencabut'} akses koneksi Claude untuk ${emp.name}`,
-    targetType: 'employee', targetId: employeeId, targetLabel: emp.name,
+    summary: `${allow ? 'Memberi' : 'Mencabut'} akses koneksi Claude untuk ${one ? one.name : `${target.length} pegawai`}`,
+    targetType: 'employee', targetId: one?.id ?? null, targetLabel: one?.name ?? null,
+    meta: one ? undefined : { names: target.map((p) => p.name) },
   });
   revalidatePath('/admin/akses');
-  return { ok: true };
+  return { ok: true, count: target.length };
 }

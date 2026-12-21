@@ -7,10 +7,11 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { StatusChip } from '@/components/status-chip';
 import { Note } from '@/components/infarm-ui';
 import { callAction } from '@/lib/call-action';
-import { disconnectClaude } from './claude-actions';
+import { PermissionPicker } from '@/components/claude-permissions';
+import { disconnectClaude, setClaudeWrite } from './claude-actions';
 
 /** Isi kartu "Hubungkan ke Claude": alamat konektor, langkah, dan pemutusan akses. */
-export function ClaudeCard({ url, clientId, connected }: { url: string; clientId: string; connected: boolean }) {
+export function ClaudeCard({ url, clientId, connected, canWrite }: { url: string; clientId: string; connected: boolean; canWrite: boolean }) {
   const [ask, setAsk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
@@ -19,6 +20,13 @@ export function ClaudeCard({ url, clientId, connected }: { url: string; clientId
     start(async () => {
       const res = await callAction(disconnectClaude);
       setAsk(false);
+      setError(res.ok ? null : res.error);
+    });
+  }
+
+  function changeWrite(write: boolean) {
+    start(async () => {
+      const res = await callAction(() => setClaudeWrite(write));
       setError(res.ok ? null : res.error);
     });
   }
@@ -33,13 +41,14 @@ export function ClaudeCard({ url, clientId, connected }: { url: string; clientId
       <ol className="list-decimal pl-5 space-y-1 text-[13px] text-ink-soft">
         <li>Di Claude, buka <strong className="text-ink">Settings → Connectors → Add custom connector</strong>.</li>
         <li>Tempel link konektor. Isi Client ID di pengaturan lanjutan; kosongkan Client secret.</li>
-        <li>Klik <strong className="text-ink">Connect</strong>, login ke website ini, lalu klik <strong className="text-ink">Izinkan</strong>.</li>
+        <li>Klik <strong className="text-ink">Connect</strong>, login ke website ini, pilih izinnya, lalu klik <strong className="text-ink">Izinkan</strong>.</li>
       </ol>
       <Note>
-        Claude hanya membaca data Anda sendiri. Jawabannya tersimpan di riwayat chat akun Claude Anda. Matikan izin
+        Claude hanya membuka data Anda sendiri. Jawabannya tersimpan di riwayat chat akun Claude Anda. Matikan izin
         pemakaian chat untuk pelatihan AI di Settings → Privacy pada Claude.
       </Note>
       {error && <p className="text-xs text-danger-ink">{error}</p>}
+      {connected && <PermissionPicker write={canWrite} onWrite={changeWrite} disabled={busy} />}
       {connected && (
         <div className="flex items-center justify-between gap-2">
           <StatusChip tone="brand">Terhubung</StatusChip>

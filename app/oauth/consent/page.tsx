@@ -36,11 +36,6 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   return (
     <Shell title={`Hubungkan ${request.clientName}?`}>
       <Text>Anda login sebagai <strong className="text-ink">{who.name}</strong>.</Text>
-      <ul className="list-disc pl-5 mb-4 space-y-1 text-[13px] text-ink-soft">
-        <li>Claude dapat membaca laporan Final, rencana pengembangan, dan daftar tugas milik <strong className="text-ink">Anda sendiri</strong>.</li>
-        <li>Claude tidak dapat mengubah data, melihat nama atau komentar asli penilai, atau membuka laporan orang lain.</li>
-        <li>Jawaban tersimpan di riwayat chat akun Claude Anda.</li>
-      </ul>
       <ConsentForm authorizationId={authorizationId} />
     </Shell>
   );

@@ -80,7 +80,8 @@ select * from (values
   ('0065', 'kolom employees.coordinator_area (bidang koordinator)', exists(select 1 from information_schema.columns where table_name='employees' and column_name='coordinator_area')),
   ('0066', 'fungsi is_active_user (baca wajib login pegawai aktif)', exists(select 1 from pg_proc where proname='is_active_user')),
   ('0067', 'kebijakan no_oauth_token di SEMUA tabel (token Claude tak membuka database)', not exists(select 1 from pg_tables t where t.schemaname='public' and not exists(select 1 from pg_policies p where p.schemaname='public' and p.tablename=t.tablename and p.policyname='no_oauth_token'))),
-  ('0068', 'tabel mcp_access & mcp_usage (koneksi Claude)', to_regclass('public.mcp_access') is not null and to_regclass('public.mcp_usage') is not null)
+  ('0068', 'tabel mcp_access & mcp_usage (koneksi Claude)', to_regclass('public.mcp_access') is not null and to_regclass('public.mcp_usage') is not null),
+  ('0069', 'kolom mcp_access.can_write (izin Tulis koneksi Claude)', exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='can_write'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

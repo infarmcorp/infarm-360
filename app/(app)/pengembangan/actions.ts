@@ -6,13 +6,13 @@ import { z } from 'zod';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { logAuditAsService } from '@/lib/audit/log';
 import { tableMissing } from '@/lib/report-folder';
-import { rpcMissing } from '@/lib/supabase/rpc';
 import {
-  canActAsSupervisor, canHrdManage, canHrdSign, ownerCanEdit, submitBlocker, supervisorApproveBlocker,
+  canActAsSupervisor, canHrdManage, canHrdSign, submitBlocker, supervisorApproveBlocker,
   planTitle, PLAN_MAX_ITEMS, SUP_MIN, inAdminView, ownerCanWithdraw, sessionsOpen, canRecordSession, canEditSession, SESSION_KIND_LABEL,
   type PlanActor, type HrdMode,
 } from '@/lib/dev-plan';
 import { loadPlan, loadSupervisorResolver, planWindow, type PlanRow } from '@/lib/dev-plan-server';
+import { DEV_PLAN_OFF, PlanItemsInput, savePlanDraft } from '@/lib/dev-plan-write';
 
 /**
  * RENCANA PENGEMBANGAN (migrasi 0055) — semua tulis lewat sini (pola Input KPI): login → Zod → cek peran/atasan
@@ -23,19 +23,10 @@ import { loadPlan, loadSupervisorResolver, planWindow, type PlanRow } from '@/li
 type Result = { ok: true } | { ok: false; error: string };
 type SB = Awaited<ReturnType<typeof createClient>>;
 
-const OFF = 'Fitur Rencana Pengembangan belum aktif';
+const OFF = DEV_PLAN_OFF;
 // Pemisahan mode: rencana SENDIRI hanya diubah dari mode posisi asli (Mode SPV), bukan Mode Admin.
 const OWNER_IN_ADMIN = 'Pindah ke Mode SPV untuk mengubah rencana Anda sendiri';
 const Uuid = z.string().uuid('Data tidak valid');
-const Item = z.object({
-  area: z.string().trim().max(500),
-  target: z.string().trim().max(1000),
-  actions: z.string().trim().max(2000),
-  due_text: z.string().trim().max(200),
-  companion: z.string().trim().max(200),
-  success_indicator: z.string().trim().max(1000),
-});
-const Items = z.array(Item).max(PLAN_MAX_ITEMS, `Maksimal ${PLAN_MAX_ITEMS} prioritas`);
 const Comments = z.object({
   confirmation: z.string().trim().max(2000),
   context: z.string().trim().max(2000),
@@ -90,46 +81,15 @@ const CLEAR_SIGNS = {
 export async function saveMyPlan(rawPeriodId: string, rawItems: unknown): Promise<Result> {
   const pid = Uuid.safeParse(rawPeriodId);
   if (!pid.success) return { ok: false, error: 'Periode tidak valid' };
-  const items = Items.safeParse(rawItems);
+  const items = PlanItemsInput.safeParse(rawItems);
   if (!items.success) return { ok: false, error: items.error.issues[0].message };
   const c = await ctx(); if (!c.ok) return c;
   const { actor, admin, mode } = c;
   if (inAdminView(actor, mode)) return { ok: false, error: OWNER_IN_ADMIN };
 
-  const win = await planWindow(admin, actor.id, pid.data);
-  if (!win.ok) return win;
-  const cur = await loadPlan(admin, actor.id, pid.data);
-  if (cur.missing) return { ok: false, error: OFF };
-  if (!ownerCanEdit(cur.plan?.status ?? null, actor.role)) {
-    return { ok: false, error: 'Rencana sedang ditinjau atau sudah disepakati — isinya tidak bisa diubah' };
-  }
-
-  let planId = cur.plan?.id;
-  if (!planId) {
-    const { data, error } = await admin.from('development_plans')
-      .insert({ employee_id: actor.id, source_period_id: pid.data }).select('id').single();
-    if (error || !data) return { ok: false, error: error && tableMissing(error) ? OFF : 'Gagal membuat rencana' };
-    planId = data.id;
-  }
-  // Ganti seluruh prioritas dalam SATU transaksi yang mengunci baris rencana (0057): Kirim dari tab lain menunggu,
-  // dan database menolak bila status sudah bukan Draf / Perlu Perbaikan — tak ada isi setengah-tersimpan.
-  const { error: rpcErr } = await admin.rpc('dev_plan_replace_items', { p_plan: planId, p_items: items.data });
-  if (!rpcErr) { revalidate(); return { ok: true }; }
-  if (!rpcMissing(rpcErr)) {
-    return { ok: false, error: /Draf atau Perlu Perbaikan/.test(rpcErr.message)
-      ? 'Rencana sudah dikirim — isinya tidak bisa diubah' : 'Gagal menyimpan prioritas: ' + rpcErr.message };
-  }
-  // Cadangan bila 0057 belum terpasang: sisipkan yang baru DULU, baru hapus yang lama → gagal sisip tak menghilangkan isi lama.
-  await admin.from('development_plans').update({ updated_at: new Date().toISOString() }).eq('id', planId);
-  const oldIds = cur.items.map((i) => i.id);
-  if (items.data.length) {
-    const { error } = await admin.from('development_plan_items')
-      .insert(items.data.map((it, i) => ({ plan_id: planId!, order_idx: i, ...it })));
-    if (error) return { ok: false, error: 'Gagal menyimpan prioritas: ' + error.message };
-  }
-  if (oldIds.length) await admin.from('development_plan_items').delete().in('id', oldIds);
-  revalidate();
-  return { ok: true };
+  const r = await savePlanDraft(admin, actor, pid.data, items.data);
+  if (r.ok) revalidate();
+  return r;
 }
 
 /** Pegawai mengirim rencana ke atasan = persetujuan pegawai (nama + waktu tercatat). Bukan untuk Direksi. */

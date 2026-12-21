@@ -2,7 +2,7 @@ import { createClient as createSupabase } from '@supabase/supabase-js';
 import { mcpEligibility } from './access';
 import { mcpClientIds } from './config';
 
-export type McpActor = { id: string; role: string };
+export type McpActor = { id: string; role: string; canWrite: boolean };
 export type McpAuth = { ok: true; actor: McpActor } | { ok: false; status: 401 | 403 | 503; error: string };
 
 /**
@@ -32,5 +32,5 @@ export async function authenticateMcp(req: Request): Promise<McpAuth> {
       ? { ok: false, status: 503, error: 'Gagal memeriksa akun' }
       : { ok: false, status: 403, error: who.reason === 'no_access' ? 'Akses koneksi Claude belum diberikan HRD' : 'Akun tidak aktif' };
   }
-  return { ok: true, actor: { id: user.id, role: who.role } };
+  return { ok: true, actor: { id: user.id, role: who.role, canWrite: who.canWrite } };
 }

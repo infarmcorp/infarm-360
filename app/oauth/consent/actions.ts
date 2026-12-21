@@ -2,17 +2,17 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { mcpEligibility } from '@/lib/mcp/access';
+import { mcpEligibility, setMcpWrite } from '@/lib/mcp/access';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
 
-const Input = z.object({ authorizationId: z.string().min(1).max(200), approve: z.boolean() });
+const Input = z.object({ authorizationId: z.string().min(1).max(200), approve: z.boolean(), write: z.boolean() });
 
 /** Setujui/tolak permintaan koneksi Claude. Semua syarat halaman diperiksa ulang di sini. */
 export async function decideConsent(raw: unknown): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const parsed = Input.safeParse(raw);
   if (!parsed.success || !mcpEnabled()) return { ok: false, error: 'Permintaan tidak valid.' };
-  const { authorizationId, approve } = parsed.data;
+  const { authorizationId, approve, write } = parsed.data;
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -21,6 +21,11 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
 
   const request = await readConsent(supabase, user.id, authorizationId);
   if (request.kind !== 'ask') return { ok: false, error: 'Permintaan sudah kedaluwarsa. Ulangi dari Claude.' };
+
+  // Disimpan SEBELUM disetujui: sambungan tak pernah hidup dengan izin yang lebih luas dari pilihan ini.
+  if (approve && !(await setMcpWrite(user.id, write))) {
+    return { ok: false, error: write ? 'Izin Tulis belum bisa dipakai. Lanjutkan dengan Baca saja.' : 'Gagal menyimpan izin. Coba lagi.' };
+  }
 
   const opts = { skipBrowserRedirect: true };
   const { data, error } = approve

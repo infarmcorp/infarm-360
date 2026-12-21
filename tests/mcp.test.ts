@@ -12,19 +12,22 @@ function from(table: string) {
   const q: (typeof queries)[number] = { table, op: 'select', filters: [] };
   queries.push(q);
   const res = () => (table === 'employees' ? employee : table === 'mcp_access' ? access : tables[table] ?? { data: [], error: null });
+  const list = (r: Res) => (r.data && !Array.isArray(r.data) ? { ...r, data: [r.data] } : r);
   const b: Record<string, unknown> = {};
   for (const m of ['select', 'order', 'limit', 'lt', 'range']) b[m] = () => b;
   for (const m of ['eq', 'in']) b[m] = (c: string, v: unknown) => { q.filters.push([c, v]); return b; };
-  for (const m of ['insert', 'upsert', 'delete']) b[m] = (payload?: unknown) => { q.op = m; q.payload = payload; return b; };
+  for (const m of ['insert', 'upsert', 'update', 'delete']) b[m] = (payload?: unknown) => { q.op = m; q.payload = payload; return b; };
   b.maybeSingle = async () => { const r = res(); return Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r; };
-  b.then = (f: (r: Res) => unknown, g: (e: unknown) => unknown) => Promise.resolve(q.op === 'select' ? res() : { data: null, error: null }).then(f, g);
+  b.then = (f: (r: Res) => unknown, g: (e: unknown) => unknown) => Promise.resolve(q.op === 'select' ? list(res()) : q.op === 'update' ? updateRes : { data: null, error: null }).then(f, g);
   return b;
 }
+let updateRes: Res;
+const rpc = vi.fn();
 const oauth = { getAuthorizationDetails: vi.fn(), approveAuthorization: vi.fn(), denyAuthorization: vi.fn(), listGrants: vi.fn(), revokeGrant: vi.fn() };
 const sessionUser = vi.fn();
 let me: unknown;
 vi.mock('@/lib/supabase/server', () => ({
-  createAdminClient: () => ({ from }),
+  createAdminClient: () => ({ from, rpc }),
   createClient: async () => ({
     auth: { getUser: sessionUser, oauth },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: me, error: null }) }) }) }),
@@ -32,8 +35,8 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 const loadReport = vi.fn();
 vi.mock('@/lib/report', async (orig) => ({ ...(await orig<object>()), loadReport: (...a: unknown[]) => loadReport(...a) }));
-const loadPlan = vi.fn();
-vi.mock('@/lib/dev-plan-server', () => ({ loadPlan: (...a: unknown[]) => loadPlan(...a), loadSessions: async () => ({ sessions: [] }) }));
+const loadPlan = vi.fn(), planWindow = vi.fn();
+vi.mock('@/lib/dev-plan-server', () => ({ planWindow: (...a: unknown[]) => planWindow(...a), loadPlan: (...a: unknown[]) => loadPlan(...a), loadSessions: async () => ({ sessions: [] }) }));
 const getTodos = vi.fn();
 vi.mock('@/lib/todos/compute', () => ({ getTodos: (...a: unknown[]) => getTodos(...a) }));
 const logHrdAction = vi.fn();
@@ -46,12 +49,12 @@ import { decideConsent } from '@/app/oauth/consent/actions';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { pickQuarter } from '@/lib/mcp/data';
 import { setClaudeAccess } from '@/app/(app)/admin/akses/claude-actions';
-import { disconnectClaude } from '@/app/(app)/akun/claude-actions';
+import { disconnectClaude, setClaudeWrite } from '@/app/(app)/akun/claude-actions';
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 const ENV = { MCP_ENABLED: 'true', MCP_CLIENT_IDS: 'claude-1', NEXT_PUBLIC_SUPABASE_URL: 'https://staging.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k', VERCEL_ENV: 'preview' };
 
-const EMP = { name: 'A', role: 'employee', is_active: true, is_external: false };
+const EMP = { id: '11111111-1111-4111-8111-111111111111', name: 'A', role: 'employee', is_active: true, is_external: false };
 const Q = [
   { id: 'p3', label: 'Q3 2026', has_360: true, start_date: '2026-07-01' },
   { id: 'p2', label: 'Q2 2026', has_360: true, start_date: '2026-04-01' },
@@ -80,6 +83,9 @@ beforeEach(() => {
   auth.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
   sessionUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
   queries.length = 0;
+  updateRes = { data: [{ employee_id: 'u1' }], error: null };
+  rpc.mockResolvedValue({ error: null });
+  planWindow.mockResolvedValue({ ok: true, period: Q[0] });
   employee = { data: EMP, error: null };
   access = { data: { employee_id: 'u1' }, error: null };
   me = { role: 'hrd', is_hrd_admin: true, hrd_sections: null };
@@ -220,6 +226,52 @@ describe('alat', () => {
       ['mcp_usage', { employee_id: 'u1', tool: 'hasil_kuartal', ok: false }],
     ]);
   });
+  describe('simpan draf rencana (izin Tulis)', () => {
+    const ITEM = { area: 'Ketelitian', target: '100%', actions: 'Daftar cek', due_text: 'Maret', companion: 'Atasan', success_indicator: 'Tanpa ralat' };
+    const save = (o: object = {}) => runTool('simpan_draf_rencana', { kuartal: 'Q3 2026', prioritas: [ITEM], ...o });
+    const plan = (status: string, items: object[] = [ITEM]) => ({ missing: false, plan: { id: 'plan1', status }, items });
+    beforeEach(() => { access = { data: { employee_id: 'u1', can_write: true }, error: null }; loadPlan.mockResolvedValue(plan('draft', [])); });
+
+    it('alat hanya ada bila izin Tulis menyala, dan ditandai mengubah data', async () => {
+      const { result } = await (await call('tools/list')).json();
+      const w = result.tools.filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint);
+      expect(w.map((t: { name: string }) => t.name)).toEqual(['simpan_draf_rencana']);
+      expect(Object.keys(w[0].inputSchema.properties)).toEqual(['kuartal', 'prioritas', 'ganti_isi_lama']);
+      access = { data: { employee_id: 'u1', can_write: false }, error: null };
+      expect(JSON.stringify(await (await call('tools/list')).json())).not.toContain('simpan_draf_rencana');
+      await save();
+      expect(rpc).not.toHaveBeenCalled();
+    });
+    it('menyimpan ke rencana sendiri tanpa mengubah status', async () => {
+      const r = JSON.parse((await save({ employee_id: 'u2' })).content[0].text);
+      expect(r).toMatchObject({ tersimpan: 1, status: 'Draf, belum dikirim ke atasan', link: 'https://app.test/pengembangan?tab=saya&period=p3' });
+      expect(rpc.mock.calls).toEqual([['dev_plan_replace_items', { p_plan: 'plan1', p_items: [ITEM] }]]);
+      expect(planWindow).toHaveBeenCalledWith(expect.anything(), 'u1', 'p3');
+      expect(queries.filter((q) => q.op === 'update')).toEqual([]);
+    });
+    it('isi lama tidak tertimpa tanpa persetujuan', async () => {
+      loadPlan.mockResolvedValue(plan('draft'));
+      const r = await save();
+      expect(r.isError).toBe(true);
+      expect(r.content[0].text).toContain('Ketelitian');
+      expect(rpc).not.toHaveBeenCalled();
+      expect((await save({ ganti_isi_lama: true })).isError).toBeUndefined();
+      expect(rpc).toHaveBeenCalledTimes(1);
+    });
+    it('ditolak: sudah dikirim/disepakati, ditutup HRD, laporan belum Final, isi terlalu banyak', async () => {
+      for (const s of ['waiting_supervisor', 'waiting_hrd', 'agreed']) {
+        loadPlan.mockResolvedValue(plan(s));
+        expect((await save({ ganti_isi_lama: true })).isError, s).toBe(true);
+      }
+      loadPlan.mockResolvedValue(plan('draft', []));
+      expect((await save({ kuartal: 'Q4 2026' })).isError).toBe(true);
+      expect((await save({ prioritas: Array(11).fill(ITEM) })).isError).toBe(true);
+      expect((await save({ prioritas: [] })).isError).toBe(true);
+      planWindow.mockResolvedValue({ ok: false, error: 'Rencana Pengembangan periode ini sudah ditutup HRD' });
+      expect((await save()).content[0].text).toContain('ditutup HRD');
+      expect(rpc).not.toHaveBeenCalled();
+    });
+  });
   it('mencocokkan nama kuartal', () => {
     for (const [s, id] of [[undefined, 'p3'], ['', 'p3'], ['q2 2026', 'p2'], ['Kuartal 2', 'p2'], ['triwulan 3 tahun 2026', 'p3']] as const) expect(pickQuarter(Q, s).id, s).toBe(id);
     for (const s of ['Q1 2026', 'Q3 2025', 'tahun lalu']) expect(() => pickQuarter(Q, s), s).toThrow('Yang tersedia');
@@ -231,37 +283,54 @@ describe('pemberian & pemutusan akses', () => {
   const ID = '11111111-1111-4111-8111-111111111111';
   const writes = () => queries.filter((q) => q.op !== 'select');
   it('HRD penuh memberi & mencabut, tercatat di log', async () => {
-    expect(await setClaudeAccess({ employeeId: ID, allow: true })).toEqual({ ok: true });
-    expect(await setClaudeAccess({ employeeId: ID, allow: false })).toEqual({ ok: true });
+    expect(await setClaudeAccess({ employeeIds: [ID], allow: true })).toEqual({ ok: true, count: 1 });
+    expect(await setClaudeAccess({ employeeIds: [ID], allow: false })).toEqual({ ok: true, count: 1 });
     expect(writes()).toMatchObject([
-      { table: 'mcp_access', op: 'upsert', payload: { employee_id: ID, granted_by: 'u1' } },
-      { table: 'mcp_access', op: 'delete', filters: [['employee_id', ID]] },
+      { table: 'mcp_access', op: 'upsert', payload: [{ employee_id: ID, granted_by: 'u1' }] },
+      { table: 'mcp_access', op: 'delete', filters: [['employee_id', [ID]]] },
     ]);
     expect(logHrdAction.mock.calls.map((c) => c[0].action)).toEqual(['access.grant_claude', 'access.revoke_claude']);
   });
   it('ditolak: bukan HRD, HRD terbatas, tanpa sesi, target nonaktif/eksternal, input rusak, atau fitur mati', async () => {
     for (const m of [{ role: 'employee' }, { role: 'spv' }, { role: 'direksi' }, { role: 'hrd', is_hrd_admin: true, hrd_sections: ['laporan'] }, null]) {
       me = m;
-      expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok, JSON.stringify(m)).toBe(false);
+      expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok, JSON.stringify(m)).toBe(false);
     }
     me = { role: 'hrd', is_hrd_admin: true, hrd_sections: null };
     for (const o of [{ is_active: false }, { is_external: true }]) {
       employee = { data: { ...EMP, ...o }, error: null };
-      expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok).toBe(false);
+      expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok).toBe(false);
     }
     employee = { data: EMP, error: null };
-    expect((await setClaudeAccess({ employeeId: 'x', allow: true })).ok).toBe(false);
+    expect((await setClaudeAccess({ employeeIds: ['x'], allow: true })).ok).toBe(false);
     vi.stubEnv('MCP_ENABLED', 'false');
-    expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok).toBe(false);
+    expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok).toBe(false);
     vi.stubEnv('MCP_ENABLED', 'true');
     sessionUser.mockResolvedValue({ data: { user: null } });
-    expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok).toBe(false);
+    expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok).toBe(false);
     expect(writes()).toEqual([]);
+  });
+  it('beri akses banyak: nonaktif & eksternal dilewati, tercatat satu log', async () => {
+    const ids = ['1', '2', '3', '4'].map((n) => ID.slice(0, -1) + n);
+    employee = { data: ids.map((id, i) => ({ ...EMP, id, name: `P${i}`, is_active: i !== 2, is_external: i === 3 })), error: null };
+    expect(await setClaudeAccess({ employeeIds: ids, allow: true })).toEqual({ ok: true, count: 2 });
+    expect(writes().map((w) => (w.payload as { employee_id: string }[]).map((p) => p.employee_id))).toEqual([ids.slice(0, 2)]);
+    expect(logHrdAction).toHaveBeenCalledTimes(1);
+    expect(logHrdAction.mock.calls[0][0]).toMatchObject({ summary: 'Memberi akses koneksi Claude untuk 2 pegawai', meta: { names: ['P0', 'P1'] } });
+  });
+  it('izin Tulis hanya diubah pemiliknya yang punya akses', async () => {
+    expect(await setClaudeWrite(true)).toEqual({ ok: true });
+    expect(writes()).toMatchObject([{ table: 'mcp_access', payload: { can_write: true }, filters: [['employee_id', 'u1']] }]);
+    access = { data: null, error: null };
+    expect((await setClaudeWrite(true)).ok).toBe(false);
+    expect((await setClaudeWrite('ya')).ok).toBe(false);
+    expect(writes()).toHaveLength(1);
   });
   it('pegawai memutus hanya sambungan Claude; gagal = dilaporkan', async () => {
     oauth.listGrants.mockResolvedValue({ data: [{ client: { id: 'claude-1' } }, { client: { id: 'lain' } }], error: null });
     oauth.revokeGrant.mockResolvedValue({ error: null });
     expect(await disconnectClaude()).toEqual({ ok: true });
+    expect(writes()).toMatchObject([{ table: 'mcp_access', payload: { can_write: false } }]);
     expect(oauth.revokeGrant.mock.calls).toEqual([[{ clientId: 'claude-1' }]]);
     oauth.revokeGrant.mockResolvedValue({ error: { message: 'x' } });
     expect((await disconnectClaude()).ok).toBe(false);
@@ -278,21 +347,30 @@ describe('persetujuan', () => {
     oauth.getAuthorizationDetails.mockResolvedValue(details());
     oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=1` }, error: null });
     oauth.denyAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?error=access_denied` }, error: null });
-    expect(await decideConsent({ authorizationId: 'a1', approve: true })).toEqual({ ok: true, url: `${CALLBACK}?code=1` });
+    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: true })).toEqual({ ok: true, url: `${CALLBACK}?code=1` });
+    expect(queries.filter((q) => q.op === 'update')).toMatchObject([{ table: 'mcp_access', payload: { can_write: true }, filters: [['employee_id', 'u1']] }]);
     expect(oauth.denyAuthorization).not.toHaveBeenCalled();
-    expect(await decideConsent({ authorizationId: 'a1', approve: false })).toEqual({ ok: true, url: `${CALLBACK}?error=access_denied` });
+    expect(await decideConsent({ authorizationId: 'a1', approve: false, write: false })).toEqual({ ok: true, url: `${CALLBACK}?error=access_denied` });
     expect(oauth.approveAuthorization).toHaveBeenCalledTimes(1);
+  });
+  it('izin gagal disimpan → tidak disetujui; kolom 0069 belum ada → hanya baca tetap bisa', async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue(details());
+    oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=1` }, error: null });
+    updateRes = { data: null, error: { code: 'PGRST204', message: "Could not find the 'can_write' column" } };
+    expect((await decideConsent({ authorizationId: 'a1', approve: true, write: true })).ok).toBe(false);
+    expect(oauth.approveAuthorization).not.toHaveBeenCalled();
+    expect((await decideConsent({ authorizationId: 'a1', approve: true, write: false })).ok).toBe(true);
   });
   it('client lain, alamat lain, akun lain, tanpa sesi, atau nonaktif → tidak pernah disetujui', async () => {
     for (const o of [{ client: { id: 'lain', name: 'X' } }, { redirect_uri: 'https://jahat.com/cb' }, { user: { id: 'u2' } }]) {
       oauth.getAuthorizationDetails.mockResolvedValue(details(o));
-      expect((await decideConsent({ authorizationId: 'a1', approve: true })).ok).toBe(false);
+      expect((await decideConsent({ authorizationId: 'a1', approve: true, write: false })).ok).toBe(false);
     }
     oauth.getAuthorizationDetails.mockResolvedValue(details());
     employee = { data: { name: 'A', is_active: false, is_external: false }, error: null };
-    expect((await decideConsent({ authorizationId: 'a1', approve: true })).ok).toBe(false);
+    expect((await decideConsent({ authorizationId: 'a1', approve: true, write: false })).ok).toBe(false);
     sessionUser.mockResolvedValue({ data: { user: null } });
-    expect((await decideConsent({ authorizationId: 'a1', approve: true })).ok).toBe(false);
+    expect((await decideConsent({ authorizationId: 'a1', approve: true, write: false })).ok).toBe(false);
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
   });
 });

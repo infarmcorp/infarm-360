@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0068](#6-daftar-migrasi-00010068)
+6. [Daftar migrasi 0001–0069](#6-daftar-migrasi-00010069)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -509,17 +509,21 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 - **Gerbang** `mcpEnabled` (`lib/mcp/config.ts`): `MCP_ENABLED` + `MCP_CLIENT_IDS`, bukan production. Mati = 404.
 - **`authenticateMcp`**: tanda tangan JWT → `client_id` dikenal → `getUser(token)` (menangkap akses diputus) → pegawai aktif, bukan eksternal, punya
   baris `mcp_access` (`mcpEligibility`; halaman persetujuan memakai cek yang sama).
-- **Alat** (`lib/mcp/server.ts`, isi `lib/mcp/data.ts`; semuanya hanya baca, argumen hanya `kuartal`): `daftar_kuartal`, `hasil_kuartal`,
+- **Alat** (`lib/mcp/server.ts`, isi `lib/mcp/data.ts`; hanya baca, argumen hanya `kuartal`): `daftar_kuartal`, `hasil_kuartal`,
   `bandingkan_kuartal` (≤ 4 kuartal), `rencana_pengembangan`, `link_pdf` (link ke route unduh, tetap butuh login), `tugas_saya` (HRD dihitung
   seperti Mode SPV). Status Final dicek dua kali; galat database diganti pesan umum.
+- **Izin Tulis** (`mcp_access.can_write`, 0069): dipilih pegawai di halaman persetujuan atau Akun Saya, bawaan mati, dibaca ulang tiap
+  permintaan. Supabase melewati halaman persetujuan bila sudah pernah disetujui, karena itu ada saklar di Akun Saya. Membuka satu alat,
+  `simpan_draf_rencana` → `savePlanDraft` (`lib/dev-plan-write.ts`, jalur yang sama dengan formulir). Tak pernah mengirim ke atasan; isi lama
+  hanya diganti dengan `ganti_isi_lama`.
 - **Layar:** kartu Hubungkan ke Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
-  Manajemen Akses (HRD penuh). Mencabut akses berlaku pada panggilan berikutnya.
+  Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus). Mencabut akses berlaku pada panggilan berikutnya.
 - **Keluar** (`app/auth/signout`) memakai `scope: 'local'`; bawaan `global` ikut mematikan sambungan Claude dan perangkat lain.
 - **Catatan pemakaian** `mcp_usage`: siapa, alat, waktu, berhasil/tidak. Baris > 90 hari dibuang setiap kali alat dipakai.
 - **Token = JWT pengguna biasa**, scope OAuth tidak membatasi REST API. Pagar: kebijakan RESTRICTIVE `no_oauth_token` di semua tabel
   (0067; tabel baru wajib ikut) dan proxy menolak klaim `client_id` yang dipasang sebagai cookie.
 - **Client didaftarkan sendiri** (publik + PKCE); pendaftaran otomatis (DCR) tetap **mati**. Alamat balik hanya milik Claude.
-- **Aktivasi di staging:** (1) jalankan 0067–0068; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
+- **Aktivasi di staging:** (1) jalankan 0067–0069; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
   OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati; (4) `npx tsx scripts/mcp-staging.ts uji`;
   (5) `npx tsx scripts/mcp-staging.ts daftar`, isi kedua env di Vercel scope Preview, redeploy; (6) di Claude: konektor custom
   `<alamat Preview>/api/mcp` + client ID. Preview harus bisa dibuka tanpa login Vercel (Deployment Protection), karena server
@@ -527,7 +531,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0068
+## 6. Daftar migrasi 0001–0069
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -599,6 +603,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0066 | Pengetatan audit 2026-12-07: baca `employees`/`periods`/pertanyaan/bobot wajib login **dan** pegawai aktif (`is_active_user()`; dulu `using (true)` terbuka tanpa login); fungsi wewenang (`is_hrd`, `hrd_can`, `is_full_hrd`, `is_direksi`, `is_spv`, `is_my_member`) menolak akun nonaktif; Skor 360° sendiri terbaca setelah laporan Final; usulan suksesi yang sudah diputuskan terkunci |
 | 0067 | Kebijakan RESTRICTIVE `no_oauth_token` di semua tabel: token OAuth (klaim `client_id`, koneksi Claude) tak bisa membaca/menulis database langsung. Sesi login & service_role tak terpengaruh. Jalankan ulang setelah membuat tabel baru |
 | 0068 | Koneksi Claude: `mcp_access` (siapa yang boleh) + `mcp_usage` (catatan pemakaian tanpa isi). Hanya service_role, sudah berpagar `no_oauth_token`. Tanpa tabel → alat menjawab 503, tab HRD "belum aktif". **Staging; production sebelum fitur dirilis** |
+| 0069 | Koneksi Claude: kolom `mcp_access.can_write` (izin Tulis, bawaan mati). Tanpa kolom → hanya baca. **Staging; production sebelum fitur dirilis** |
 
 ---
 

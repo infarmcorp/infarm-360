@@ -8,6 +8,15 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-21 — Koneksi Claude: izin Baca/Tulis dan akses banyak orang (di `dev`, belum dirilis)
+- Saat menyambungkan Claude, pegawai melihat izin **Baca** (selalu aktif) dan **Tulis** (pilihan, awalnya mati) beserta
+  penjelasannya. Pilihan ini bisa diubah di Akun Saya.
+- Izin Tulis hanya untuk mengisi **draf rencana pengembangan** milik sendiri. Mengirim ke atasan tetap di website. Aturannya sama
+  dengan formulir: rencana yang sudah dikirim, disepakati, atau ditutup HRD tidak bisa diubah. Isi lama tidak diganti tanpa persetujuan.
+- Keputusan pemilik: penilaian 360° tidak ditulis lewat Claude, supaya nilainya tetap pendapat orangnya.
+- HRD bisa memberi atau mencabut akses **banyak orang sekaligus**, dengan saringan nama dan divisi.
+- Butuh perubahan database 0069.
+
 ### 2026-12-21 — Koneksi Claude untuk pegawai (di `dev`, belum dirilis)
 - Pegawai bisa bertanya di akun Claude miliknya tentang **laporannya sendiri yang sudah Final**: hasil satu kuartal,
   perbandingan antar kuartal, rencana pengembangan, link PDF, dan tugas yang belum selesai. Hanya baca.

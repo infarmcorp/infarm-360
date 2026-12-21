@@ -6,7 +6,8 @@
 import type { createClient } from '@/lib/supabase/server';
 import { loadReport, withoutRaw, type ReportData } from '@/lib/report';
 import { loadPlan, loadSessions } from '@/lib/dev-plan-server';
-import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, PLAN_ITEM_FIELDS, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
+import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, PLAN_ITEM_FIELDS, type PlanItem, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
+import { savePlanDraft } from '@/lib/dev-plan-write';
 import { getTodos } from '@/lib/todos/compute';
 import { perfLabelOf, roundScore } from '@/lib/scoring';
 import { formatDateTimeWib } from '@/lib/datetime';
@@ -106,6 +107,24 @@ export async function compareQuarters(db: Db, employeeId: string, quarters: Quar
         aspek: Object.fromEntries(r.aspects.filter((a) => before.has(a.name)).map((a) => [a.name, diff(a.score, before.get(a.name) ?? null)])),
       };
     }),
+  };
+}
+
+/**
+ * Isi draf rencana milik sendiri lewat jalur yang SAMA dengan formulir website (savePlanDraft: laporan Final, belum
+ * ditutup HRD, status Draf / Perlu Perbaikan). Tidak pernah mengirim ke atasan. Isi yang sudah ada tak tertimpa diam-diam.
+ */
+export async function saveDraftPlan(db: Db, owner: { id: string; role: string }, q: Quarter, items: PlanItem[], replace: boolean, origin: string) {
+  const cur = await loadPlan(db, owner.id, q.id);
+  if (cur.items.length && !replace) {
+    throw new McpUserError(`Rencana dari laporan ${q.label} sudah berisi ${cur.items.length} prioritas: ${cur.items.map((i) => i.area || '(tanpa area)').join('; ')}. Tunjukkan ini ke pengguna. Bila ia setuju SEMUANYA diganti, panggil lagi dengan ganti_isi_lama = true.`);
+  }
+  const r = await savePlanDraft(db, owner, q.id, items);
+  if (!r.ok) throw new McpUserError(r.error);
+  return {
+    tersimpan: items.length, dari_laporan: q.label, status: owner.role === 'direksi' ? 'Tersimpan' : 'Draf, belum dikirim ke atasan',
+    link: `${origin}/pengembangan?tab=saya&period=${q.id}`,
+    catatan: 'Pengguna perlu membuka link ini untuk memeriksa isinya' + (owner.role === 'direksi' ? '.' : ' lalu mengirimnya sendiri ke atasan.'),
   };
 }
 

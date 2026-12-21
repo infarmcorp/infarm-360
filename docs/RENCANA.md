@@ -250,8 +250,10 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 Dipindah ke §2 bila diputuskan dikerjakan.
 
 - **Koneksi Claude (MCP) — tahap pegawai (2026-12-21), kode di `dev`, hanya hidup di staging.** Uji teknis berhasil dengan akun
-  Claude gratis. Tahap pegawai sudah dicoba pemilik di staging lewat Claude. 🔑 Pilih 5–10 pegawai untuk uji coba.
-  Perubahan database 0067 dan 0068 wajib dijalankan di production sebelum fitur ini dirilis. Pegawai bertanya tentang laporannya sendiri yang sudah
+  Claude gratis. Tahap pegawai sudah dicoba pemilik di staging lewat Claude. 🔑 Jalankan
+  perubahan database 0069 di staging, lalu coba izin Tulis. Berikutnya: alat untuk HRD Admin, lalu SPV/Koordinator (boleh membaca hasil
+  timnya lewat akun pribadi, disetujui pemilik; akun nonaktif kehilangan semua akses), lalu Direksi. 🔑 Pilih 5–10 pegawai untuk uji coba.
+  Perubahan database 0067, 0068, dan 0069 wajib dijalankan di production sebelum fitur ini dirilis. Pegawai bertanya tentang laporannya sendiri yang sudah
   Final lewat akun Claude pribadi (cukup yang gratis), hanya baca. HRD menyusul dengan akun kantor: Claude menyimpan usulan
   ringkasan, HRD yang menyetujui di aplikasi. Alternatif dari API berbayar yang ditolak karena biaya. Urutan: uji teknis di
   staging → pegawai → HRD. 🔑 Butuh persetujuan HRD/Direksi soal data di akun pribadi. Rincian di Notion: Catatan Teknis

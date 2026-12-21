@@ -2,7 +2,7 @@
  * UJI KONEKSI CLAUDE (MCP) DI STAGING. Menolak dijalankan ke production.
  *   npx tsx scripts/mcp-staging.ts daftar   → daftarkan client "Claude" (sekali), cetak MCP_CLIENT_IDS
  *   npx tsx scripts/mcp-staging.ts uji      → alur OAuth penuh dengan akun uji sementara + pagar database
- * Prasyarat: OAuth Server menyala (jalur /oauth/consent) dan migrasi 0067–0068. Akun & client uji dihapus di akhir.
+ * Prasyarat: OAuth Server menyala (jalur /oauth/consent) dan migrasi 0067–0069. Akun & client uji dihapus di akhir.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -86,9 +86,9 @@ async function uji() {
     // --- Alat MCP, handler yang sama dengan production build ---
     Object.assign(process.env, { MCP_ENABLED: 'true', MCP_CLIENT_IDS: clientId });
     const { POST } = await import('../app/api/mcp/route');
-    const call = (token: string, name = 'daftar_kuartal') => POST(new Request('http://localhost/api/mcp', {
+    const call = (token: string, name = 'daftar_kuartal', args: object = {}) => POST(new Request('http://localhost/api/mcp', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
     }));
     const denied = await call(tok.access_token);
     check('Tanpa akses dari HRD ditolak (403)', denied.status === 403, `${denied.status} — 503 berarti migrasi 0068 belum dijalankan`);
@@ -105,6 +105,28 @@ async function uji() {
     const use = await admin.from('mcp_usage').select('tool').eq('employee_id', userId);
     check('Pemakaian tercatat (6 baris)', use.data?.length === 6, use.error?.message ?? String(use.data?.length));
     check('Token sesi login biasa DITOLAK alat MCP', (await call(login.data.session!.access_token)).status === 401);
+
+    // --- Izin Tulis: akun uji diberi laporan Final sementara di periode terakhir yang rencananya belum ditutup ---
+    const ITEM = { area: 'Uji', target: 'Uji', actions: 'Uji', due_text: 'Uji', companion: 'Uji', success_indicator: 'Uji' };
+    const per = await admin.from('periods').select('id, label').is('dev_plan_closed_at', null).order('start_date', { ascending: false }).limit(1).maybeSingle();
+    if (per.error || !per.data) throw per.error ?? new Error('tidak ada periode terbuka');
+    const fr = await admin.from('final_reports').insert({ employee_id: userId, period_id: per.data.id, status: 'finalized', final_score: 80 });
+    if (fr.error) throw fr.error;
+    const save = async (o: object = {}) => (await call(tok.access_token!, 'simpan_draf_rencana', { kuartal: per.data!.label, prioritas: [ITEM], ...o })).text();
+    const plans = async () => (await admin.from('development_plans').select('id, status, development_plan_items(area)').eq('employee_id', userId)).data ?? [];
+    await save();
+    check('Tanpa izin Tulis tidak bisa menyimpan', (await plans()).length === 0);
+    const w = await admin.from('mcp_access').update({ can_write: true }).eq('employee_id', userId);
+    check('Kolom izin Tulis ada (0069)', !w.error, w.error?.message);
+    const s1 = await save();
+    const p1 = await plans();
+    check('Draf tersimpan, status tetap Draf', p1.length === 1 && p1[0].status === 'draft' && p1[0].development_plan_items.length === 1, s1);
+    check('Isi lama tidak tertimpa tanpa persetujuan', (await save({ prioritas: [{ ...ITEM, area: 'Baru' }] })).includes('sudah berisi'));
+    await save({ prioritas: [{ ...ITEM, area: 'Baru' }], ganti_isi_lama: true });
+    check('Isi lama diganti setelah disetujui', (await plans())[0]?.development_plan_items[0]?.area === 'Baru');
+    if (p1[0]) await admin.from('development_plans').update({ status: 'waiting_supervisor' }).eq('id', p1[0].id);
+    await save({ ganti_isi_lama: true });
+    check('Rencana yang sudah dikirim tidak berubah', (await plans())[0]?.development_plan_items[0]?.area === 'Baru');
 
     // --- Pagar database: token yang sama langsung ke Supabase ---
     const direct = createClient(URL_, ANON, { ...opts, global: { headers: { Authorization: `Bearer ${tok.access_token}` } } });
@@ -145,7 +167,7 @@ async function uji() {
     check('Sesudah diputus token tak bisa diperpanjang', !rf.ok, String(rf.status));
   } finally {
     if (clientId) await admin.auth.admin.oauth.deleteClient(clientId);
-    if (userId) { await admin.from('employees').delete().eq('id', userId); await admin.auth.admin.deleteUser(userId); }
+    if (userId) { await admin.from('final_reports').delete().eq('employee_id', userId); await admin.from('employees').delete().eq('id', userId); await admin.auth.admin.deleteUser(userId); }
     console.log('(akun & client uji dihapus)');
   }
 }

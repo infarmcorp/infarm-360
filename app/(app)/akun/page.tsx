@@ -26,7 +26,8 @@ export default async function AkunPage() {
   // Panduan dihitung dari izin TERKINI (lib/panduan.ts) — berubah sendiri saat izin diberi/dicabut.
   const guides = guidesFor(me, (grants ?? []).length > 0);
 
-  const claude = mcpEnabled() && (await mcpEligibility(user.id)).ok ? await claudeConnection(supabase) : null;
+  const access = mcpEnabled() ? await mcpEligibility(user.id) : null;
+  const claude = access?.ok ? { ...(await claudeConnection(supabase)), canWrite: access.canWrite } : null;
 
   return (
     // Lebar PENUH (tanpa max-w/mx-auto) + tata letak 2 kolom di layar lebar: identitas di kiri,

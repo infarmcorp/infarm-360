@@ -193,7 +193,7 @@ describe('alat', () => {
     expect(r).toMatchObject({ isError: true, content: [{ text: 'Laporan Q3 2026 belum Final.' }] });
   });
   it('rencana: memberi tahu bila pengisian sudah ditutup HRD', async () => {
-    expect(await answer('rencana_pengembangan')).toMatchObject({ dari_laporan: 'Q3 2026', dijalankan_di: 'Q4 2026', pengisian_ditutup_hrd: false });
+    expect(await answer('rencana_pengembangan')).toMatchObject({ dari_laporan: 'Q3 2026', dijalankan_di: 'Q4 2026', pengisian_ditutup_hrd: false, format_draf: expect.stringContaining('Tenggat | Pendamping') });
     tables.periods = { data: Q.map((q) => ({ ...q, dev_plan_closed_at: '2026-12-01' })), error: null };
     expect((await answer('rencana_pengembangan')).pengisian_ditutup_hrd).toBe(true);
   });

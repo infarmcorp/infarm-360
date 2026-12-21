@@ -6,7 +6,7 @@
 import type { createClient } from '@/lib/supabase/server';
 import { loadReport, withoutRaw, type ReportData } from '@/lib/report';
 import { loadPlan, loadSessions } from '@/lib/dev-plan-server';
-import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
+import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, PLAN_ITEM_FIELDS, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
 import { getTodos } from '@/lib/todos/compute';
 import { perfLabelOf, roundScore } from '@/lib/scoring';
 import { formatDateTimeWib } from '@/lib/datetime';
@@ -120,6 +120,8 @@ export async function developmentPlan(db: Db, employeeId: string, role: string, 
   const base = {
     dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!per.data?.dev_plan_closed_at, batas_pengisian: per.data?.dev_plan_due ?? null,
     hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target),
+    // Di jawaban, bukan hanya di petunjuk server: petunjuk bisa tersimpan versi lama di Claude.
+    format_draf: `Bila membuat draf, tiap prioritas WAJIB memakai tepat kolom formulir website ini: ${PLAN_ITEM_FIELDS.map((f) => f.label).join(' | ')}.`,
   };
   if (!plan) return { ...base, status: planStatusLabel(null, role), prioritas: [], catatan_sesi: [] };
   const { sessions } = await loadSessions(db, plan.id);

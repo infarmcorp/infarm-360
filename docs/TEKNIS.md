@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0066](#6-daftar-migrasi-00010066)
+6. [Daftar migrasi 0001–0067](#6-daftar-migrasi-00010067)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -121,6 +121,7 @@ Semua di Vercel Dashboard (jangan commit). Hanya `NEXT_PUBLIC_*` yang boleh samp
 | `ALLOW_PROD`, `VU`, dll. | skrip uji beban | lihat §7.5 |
 | `GEMINI_API_KEY` | server, **Preview/Development saja** | aktifkan "Ringkas otomatis" + halaman Pengaturan AI (eksperimen, `lib/ai/gemini.ts`). Mati otomatis bila `VERCEL_ENV=production` **atau** `NEXT_PUBLIC_SUPABASE_URL` = project production. Jangan set di scope Production. Model, harga, kurs & prompt diatur di halaman **Pengaturan AI** (tabel `ai_settings`, 0060); daftar model diambil langsung dari Google sesuai kunci (`listGeminiModels`), harga model baru diisi HRD |
 | `ANTHROPIC_API_KEY` | server, **Preview/Development saja** | penyedia kedua "Ringkas otomatis" (Claude, `lib/ai/claude.ts`, SDK `@anthropic-ai/sdk`). Kunci salah satu penyedia cukup untuk mengaktifkan fitur; pengaman production sama dengan `GEMINI_API_KEY`. Model dibatasi tiga (`CLAUDE_MODELS`: haiku/sonnet/opus 5.5) dan Gemini empat (`GEMINI_ALLOWED`: 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, 3.1 Pro pratinjau, irisan dengan daftar Google) — keputusan pemilik 2026-11-17; penyedia dipilih dari nama model (`lib/ai/provider.ts`). Effort `low`, keluaran JSON terstruktur, fallback server untuk Sonnet/Opus. Jangan set di scope Production |
+| `MCP_ENABLED`, `MCP_CLIENT_IDS` | server, **Preview/Development saja** | Koneksi Claude (§5.7). Client ID dipisah koma, dari `scripts/mcp-staging.ts daftar`. Mati sendiri di production |
 | `VIOLATION_REPORTER_SECRET` | server (Preview/staging **dan** Production, nilai berbeda per lingkungan boleh) | kunci rahasia penanda pelapor Laporkan Pelanggaran (§5.4, 0062), ≥ 32 karakter acak (mis. `openssl rand -hex 32`). **Jangan pernah diganti** setelah dipakai — laporan lama hilang dari Laporan Saya pelapornya. Kosong → laporan terkirim tanpa penanda, Laporan Saya "belum aktif" |
 
 ---
@@ -502,9 +503,23 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 - Tidak menyentuh skor, `final_reports`, kunci laporan Final. Diuji `tests/dev-plan.test.ts`, `tests/dev-plan-actions.test.ts`,
   `tests/ekspor-dev-plans.test.ts`.
 
+### 5.7 Koneksi Claude / MCP (Tahap 0 — uji teknis, dev/staging saja)
+Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-protected-resource` → OAuth Server Supabase →
+`/oauth/consent` (login aplikasi, Izinkan/Tolak) → token → alat. Rencana lengkap: Notion "Rencana Koneksi Claude (MCP)".
+- **Gerbang** `mcpEnabled` (`lib/mcp/config.ts`): `MCP_ENABLED` + `MCP_CLIENT_IDS`, bukan production. Mati = 404.
+- **`authenticateMcp`**: tanda tangan JWT → `client_id` dikenal → `getUser(token)` (menangkap akses diputus) → pegawai aktif, bukan eksternal.
+- **Token = JWT pengguna biasa**, scope OAuth tidak membatasi REST API. Pagar: kebijakan RESTRICTIVE `no_oauth_token` di semua tabel
+  (0067; tabel baru wajib ikut) dan proxy menolak klaim `client_id` yang dipasang sebagai cookie.
+- **Client didaftarkan sendiri** (publik + PKCE); pendaftaran otomatis (DCR) tetap **mati**. Alamat balik hanya milik Claude.
+- **Aktivasi di staging:** (1) jalankan 0067; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
+  OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati; (4) `npx tsx scripts/mcp-staging.ts uji`;
+  (5) `npx tsx scripts/mcp-staging.ts daftar`, isi kedua env di Vercel scope Preview, redeploy; (6) di Claude: konektor custom
+  `<alamat Preview>/api/mcp` + client ID. Preview harus bisa dibuka tanpa login Vercel (Deployment Protection), karena server
+  Claude yang menghubunginya.
+
 ---
 
-## 6. Daftar migrasi 0001–0066
+## 6. Daftar migrasi 0001–0067
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -574,6 +589,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0064 | **Eksperimen dev** — kolom `ai_settings.rules_prompt` (aturan umum Prompt PA v2.0, ditempel di depan semua prompt via `composePrompt`) & `notes_prompt` (Kesimpulan + Masukan Lain, `kind: notes`). Null = bawaan `lib/ai/summary-prompt.ts`. Tanpa kolom → `promptsReady=false`, keduanya bawaan & read-only. Cukup di staging; production saat fitur dirilis |
 | 0065 | Bidang Koordinator: kolom `employees.coordinator_area` (teks 1–60, null = tanpa bidang) — keterangan di Manajemen Akses (§5). Ditulis hanya `setCoordinatorArea` (HRD penuh). Tanpa kolom → bidang "belum aktif". **Staging lalu production** |
 | 0066 | Pengetatan audit 2026-12-07: baca `employees`/`periods`/pertanyaan/bobot wajib login **dan** pegawai aktif (`is_active_user()`; dulu `using (true)` terbuka tanpa login); fungsi wewenang (`is_hrd`, `hrd_can`, `is_full_hrd`, `is_direksi`, `is_spv`, `is_my_member`) menolak akun nonaktif; Skor 360° sendiri terbaca setelah laporan Final; usulan suksesi yang sudah diputuskan terkunci |
+| 0067 | Kebijakan RESTRICTIVE `no_oauth_token` di semua tabel: token OAuth (klaim `client_id`, koneksi Claude) tak bisa membaca/menulis database langsung. Sesi login & service_role tak terpengaruh. Jalankan ulang setelah membuat tabel baru |
 
 ---
 

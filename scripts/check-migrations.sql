@@ -78,7 +78,8 @@ select * from (values
   ('0063', 'kolom periods.pa_pdf (pengaturan PDF Pegawai)', exists(select 1 from information_schema.columns where table_name='periods' and column_name='pa_pdf')),
   ('0064', 'kolom ai_settings.rules_prompt & notes_prompt (Pengaturan AI — eksperimen dev)', exists(select 1 from information_schema.columns where table_name='ai_settings' and column_name='rules_prompt')),
   ('0065', 'kolom employees.coordinator_area (bidang koordinator)', exists(select 1 from information_schema.columns where table_name='employees' and column_name='coordinator_area')),
-  ('0066', 'fungsi is_active_user (baca wajib login pegawai aktif)', exists(select 1 from pg_proc where proname='is_active_user'))
+  ('0066', 'fungsi is_active_user (baca wajib login pegawai aktif)', exists(select 1 from pg_proc where proname='is_active_user')),
+  ('0067', 'kebijakan no_oauth_token di SEMUA tabel (token Claude tak membuka database)', not exists(select 1 from pg_tables t where t.schemaname='public' and not exists(select 1 from pg_policies p where p.schemaname='public' and p.tablename=t.tablename and p.policyname='no_oauth_token')))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

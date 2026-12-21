@@ -250,6 +250,12 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 
 Dipindah ke §2 bila diputuskan dikerjakan.
 
+- **Koneksi Claude (MCP) — uji teknis (2026-12-21), kode di branch `fitur/mcp-tahap-0`.** 🔑 Nyalakan OAuth Server dan jalankan
+  perubahan database 0067 di staging ([TEKNIS.md](TEKNIS.md) §5.7), lalu coba dari Claude gratis. Pegawai bertanya tentang laporannya sendiri yang sudah
+  Final lewat akun Claude pribadi (cukup yang gratis), hanya baca. HRD menyusul dengan akun kantor: Claude menyimpan usulan
+  ringkasan, HRD yang menyetujui di aplikasi. Alternatif dari API berbayar yang ditolak karena biaya. Urutan: uji teknis di
+  staging → pegawai → HRD. 🔑 Butuh persetujuan HRD/Direksi soal data di akun pribadi. Rincian di Notion: Catatan Teknis
+  (internal) → Rencana Koneksi Claude (MCP).
 - **Ringkas otomatis bisa memakai Claude (2026-11-17, dev saja).** Selain Gemini, Pengaturan AI kini menawarkan tiga model
   Claude: Haiku 5.5 (paling cepat dan murah), Sonnet 5.5 (menengah), dan Opus 5.5 (paling teliti). Daftar sengaja dibatasi
   ke tiga model ini; daftar Gemini juga dibatasi ke empat model (3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, 3.1 Pro pratinjau). Model dibandingkan **bergantian**: pilih satu model, ringkas laporan, catat hasil dan biayanya, lalu

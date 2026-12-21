@@ -15,9 +15,11 @@ import type { Database } from '@/lib/database.types';
  *
  * `/api/version` (cocok PERSIS) hanya mengembalikan id build (SHA commit repo publik) dan dicek
  * ActionGuard tiap 5 menit per tab — bila digate, tiap cek = 1 panggilan Auth Supabase (kuota log).
+ *
+ * `/api/mcp` (cocok PERSIS) memeriksa token OAuth-nya sendiri (lib/mcp/auth.ts); `/.well-known/` hanya alamat login.
  */
-const PUBLIC_PREFIXES = ['/login', '/auth', '/legacy', '/api/cron/'];
-const PUBLIC_EXACT = ['/', '/api/version'];
+const PUBLIC_PREFIXES = ['/login', '/auth', '/legacy', '/api/cron/', '/.well-known/'];
+const PUBLIC_EXACT = ['/', '/api/version', '/api/mcp'];
 
 export function isPublicPath(path: string): boolean {
   return PUBLIC_EXACT.includes(path) || PUBLIC_PREFIXES.some((p) => path.startsWith(p));
@@ -57,10 +59,13 @@ export async function updateSession(request: NextRequest) {
   // (terverifikasi ke server Auth, menangkap sesi yang dicabut) sebelum membaca data.
   const { data } = await supabase.auth.getClaims();
 
-  if (!data?.claims?.sub) {
+  // Token OAuth (koneksi Claude, klaim `client_id`) yang dipasang sebagai cookie BUKAN sesi login aplikasi.
+  if (!data?.claims?.sub || data.claims.client_id) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
-    url.searchParams.set('next', path);
+    // Parameter ikut dibawa (mis. ?period= tautan PDF, ?authorization_id= persetujuan Claude).
+    url.search = '';
+    url.searchParams.set('next', path + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
 

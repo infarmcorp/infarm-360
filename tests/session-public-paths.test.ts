@@ -20,7 +20,7 @@ import { isPublicPath, updateSession } from '@/lib/supabase/middleware';
 describe('isPublicPath', () => {
   it('route publik yang disengaja', () => {
     for (const p of ['/', '/login', '/auth/callback', '/auth/signout',
-      '/api/cron/release-email', '/api/version']) {
+      '/api/cron/release-email', '/api/version', '/api/mcp', '/.well-known/oauth-protected-resource/api/mcp']) {
       expect(isPublicPath(p), p).toBe(true);
     }
     // PDF panduan lama sudah dihapus (2026-11-06): awalannya tidak boleh publik lagi.
@@ -28,7 +28,7 @@ describe('isPublicPath', () => {
   });
 
   it('/api/version dicocokkan persis, bukan awalan', () => {
-    for (const p of ['/api/version/x', '/api/versions', '/api/version-data']) expect(isPublicPath(p), p).toBe(false);
+    for (const p of ['/api/version/x', '/api/versions', '/api/version-data', '/api/mcp/x', '/api/mcp-lain', '/oauth/consent']) expect(isPublicPath(p), p).toBe(false);
   });
 
   it('halaman & API lain tetap wajib sesi', () => {
@@ -49,6 +49,20 @@ describe('updateSession (gerbang sesi proxy)', () => {
     const loc = new URL(res.headers.get('location')!);
     expect(loc.pathname).toBe('/login');
     expect(loc.searchParams.get('next')).toBe('/admin/laporan');
+  });
+
+  it('parameter alamat ikut dibawa ke login (tautan PDF, persetujuan Claude)', async () => {
+    auth.getClaims.mockResolvedValue({ data: null, error: new Error('no session') });
+    const res = await updateSession(new NextRequest('http://localhost/oauth/consent?authorization_id=a1&x=2'));
+    const loc = new URL(res.headers.get('location')!);
+    expect([...loc.searchParams.keys()]).toEqual(['next']);
+    expect(loc.searchParams.get('next')).toBe('/oauth/consent?authorization_id=a1&x=2');
+  });
+
+  it('token OAuth (client_id) dipasang sebagai cookie → bukan sesi login', async () => {
+    auth.getClaims.mockResolvedValue({ data: { claims: { sub: 'u1', client_id: 'claude-1' } }, error: null });
+    const res = await updateSession(new NextRequest('http://localhost/laporan'));
+    expect(res.status).toBe(307);
   });
 
   it('klaim tanpa sub (bukan sesi pengguna) → redirect', async () => {

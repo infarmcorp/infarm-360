@@ -8,6 +8,14 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-21 — Uji teknis koneksi Claude (branch terpisah, belum di `dev`)
+- Dasar untuk menghubungkan akun Claude ke aplikasi: halaman persetujuan dan satu alat percobaan (daftar kuartal yang sudah
+  Final). **Hanya hidup di staging**, mati sendiri di production.
+- **Izin untuk Claude tidak bisa dipakai membuka database langsung** (butuh perubahan database 0067) atau masuk ke aplikasi
+  sebagai pengguna.
+- **Tujuan setelah login kini lengkap.** Dulu bagian belakang alamat hilang, sehingga link PDF kuartal tertentu kehilangan
+  pilihan kuartalnya bila pengguna belum login.
+
 ### 2026-12-07 — Pemeriksaan keamanan: aturan di layar ditegakkan juga di server (di `dev`, belum dirilis)
 - **Data dasar tidak lagi terbaca tanpa login.** Daftar pegawai (nama, divisi, jabatan, status), periode, dan soal penilaian
   bisa diambil langsung dari database tanpa masuk ke aplikasi. Nilai, komentar, dan laporan tidak ikut terbuka.

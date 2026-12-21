@@ -1,0 +1,232 @@
+/**
+ * Jawaban tentang ORANG LAIN: tim (SPV, HRD posisi, koordinator) dan pegawai mana pun bagi HRD. Batasnya sama dengan
+ * website: daftar orang disusun dari hak akses pemanggil dulu, baru nama dicocokkan di dalam daftar itu, sehingga nama di
+ * luar lingkup tak bisa dibedakan dari nama yang tidak ada. Detail laporan tim memakai loader halaman (lib/report.ts)
+ * yang memeriksa ulang lingkup dan status rilis. Nama penilai (L3) selalu dibuang.
+ */
+import {
+  loadReport, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadTeamReportForSpv, withoutNamedFeedback, type ReportData,
+} from '@/lib/report';
+import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
+import { companyAverages, scoreMaps, teamAverages } from '@/lib/team-metrics';
+import { aspectAveragesFrom, aspectScoresByEmployee, orgAspectAverages } from '@/lib/aspect360';
+import { loadMonitorHistory } from '@/lib/monitor/history';
+import { finalizedPeriods, loadPlan, loadPlanPeople, loadSupervisorResolver } from '@/lib/dev-plan-server';
+import { canActAsSupervisor, canViewPlan, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
+import { displayedFinalOf, finalScoreOf, kpiAvgOf, perfLabelOf, playerClassOf, playerLabelOf, roundScore } from '@/lib/scoring';
+import { TREND_META, trendOf } from '@/lib/trend';
+import { fetchAllByIds, fetchAllPaged } from '@/lib/supabase/paginate';
+import { McpUserError } from './answer';
+import type { McpActor } from './access';
+import { matchQuarter, planContent, reportAnswer, type Db, type Quarter } from './data';
+
+export type Person = {
+  id: string; emp_code: string; name: string; nickname: string | null; dept: string; role: string; is_active: boolean; is_external: boolean;
+};
+export type Period = Quarter & { status: string };
+const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau', finalized: 'Final' };
+const reportStatus = (status: string | null | undefined) => (status ? STATUS_LABEL[status] ?? status : 'Belum ada laporan');
+const TREND_MAX = 8;
+const s = (n: number | null | undefined) => (n == null ? null : roundScore(n));
+const mean = (xs: (number | null)[]) => {
+  const v = xs.filter((x): x is number => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+
+/** Semua periode, terbaru dulu. */
+export async function allPeriods(db: Db): Promise<Period[]> {
+  const { data, error } = await db.from('periods').select('id, label, has_360, start_date, status').order('start_date', { ascending: false });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Periode yang disebut pengguna; kosong = periode aktif, sama dengan bawaan halaman website. */
+export function pickPeriod(periods: Period[], text?: string): Period {
+  const hit = text?.trim() ? matchQuarter(periods, text) : periods.find((p) => p.status === 'active') ?? periods[0];
+  if (!hit) throw new McpUserError(`Periode tidak ditemukan. Yang tersedia: ${periods.map((p) => p.label).join(', ')}.`);
+  return hit;
+}
+
+const PERSON = 'id, emp_code, name, nickname, dept, role, is_active, is_external';
+export const loadPeople = (db: Db) => fetchAllPaged<Person>((from, to) => db.from('employees').select(PERSON).order('id').range(from, to));
+
+/** Cocokkan kode atau nama di dalam `list` (yang sudah dibatasi lingkupnya). Lebih dari satu = minta diperjelas. */
+export function findPerson(list: Person[], text: string): Person {
+  const t = text.trim().toLowerCase(), words = t.split(/\s+/);
+  const exact = list.filter((p) => [p.emp_code, p.name].some((v) => v.toLowerCase() === t));
+  const hits = exact.length ? exact : list.filter((p) => {
+    const own = `${p.name} ${p.nickname ?? ''}`.toLowerCase().split(/\s+/);
+    return words.every((w) => own.some((o) => o.startsWith(w)));
+  });
+  if (!t || !hits.length) throw new McpUserError('Pegawai itu tidak ditemukan atau di luar akses Anda.');
+  if (hits.length > 1) {
+    throw new McpUserError(`Ada ${hits.length} pegawai yang cocok: ${hits.slice(0, 10).map((p) => `${p.name} (${p.emp_code}, ${p.dept})`).join('; ')}. Tanyakan yang mana.`);
+  }
+  return hits[0];
+}
+
+/** Anggota tim di Monitor Kinerja: SPV = tim + dirinya; HRD posisi = divisinya + anak buah SPV yang keluar; koordinator = naungannya. */
+async function teamMembers(db: Db, actor: McpActor): Promise<Person[]> {
+  if (actor.team === 'hrd') {
+    const filter = deptOrIds(actor.dept || '__none__', await loadOrphanIds());
+    return fetchAllPaged<Person>((from, to) =>
+      db.from('employees').select(PERSON).or(filter).neq('role', 'direksi').eq('is_external', false).order('id').range(from, to));
+  }
+  const links = actor.team === 'spv'
+    ? await db.from('spv_team_members').select('employee_id').eq('spv_id', actor.id)
+    : await db.from('coordinator_team_members').select('employee_id').eq('coordinator_id', actor.id);
+  if (links.error) throw new Error(links.error.message);
+  const ids = [...new Set([...(actor.team === 'spv' ? [actor.id] : []), ...(links.data ?? []).map((r) => r.employee_id)])];
+  return fetchAllByIds<Person>(ids, (chunk, from, to) => db.from('employees').select(PERSON).in('id', chunk).order('id').range(from, to));
+}
+
+/** Dashboard tim satu periode — isi Monitor Kinerja dan daftar Laporan Kinerja Tim. */
+export async function teamDashboard(db: Db, actor: McpActor, text: string | undefined, origin: string) {
+  const [periods, members] = await Promise.all([allPeriods(db), teamMembers(db, actor)]);
+  const p = pickPeriod(periods, text);
+  if (!members.length) throw new McpUserError('Belum ada pegawai dalam tim Anda.');
+  const ids = members.map((m) => m.id);
+  const [{ kpiBy, s360By, monthlyBy }, company, reports, aspects, orgAspects] = await Promise.all([
+    scoreMaps(p.id, ids), companyAverages(p.id),
+    fetchAllByIds<{ employee_id: string; status: string; spv_acc: boolean; final_score: number | null }>(ids, (chunk, from, to) =>
+      db.from('final_reports').select('employee_id, status, spv_acc, final_score').eq('period_id', p.id).in('employee_id', chunk).order('employee_id').range(from, to)),
+    p.has_360 ? aspectScoresByEmployee(p.id, ids) : null,
+    p.has_360 ? orgAspectAverages(p.id) : null,
+  ]);
+  const report = new Map(reports.map((r) => [r.employee_id, r]));
+  const rows = members.map((m) => {
+    const kpi = kpiBy.get(m.id) ?? null, s360 = s360By.get(m.id) ?? null, rep = report.get(m.id);
+    const months = monthlyBy.get(m.id) ?? [], trend = trendOf(months.slice(0, 3));
+    const final = displayedFinalOf(finalScoreOf(kpi, s360, p.has_360), rep);
+    return {
+      kpiAvg: kpi, s360, final, active: m.is_active,
+      out: {
+        nama: m.name, divisi: m.dept, ...(m.id === actor.id ? { diri_sendiri: true } : {}), ...(m.is_active ? {} : { nonaktif: true }),
+        kpi: s(kpi), kpi_per_bulan: months.map(s), skor_360: s(s360), skor_akhir: s(final), kategori: final == null ? null : perfLabelOf(roundScore(final)),
+        kelas_4_box: playerLabelOf(playerClassOf(kpi, p.has_360 ? s360 : null)), tren_kpi: trend === 'empty' ? null : TREND_META[trend].label,
+        aspek_360: Object.fromEntries([...(aspects?.byEmp.get(m.id) ?? [])].map(([k, v]) => [k, s(v)])),
+        status_laporan: reportStatus(rep?.status), laporan_disetujui: !!rep?.spv_acc,
+      },
+    };
+  }).filter((r) => r.active || r.kpiAvg != null || r.s360 != null).sort((a, b) => (b.final ?? -1) - (a.final ?? -1));
+  const team = teamAverages(rows);
+  const empty = rows.every((r) => r.kpiAvg == null && r.s360 == null);
+  return {
+    periode: p.label, periode_aktif: p.status === 'active', jumlah_pegawai: rows.length,
+    ...(empty ? { catatan: noScores(p, periods) } : {}),
+    rerata: { kpi_tim: s(team.kpi), kpi_perusahaan: s(company.kpi), skor_360_tim: s(team.s360), skor_360_perusahaan: s(company.s360) },
+    aspek_360: [...(aspects ? aspectAveragesFrom(aspects) : [])].map(([aspek, v]) => ({ aspek, tim: s(v), organisasi: s(orgAspects?.get(aspek)) })),
+    pegawai: rows.map((r) => r.out),
+    link: `${origin}/monitor?period=${p.id}`,
+  };
+}
+
+/** Penjelasan jawaban kosong, supaya Claude tidak menebak sebabnya. */
+export const noScores = (p: Period, periods: Period[]) =>
+  `Belum ada KPI maupun skor 360° di ${p.label}. Periode lain: ${periods.filter((x) => x.id !== p.id).map((x) => x.label).join(', ') || '-'}.`;
+
+/** Skor tim dan tiap anggota lintas kuartal — grafik "Arah" di Monitor Kinerja. */
+export async function teamTrend(db: Db, actor: McpActor) {
+  const [periods, members] = await Promise.all([allPeriods(db), teamMembers(db, actor)]);
+  if (!members.length) throw new McpUserError('Belum ada pegawai dalam tim Anda.');
+  const [h, pm] = await Promise.all([loadMonitorHistory(db, members.map((m) => m.id)), db.from('period_months').select('period_id, ym')]);
+  if (pm.error) throw new Error(pm.error.message);
+  const months = new Map<string, string[]>();
+  for (const r of pm.data ?? []) months.set(r.period_id, [...(months.get(r.period_id) ?? []), r.ym]);
+  const kpi = new Map(h.kpi.map((r) => [`${r.employee_id}|${r.ym}`, r.score]));
+  const s360 = new Map(h.r360.map((r) => [`${r.employee_id}|${r.period_id}`, r.score]));
+  const report = new Map(h.reports.map((r) => [`${r.employee_id}|${r.period_id}`, r]));
+  type Row = { kuartal: string; kpi: number | null; skor_360: number | null; skor_akhir: number | null };
+  const rowOf = (id: string, p: Period): Row => {
+    const k = kpiAvgOf((months.get(p.id) ?? []).map((ym) => kpi.get(`${id}|${ym}`) ?? null));
+    const x = p.has_360 ? s360.get(`${id}|${p.id}`) ?? null : null;
+    return { kuartal: p.label, kpi: k, skor_360: x, skor_akhir: displayedFinalOf(finalScoreOf(k, x, p.has_360), report.get(`${id}|${p.id}`)) };
+  };
+  const filled = (r: Row) => r.kpi != null || r.skor_360 != null;
+  const rounded = (r: Row): Row => ({ kuartal: r.kuartal, kpi: s(r.kpi), skor_360: s(r.skor_360), skor_akhir: s(r.skor_akhir) });
+  const shown = periods.filter((p) => members.some((m) => filled(rowOf(m.id, p)))).slice(0, TREND_MAX).reverse();
+  return {
+    rerata_tim: shown.map((p) => {
+      const rows = members.map((m) => rowOf(m.id, p));
+      return rounded({ kuartal: p.label, kpi: mean(rows.map((r) => r.kpi)), skor_360: mean(rows.map((r) => r.skor_360)), skor_akhir: mean(rows.map((r) => r.skor_akhir)) });
+    }),
+    pegawai: members.map((m) => ({ nama: m.name, kuartal: shown.map((p) => rowOf(m.id, p)).filter(filled).map(rounded) })).filter((m) => m.kuartal.length),
+    catatan: 'Rerata tim bisa berubah karena anggotanya berganti, bukan hanya karena skor orangnya naik atau turun.',
+  };
+}
+
+/** Laporan yang boleh dibuka pemanggil: HRD bagian Laporan = semua pegawai; tim = lingkup halaman detail laporan. */
+async function reportSubjects(db: Db, actor: McpActor): Promise<Person[]> {
+  if (actor.team === 'coordinator' && !actor.hrd.includes('laporan')) return teamMembers(db, actor);
+  const people = (await loadPeople(db)).filter((p) => !p.is_external);
+  if (actor.hrd.includes('laporan')) return people;
+  const orphans = new Set(actor.team === 'hrd' ? await loadOrphanIds() : []);
+  return people.filter((p) => p.id === actor.id || (p.role !== 'direksi' && ((!!actor.dept && p.dept === actor.dept) || orphans.has(p.id))));
+}
+
+async function reportFor(db: Db, actor: McpActor, id: string, p: Period): Promise<ReportData | null> {
+  if (actor.hrd.includes('laporan')) {
+    const rep = await loadReport(db, id, p);
+    return rep && withoutNamedFeedback(rep);
+  }
+  if (actor.team === 'spv') return loadTeamReportForSpv(actor.id, id, p);
+  if (actor.team === 'hrd') return loadTeamReportForHrdSpv(actor.id, id, p);
+  if (actor.team === 'coordinator') return loadTeamReportForCoordinator(actor.id, id, p);
+  return null;
+}
+
+/** Satu laporan lengkap dengan komentar anonim. Tim: hanya sesudah HRD merilis; HRD: semua status. */
+export async function employeeReport(db: Db, actor: McpActor, who: string, text: string | undefined, origin: string) {
+  const [periods, people] = await Promise.all([allPeriods(db), reportSubjects(db, actor)]);
+  const p = pickPeriod(periods, text), emp = findPerson(people, who);
+  const rep = await reportFor(db, actor, emp.id, p);
+  if (!rep) throw new McpUserError(`Laporan ${emp.name} untuk ${p.label} belum dirilis HRD.`);
+  // Catatan PDF milik HRD: atasan baru melihatnya setelah Final.
+  const notes = actor.hrd.includes('laporan') || rep.status === 'finalized';
+  return {
+    pegawai: { nama: emp.name, kode: emp.emp_code, divisi: emp.dept }, status_laporan: reportStatus(rep.status),
+    ...(await reportAnswer(db, emp.id, p, notes ? rep : { ...rep, pdfNotes: {} })),
+    komentar_anonim: rep.byAspect.map((a) => ({
+      aspek: a.name, indikator: a.indicators.map((i) => ({ indikator: i.text, masukan: i.entries.map((e) => ({ rating: e.rating, komentar: e.comment })) })),
+    })),
+    jawaban_esai_anonim: rep.essays.map((e) => ({ pertanyaan: e.question, jawaban: e.answers })),
+    link: `${origin}/laporan/${emp.id}?period=${p.id}`,
+  };
+}
+
+/** Rencana pengembangan orang lain: aturan lihat sama dengan halamannya (canViewPlan). Tanpa nama = daftar status. */
+export async function teamPlans(db: Db, actor: McpActor, who: string | undefined, text: string | undefined, origin: string) {
+  const [people, resolve, periods] = await Promise.all([loadPlanPeople(db), loadSupervisorResolver(db), finalizedPeriods(db)]);
+  if (!periods.length) throw new McpUserError('Belum ada laporan yang Final.');
+  const me = { id: actor.id, ...actor.row }, hrd = actor.hrd.includes('pengembangan');
+  const seen = people.filter((e) => e.id !== actor.id && (hrd || canViewPlan(resolve(e), me, e.id, 'spv')));
+  const p = text?.trim() ? matchQuarter(periods, text) : periods[0];
+  if (!p) throw new McpUserError(`Belum ada laporan Final di periode itu. Yang tersedia: ${periods.map((x) => x.label).join(', ')}.`);
+  const base = { dari_laporan: p.label, dijalankan_di: nextQuarterLabel(p.label), batas_pengisian: p.dev_plan_due, ditutup_hrd: !!p.dev_plan_closed_at };
+
+  if (who?.trim()) {
+    const ids = new Set(seen.map((e) => e.id));
+    const emp = findPerson((await loadPeople(db)).filter((x) => ids.has(x.id)), who);
+    const { missing, plan, items } = await loadPlan(db, emp.id, p.id);
+    if (missing) throw new Error('tabel rencana belum ada');
+    return {
+      ...base, nama: emp.name, status: planStatusLabel(plan?.status ?? null, emp.role), ...(plan ? await planContent(db, plan, items) : {}),
+      link: `${origin}/pengembangan/${emp.id}?period=${p.id}`,
+    };
+  }
+  const ids = seen.map((e) => e.id);
+  const [finals, plans] = await Promise.all([
+    fetchAllByIds<{ employee_id: string }>(ids, (chunk, from, to) =>
+      db.from('final_reports').select('employee_id').eq('period_id', p.id).eq('status', 'finalized').in('employee_id', chunk).order('employee_id').range(from, to)),
+    fetchAllByIds<{ employee_id: string; status: Parameters<typeof planStatusLabel>[0] }>(ids, (chunk, from, to) =>
+      db.from('development_plans').select('employee_id, status').eq('source_period_id', p.id).in('employee_id', chunk).order('employee_id').range(from, to)),
+  ]);
+  const final = new Set(finals.map((f) => f.employee_id)), status = new Map(plans.map((x) => [x.employee_id, x.status]));
+  return {
+    ...base,
+    pegawai: seen.filter((e) => final.has(e.id)).sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({
+      nama: e.name, divisi: e.dept, status: planStatusLabel(status.get(e.id) ?? null, e.role), anda_atasannya: canActAsSupervisor(resolve(e), me, e.id, 'spv'),
+    })),
+    catatan: 'Hanya pegawai yang laporannya sudah Final di kuartal itu.',
+  };
+}

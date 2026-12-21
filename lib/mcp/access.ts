@@ -1,34 +1,52 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { columnMissing } from '@/lib/ai/settings';
-import { canSection } from '@/lib/auth/roles';
-import type { Connector } from './config';
+import { canCoordinate, canSection, type ActorRow } from '@/lib/auth/roles';
 
-export type McpEligibility =
-  | { ok: true; name: string; role: string; canWrite: boolean; hrd: { canWrite: boolean; canProgress: boolean } | null }
-  | { ok: false; reason: 'inactive' | 'no_access' | 'error' };
+/** Bagian HRD yang punya alat di koneksi Claude. */
+const HRD_PARTS = ['laporan', 'progress', 'dashboard', 'pengembangan'] as const;
+export type HrdPart = (typeof HRD_PARTS)[number];
+/** Lingkup tim, sama dengan menu Supervisor: SPV = timnya, HRD posisi = divisinya (paritas), koordinator = naungannya. */
+export type TeamKind = 'spv' | 'hrd' | 'coordinator';
+
+export type McpActor = {
+  id: string; name: string; dept: string; role: string; row: ActorRow; canWrite: boolean; team: TeamKind | null; hrd: HrdPart[];
+};
+export type McpEligibility = { ok: true; actor: McpActor } | { ok: false; reason: 'inactive' | 'no_access' | 'error' };
+
+const teamKind = (m: ActorRow): TeamKind | null =>
+  (m.role === 'spv' || m.role === 'hrd' ? m.role : m.role === 'employee' && canCoordinate(m) ? 'coordinator' : null);
+
+/** Jangkauan seseorang di koneksi Claude, diturunkan dari hak aksesnya di website. */
+export const reachOf = (m: ActorRow): Pick<McpActor, 'team' | 'hrd'> => ({ team: teamKind(m), hrd: HRD_PARTS.filter((p) => canSection(m, p)) });
 
 /**
  * Boleh memakai koneksi Claude = pegawai aktif, bukan penilai eksternal, DAN diberi akses HRD (0068). Gagal baca = ditolak.
- * `hrd` terisi hanya bila akses konektor HRD diberikan (0070) DAN izin HRD bagian Review & Finalisasi masih dipegang.
+ * Hak akses (tim, bagian HRD) dibaca ulang dari data pegawai pada SETIAP panggilan, jadi pencabutan langsung berlaku.
+ * Mode Admin/SPV hanya ada di browser: di sini HRD mendapat keduanya sekaligus.
  */
 export async function mcpEligibility(userId: string): Promise<McpEligibility> {
   const admin = createAdminClient();
   const [emp, access] = await Promise.all([
-    admin.from('employees').select('name, role, is_active, is_external, is_hrd_admin, hrd_sections').eq('id', userId).maybeSingle(),
+    admin.from('employees').select('name, dept, role, is_active, is_external, is_hrd_admin, is_coordinator, hrd_sections').eq('id', userId).maybeSingle(),
     admin.from('mcp_access').select('*').eq('employee_id', userId).maybeSingle(),
   ]);
   if (emp.error || access.error) return { ok: false, reason: 'error' };
-  if (emp.data?.is_active !== true || emp.data.is_external === true) return { ok: false, reason: 'inactive' };
+  const e = emp.data;
+  if (e?.is_active !== true || e.is_external === true) return { ok: false, reason: 'inactive' };
   if (!access.data) return { ok: false, reason: 'no_access' };
-  const hrd = access.data.hrd_access === true && canSection(emp.data, 'laporan')
-    ? { canWrite: access.data.hrd_can_write === true, canProgress: canSection(emp.data, 'progress') } : null;
-  return { ok: true, name: emp.data.name, role: emp.data.role, canWrite: access.data.can_write === true, hrd };
+  const row: ActorRow = { role: e.role, is_hrd_admin: e.is_hrd_admin, is_coordinator: e.is_coordinator, hrd_sections: e.hrd_sections };
+  return {
+    ok: true,
+    actor: {
+      id: userId, name: e.name, dept: e.dept ?? '', role: e.role, row, canWrite: access.data.can_write === true, ...reachOf(row),
+    },
+  };
 }
 
-/** Simpan pilihan izin Tulis untuk satu konektor (0069, 0070). Tanpa kolom: hanya baca tetap berhasil, izin Tulis ditolak. */
-export async function setMcpWrite(userId: string, canWrite: boolean, connector: Connector = 'pegawai'): Promise<boolean> {
+/** Simpan pilihan izin Tulis (0069). Tanpa kolom: hanya baca tetap berhasil, izin Tulis ditolak. */
+export async function setMcpWrite(userId: string, canWrite: boolean): Promise<boolean> {
   const { data, error } = await createAdminClient().from('mcp_access')
-    .update(connector === 'hrd' ? { hrd_can_write: canWrite } : { can_write: canWrite }).eq('employee_id', userId).select('employee_id');
+    .update({ can_write: canWrite }).eq('employee_id', userId).select('employee_id');
   if (error) return !canWrite && columnMissing(error);
   return !!data?.length;
 }

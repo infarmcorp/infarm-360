@@ -33,13 +33,10 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (request.kind === 'invalid') {
     return <Shell title="Permintaan Tidak Berlaku"><Text>Permintaan koneksi ini tidak dikenal atau sudah kedaluwarsa. Ulangi dari Claude.</Text></Shell>;
   }
-  if (request.connector === 'hrd' && !who.hrd) {
-    return <Shell title="Koneksi Tidak Tersedia"><Text>Akun Anda belum diberi akses konektor HRD. Minta HRD Admin membukanya di Manajemen Akses.</Text></Shell>;
-  }
   return (
     <Shell title={`Hubungkan ${request.clientName}?`}>
-      <Text>Anda login sebagai <strong className="text-ink">{who.name}</strong>.</Text>
-      <ConsentForm authorizationId={authorizationId} connector={request.connector} />
+      <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
+      <ConsentForm authorizationId={authorizationId} reach={{ team: who.actor.team !== null, hrd: who.actor.hrd }} />
     </Shell>
   );
 }

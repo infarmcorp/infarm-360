@@ -1,24 +1,19 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Check, ChevronDown, Copy } from 'lucide-react';
+import { Check, ChevronDown, Copy, Plug } from 'lucide-react';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { CARD, CardTitle } from '@/components/infarm-ui';
 import { StatusChip } from '@/components/status-chip';
 import { callAction } from '@/lib/call-action';
-import { PermissionPicker } from '@/components/claude-permissions';
-import type { Connector } from '@/lib/mcp/config';
+import { PermissionPicker, type ClaudeReach } from '@/components/claude-permissions';
 import { disconnectClaude, setClaudeWrite } from './claude-actions';
 
-export type ClaudeConnection = { connector: Connector; url: string; clientId: string; connected: boolean; canWrite: boolean };
+export type ClaudeConnection = { reach: ClaudeReach; url: string; clientId: string; connected: boolean; canWrite: boolean };
 
-const COPY: Record<Connector, { title: string; intro: string }> = {
-  pegawai: { title: 'Konektor Pegawai', intro: 'Bertanya tentang hasil Anda sendiri. Tidak memuat komentar penilai. Akun Claude gratis cukup.' },
-  hrd: { title: 'Konektor HRD', intro: 'Meringkas 360° pegawai lain dari komentar anonim. Pakai akun Claude kantor.' },
-};
-
-/** Satu konektor Claude: sudah terhubung = izinnya; belum = langkah menyambungkan. */
-export function ClaudeCard({ connector, url, clientId, connected, canWrite }: ClaudeConnection) {
+/** Isi kartu Koneksi Claude: sudah terhubung = izinnya; belum = langkah menyambungkan. */
+export function ClaudeCard({ reach, url, clientId, connected, canWrite }: ClaudeConnection) {
   const [ask, setAsk] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +21,7 @@ export function ClaudeCard({ connector, url, clientId, connected, canWrite }: Cl
 
   function disconnect() {
     start(async () => {
-      const res = await callAction(() => disconnectClaude(connector));
+      const res = await callAction(() => disconnectClaude());
       setAsk(false);
       setError(res.ok ? null : res.error);
     });
@@ -34,22 +29,25 @@ export function ClaudeCard({ connector, url, clientId, connected, canWrite }: Cl
 
   function changeWrite(write: boolean) {
     start(async () => {
-      const res = await callAction(() => setClaudeWrite(write, connector));
+      const res = await callAction(() => setClaudeWrite(write));
       setError(res.ok ? null : res.error);
     });
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-line p-4">
+    <section className={`${CARD} flex min-w-0 flex-col gap-3`}>
       <div>
         <div className="flex items-center justify-between gap-2">
-          <h3 className="text-[13px] font-bold text-ink">{COPY[connector].title}</h3>
+          <CardTitle icon={Plug}>Koneksi Claude</CardTitle>
           <StatusChip tone={connected ? 'brand' : 'neutral'}>{connected ? 'Terhubung' : 'Belum terhubung'}</StatusChip>
         </div>
-        <p className="mt-1 text-xs text-ink-soft">{COPY[connector].intro}</p>
+        <p className="mt-1 text-xs text-ink-soft">
+          Tanyakan data penilaian lewat Claude, sesuai akses Anda di website ini. Jawaban tersimpan di riwayat chat akun Claude Anda.
+          Matikan izin pelatihan AI di Settings → Privacy pada Claude.
+        </p>
       </div>
       {error && <p className="text-xs text-danger-ink">{error}</p>}
-      {connected && <PermissionPicker connector={connector} write={canWrite} onWrite={changeWrite} disabled={busy} />}
+      {connected && <PermissionPicker reach={reach} write={canWrite} onWrite={changeWrite} disabled={busy} />}
       {(!connected || open) && <Steps url={url} clientId={clientId} />}
       {connected && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -60,9 +58,9 @@ export function ClaudeCard({ connector, url, clientId, connected, canWrite }: Cl
         </div>
       )}
       <ConfirmDialog open={ask} title="Putuskan akses Claude?" confirmLabel="Putuskan" busy={busy} onConfirm={disconnect} onCancel={() => setAsk(false)}>
-        Claude tidak bisa lagi membaca data lewat {COPY[connector].title}. Chat yang sudah ada tetap tersimpan di akun Claude Anda.
+        Claude tidak bisa lagi membaca data Anda. Chat yang sudah ada tetap tersimpan di akun Claude Anda.
       </ConfirmDialog>
-    </div>
+    </section>
   );
 }
 

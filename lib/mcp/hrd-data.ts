@@ -1,7 +1,7 @@
 /**
- * Isi jawaban konektor HRD. Pemanggil sudah dipastikan pemegang izin HRD bagian Review & Finalisasi (lib/mcp/auth.ts).
- * Pegawai disebut dengan KODE (emp_code), bukan nama; nama penilai (L3) dibuang sebelum bahan disusun.
- * Hanya periode aktif dan laporan yang belum Final. Menulis hanya ke summary_proposals, tak pernah ke laporan.
+ * Jawaban alat khusus pemegang izin HRD (tiap alat didaftarkan hanya bila bagiannya dipegang, lib/mcp/hrd-server.ts).
+ * Nama penilai (L3) dibuang sebelum bahan disusun. Ringkasan: hanya periode aktif dan laporan yang belum Final; menulis
+ * hanya ke summary_proposals, tak pernah ke laporan.
  */
 import { loadReport, withoutNamedFeedback } from '@/lib/report';
 import { buildAspectMaterial, buildNotesMaterial, buildQualMaterial, maskName } from '@/lib/ai/summary-prompt';
@@ -12,8 +12,11 @@ import { fetchAllPaged } from '@/lib/supabase/paginate';
 import { mergeProposal } from '@/lib/summary-proposals';
 import { logAuditAsService } from '@/lib/audit/log';
 import { formatDateTimeWib } from '@/lib/datetime';
+import { computeDashboardAggregate } from '@/lib/dashboard/aggregate';
+import { NO_SCORE_LABEL, perfLabelOf, playerLabelOf, roundScore } from '@/lib/scoring';
 import { McpUserError } from './answer';
 import type { Db } from './data';
+import { allPeriods, findPerson, loadPeople, noScores, pickPeriod } from './team-data';
 
 export const KINDS = ['aspek', 'pertanyaan', 'kesimpulan'] as const;
 export type KindName = (typeof KINDS)[number];
@@ -33,39 +36,77 @@ async function activePeriod(db: Db) {
   return data;
 }
 
-const people = (db: Db) => fetchAllPaged<{ id: string; emp_code: string; dept: string; is_active: boolean; is_external: boolean }>((from, to) =>
-  db.from('employees').select('id, emp_code, dept, is_active, is_external').order('id').range(from, to));
+const s = (n: number | null | undefined) => (n == null ? null : roundScore(n));
+const mean = (xs: (number | null)[]) => {
+  const v = xs.filter((x): x is number => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+const countBy = (xs: string[]) => { const m: Record<string, number> = {}; for (const x of xs) m[x] = (m[x] ?? 0) + 1; return m; };
+
+/** Isi Dashboard Organisasi: satu kuartal, atau satu tahun ("2026" = rerata antar kuartal), opsional satu divisi. */
+export async function orgDashboard(db: Db, text: string | undefined, dept: string | undefined, origin: string) {
+  const [periods, all] = await Promise.all([allPeriods(db), loadPeople(db)]);
+  const year = /^\s*(?:tahun\s+)?(20\d{2})\s*$/i.exec(text ?? '')?.[1];
+  const picked = year ? periods.filter((p) => p.start_date.startsWith(year)) : [pickPeriod(periods, text)];
+  if (!picked.length) throw new McpUserError(`Tidak ada periode di tahun ${year}.`);
+  const internal = all.filter((e) => e.role !== 'direksi' && !e.is_external);
+  const depts = [...new Set(internal.map((e) => e.dept))].sort(), want = dept?.trim().toLowerCase();
+  if (want && !depts.some((d) => d.toLowerCase() === want)) throw new McpUserError(`Divisi tidak ditemukan. Yang tersedia: ${depts.join(', ')}.`);
+  const emps = want ? internal.filter((e) => e.dept.toLowerCase() === want) : internal;
+  const d = await computeDashboardAggregate(picked, emps, emps.map((e) => e.id));
+  const group = (rows: typeof d.rows) => ({
+    pegawai_dinilai: rows.length, kpi: s(mean(rows.map((r) => r.kpiAvg))), skor_360: s(mean(rows.map((r) => r.s360))), skor_akhir: s(mean(rows.map((r) => r.final))),
+  });
+  return {
+    periode: year ? `Tahun ${year} (rerata antar kuartal)` : picked[0].label, divisi: want ? emps[0].dept : 'Semua',
+    ...(d.rows.length ? {} : { catatan: year ? `Belum ada skor di tahun ${year}.` : noScores(picked[0], periods) }),
+    rerata: group(d.rows),
+    sebaran_kategori: countBy(d.rows.map((r) => (r.final == null ? NO_SCORE_LABEL : perfLabelOf(roundScore(r.final))))),
+    sebaran_4_box: countBy(d.rows.map((r) => playerLabelOf(r.player))),
+    per_divisi: [...new Set(d.rows.map((r) => r.dept))].sort().map((x) => ({ divisi: x, ...group(d.rows.filter((r) => r.dept === x)) })),
+    aspek_360: d.aspectScores.map((a) => ({ aspek: a.aspek, skor: s(a.score) })),
+    aspek_360_per_divisi: d.deptAspect360.map((r) => ({ divisi: r.dept, ...Object.fromEntries(r.cells.map((c) => [c.aspect, s(c.avg)])) })),
+    kpi_per_bulan: d.monthly.map((m) => ({ bulan: m.ym, rerata: s(m.avg) })),
+    ...(year ? { skor_360_per_kuartal: d.year360.map((q) => ({ kuartal: q.label, rerata: s(q.avg) })) } : {}),
+    pegawai: d.rows.map((r) => ({ nama: r.name, divisi: r.dept, kpi: s(r.kpiAvg), skor_360: s(r.s360), skor_akhir: s(r.final), kelas_4_box: playerLabelOf(r.player) })),
+    link: `${origin}/admin/dashboard?period=${year ? `year:${year}` : picked[0].id}`,
+  };
+}
+
 const assessments = (db: Db, periodId: string) => fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) =>
   db.from('assessments').select('assessor_id, target_id, status').eq('period_id', periodId).order('assessor_id').order('target_id').range(from, to));
 
-/** Kelengkapan penilaian WAJIB per divisi penilai — aturan hitung sama dengan halaman Progress 360 Feedback. Tanpa nama. */
+/** Kelengkapan penilaian WAJIB per divisi penilai — aturan hitung sama dengan halaman Progress 360 Feedback. Siapa menilai siapa tidak ikut. */
 export async function progress360(db: Db, origin: string) {
   const ap = await activePeriod(db);
   const [emps, maps, asmts] = await Promise.all([
-    people(db),
+    loadPeople(db),
     fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
       db.from('mappings').select('assessor_id, target_id').eq('period_id', ap.id).eq('is_active', true).eq('is_adhoc', false).eq('mandatory', true)
         .order('assessor_id').order('target_id').range(from, to)),
     assessments(db, ap.id),
   ]);
-  const dept = new Map(emps.map((e) => [e.id, e.dept]));
+  const who = new Map(emps.map((e) => [e.id, e]));
   const status = new Map(asmts.map((a) => [`${a.assessor_id}|${a.target_id}`, a.status]));
-  const by = new Map<string, { wajib: number; selesai: number; belum: Set<string> }>();
+  const by = new Map<string, { wajib: number; selesai: number; belum: Map<string, number> }>();
   for (const m of maps) {
     const s = status.get(`${m.assessor_id}|${m.target_id}`);
     if (s === 'invalidated') continue;
-    const d = dept.get(m.assessor_id) ?? '—';
-    const row = by.get(d) ?? { wajib: 0, selesai: 0, belum: new Set<string>() };
+    const d = who.get(m.assessor_id)?.dept ?? '—';
+    const row = by.get(d) ?? { wajib: 0, selesai: 0, belum: new Map<string, number>() };
     row.wajib++;
-    if (s === 'submitted') row.selesai++; else row.belum.add(m.assessor_id);
+    if (s === 'submitted') row.selesai++; else row.belum.set(m.assessor_id, (row.belum.get(m.assessor_id) ?? 0) + 1);
     by.set(d, row);
   }
-  const rows = [...by].map(([divisi, r]) => ({ divisi, penilaian_wajib: r.wajib, selesai: r.selesai, penilai_belum_lengkap: r.belum.size }))
+  const rows = [...by].map(([divisi, r]) => ({
+    divisi, penilaian_wajib: r.wajib, selesai: r.selesai,
+    penilai_belum_lengkap: [...r.belum].map(([id, sisa]) => ({ nama: who.get(id)?.name ?? '—', sisa })).sort((a, b) => b.sisa - a.sisa || a.nama.localeCompare(b.nama)),
+  }))
     .sort((a, b) => a.selesai / a.penilaian_wajib - b.selesai / b.penilaian_wajib || a.divisi.localeCompare(b.divisi));
   return {
     periode: ap.label, deadline: ap.assessment_deadline ? formatDateTimeWib(ap.assessment_deadline) : null,
     total: { penilaian_wajib: rows.reduce((n, r) => n + r.penilaian_wajib, 0), selesai: rows.reduce((n, r) => n + r.selesai, 0) },
-    per_divisi: rows, daftar_nama: `${origin}/admin/progress`,
+    per_divisi: rows, link: `${origin}/admin/progress`,
   };
 }
 
@@ -73,7 +114,7 @@ export async function progress360(db: Db, origin: string) {
 export async function pendingSummaries(db: Db, origin: string) {
   const ap = await activePeriod(db);
   const [emps, asmts, reports, aspects, questions, proposals] = await Promise.all([
-    people(db), assessments(db, ap.id),
+    loadPeople(db), assessments(db, ap.id),
     fetchAllPaged<{ employee_id: string; status: string; content: unknown }>((from, to) =>
       db.from('final_reports').select('employee_id, status, content').eq('period_id', ap.id).order('employee_id').range(from, to)),
     db.from('culture_aspects').select('name').eq('period_id', ap.id).then(must),
@@ -88,7 +129,7 @@ export async function pendingSummaries(db: Db, origin: string) {
   const rows = emps.filter((e) => e.is_active && !e.is_external && incoming.has(e.id) && report.get(e.id)?.status !== 'finalized').map((e) => {
     const c = (report.get(e.id)?.content ?? {}) as Record<string, unknown>;
     return {
-      kode: e.emp_code, divisi: e.dept, penilaian_masuk: incoming.get(e.id)!,
+      kode: e.emp_code, nama: e.name, divisi: e.dept, penilaian_masuk: incoming.get(e.id)!,
       belum_diisi: {
         aspek: missing(c.aspectSummaries, aspects.map((a) => a.name)),
         pertanyaan: missing(c.qualSummaries, questions.map((q) => q.text)),
@@ -99,14 +140,15 @@ export async function pendingSummaries(db: Db, origin: string) {
     };
   }).filter((r) => r.belum_diisi.aspek + r.belum_diisi.pertanyaan + r.belum_diisi.kesimpulan > 0)
     .sort((a, b) => a.divisi.localeCompare(b.divisi) || a.kode.localeCompare(b.kode));
-  return { periode: ap.label, jumlah: rows.length, laporan: rows };
+  // Sebab daftar kosong disebutkan, supaya Claude tidak menebak.
+  const kosong = !incoming.size ? `Belum ada penilaian 360° yang terkirim di ${ap.label}, jadi belum ada yang bisa diringkas.`
+    : 'Semua laporan yang sudah punya penilaian sudah Final atau ringkasannya lengkap.';
+  return { periode: ap.label, jumlah: rows.length, ...(rows.length ? {} : { catatan: kosong }), laporan: rows };
 }
 
-async function openReport(db: Db, code: string) {
+async function openReport(db: Db, who: string) {
   const ap = await activePeriod(db);
-  const { data: emp, error } = await db.from('employees').select('id, emp_code, name, nickname, is_active, is_external').eq('emp_code', code.trim()).limit(1).maybeSingle();
-  if (error) throw new Error(error.message);
-  if (!emp?.is_active || emp.is_external) throw new McpUserError('Kode pegawai tidak ditemukan. Ambil kodenya dari daftar_belum_diringkas.');
+  const emp = findPerson((await loadPeople(db)).filter((e) => e.is_active && !e.is_external), who);
   const { data: fr, error: e2 } = await db.from('final_reports').select('status').eq('employee_id', emp.id).eq('period_id', ap.id).maybeSingle();
   if (e2) throw new Error(e2.message);
   if (fr?.status === 'finalized') throw new McpUserError('Laporan ini sudah Final, jadi ringkasannya terkunci.');

@@ -175,16 +175,18 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   kunci publik terlihat di browser; pakai `(select is_active_user())`. Halaman tanpa login membaca lewat service_role.
   Akun nonaktif dikunci **sebelum** langkah lain di `setEmployeeActive`. Aturan di layar (tombol hilang/terkunci) wajib
   punya penolakan yang sama di Server Action; cek keberadaan baris yang bisa > 1 pakai `.limit(1)` (`maybeSingle` galat = lolos).
-- **Koneksi Claude (MCP)** (pegawai & HRD, dev/staging saja — `mcpEnabled` gagal tertutup; TEKNIS.md §5.7): token OAuth = JWT pengguna, jadi
-  **tabel baru wajib** kebijakan `no_oauth_token` (contoh: 0068) dan proxy menolak klaim `client_id` sebagai sesi. Alat MCP
-  (`lib/mcp/`) memakai service_role: identitas **hanya** dari token, tak pernah dari argumen; hanya laporan Final;
-  tanpa raw & L3 (jawaban = daftar kolom di `lib/mcp/data.ts`). Satu-satunya alat tulis = `simpan_draf_rencana` (izin Tulis `mcp_access.can_write`, dipilih
-  pegawai, bawaan mati), lewat `savePlanDraft` yang sama dengan formulir. **Tidak pernah** lewat Claude: rating 360°, KPI, persetujuan, rilis,
-  finalisasi, bobot, periode, hak akses, Laporan Pelanggaran (pemilik 2026-12-21). Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD
-  penuh. `mcp_usage` tanpa pertanyaan & isi jawaban, dibuang setelah 90 hari — jangan tambah isi.
-  **Konektor HRD** (`/api/mcp/hrd`, 0070) terpisah: client OAuth sendiri, syarat `hrd_access` + izin HRD bagian Laporan dicek tiap panggilan. Raw anonim
-  boleh, L3 & nama tidak (pegawai = kode); hanya periode aktif & belum Final; satu-satunya tulis = `summary_proposals` (usulan, masuk laporan hanya
-  setelah HRD menekan Pakai). **Jangan** taruh alat HRD di konektor pegawai atau menulis `final_reports` dari MCP.
+- **Koneksi Claude (MCP)** (dev/staging saja — `mcpEnabled` gagal tertutup; TEKNIS.md §5.7): token OAuth = JWT pengguna, jadi
+  **tabel baru wajib** kebijakan `no_oauth_token` (contoh: 0068) dan proxy menolak klaim `client_id` sebagai sesi.
+  **SATU konektor** `/api/mcp` untuk semua peran (pemilik 2026-12-21; konektor HRD terpisah sudah dicabut, jangan dihidupkan lagi):
+  yang bisa dibaca = yang bisa dibaca orangnya di website (pegawai = dirinya; SPV/HRD posisi/koordinator + timnya; pemegang izin
+  HRD + bagian HRD-nya), dihitung ulang tiap panggilan (`reachOf`, `lib/mcp/access.ts`). Identitas **hanya** dari token; nama pegawai
+  boleh menjadi argumen, tetapi hanya dicocokkan di dalam daftar yang boleh dilihat pemanggil (`findPerson`), dan detail laporan tim
+  wajib lewat loader `lib/report.ts`. Raw anonim mengikuti aturan halaman; **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah.
+  Tulis hanya `simpan_draf_rencana` (lewat `savePlanDraft`) dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan; masuk laporan
+  setelah HRD menekan Pakai), keduanya di balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati). **Tidak pernah** lewat
+  Claude: rating 360°, KPI (tulis), persetujuan, rilis, finalisasi, bobot, periode, hak akses, Laporan Pelanggaran; jangan menulis
+  `final_reports` dari MCP. Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD penuh. Direksi baru data dirinya (tahap berikutnya).
+  `mcp_usage` tanpa pertanyaan & isi jawaban, dibuang setelah 90 hari — jangan tambah isi.
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
 - **Cek sesi hemat log** (2026-11-05, TEKNIS.md §5.0): proxy = `getClaims()` (gerbang + refresh); halaman & Server
   Action **tetap** `getUser()` sebelum membaca data — jangan diganti. Tautan menu/tab/daftar baru pakai

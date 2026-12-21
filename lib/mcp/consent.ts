@@ -1,9 +1,9 @@
 import type { createClient } from '@/lib/supabase/server';
-import { connectorOf, isClaudeCallback, type Connector } from './config';
+import { isClaudeCallback, mcpClientIds } from './config';
 
 type SB = Awaited<ReturnType<typeof createClient>>;
 export type ConsentRequest =
-  | { kind: 'ask'; clientName: string; connector: Connector }
+  | { kind: 'ask'; clientName: string }
   | { kind: 'redirect'; url: string } // sudah pernah disetujui
   | { kind: 'invalid' };
 
@@ -14,7 +14,6 @@ export async function readConsent(supabase: SB, userId: string, authorizationId:
   if (!('authorization_id' in data)) {
     return isClaudeCallback(data.redirect_url) ? { kind: 'redirect', url: data.redirect_url } : { kind: 'invalid' };
   }
-  const connector = connectorOf(data.client.id);
-  if (data.user.id !== userId || !connector || !isClaudeCallback(data.redirect_uri)) return { kind: 'invalid' };
-  return { kind: 'ask', clientName: data.client.name, connector };
+  if (data.user.id !== userId || !mcpClientIds().includes(data.client.id) || !isClaudeCallback(data.redirect_uri)) return { kind: 'invalid' };
+  return { kind: 'ask', clientName: data.client.name };
 }

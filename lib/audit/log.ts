@@ -21,7 +21,7 @@ export const ACCESS_AUDIT_ACTIONS = [
   'access.set_page_grant', 'access.set_page_grant_role', 'access.remove_page_grant',
   'access.remove_page_grant_all', 'access.remove_all_page_grants', 'access.mark_reviewed',
   // Koneksi Claude (app/(app)/admin/akses/claude-actions.ts)
-  'access.grant_claude', 'access.revoke_claude', 'access.grant_claude_hrd', 'access.revoke_claude_hrd',
+  'access.grant_claude', 'access.revoke_claude',
   // Izin PERAN / kapabilitas (app/(app)/admin/pegawai/actions.ts)
   'employee.grant_hrd', 'employee.revoke_hrd',
   'employee.grant_cross_reviewer', 'employee.revoke_cross_reviewer',

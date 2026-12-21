@@ -405,8 +405,8 @@ export default async function LaporanDetailPage({
   // HRD saja; dibaca via service_role (pemanggil sudah lolos gerbang HRD di atas).
   const history = isAdmin ? await loadReportHistory(createAdminClient(), employeeId, ap.id) : null;
 
-  // Usulan ringkasan dari konektor Claude HRD (0070). Gagal baca / tabel belum ada = tanpa usulan, laporan tetap tampil.
-  const proposals: Proposals = isAdmin && periodActive && data.status !== 'finalized' && mcpEnabled(process.env, 'hrd')
+  // Usulan ringkasan dari koneksi Claude (0070). Gagal baca / tabel belum ada = tanpa usulan, laporan tetap tampil.
+  const proposals: Proposals = isAdmin && periodActive && data.status !== 'finalized' && mcpEnabled()
     ? await loadProposals(createAdminClient() as unknown as typeof supabase, employeeId, ap.id).catch(() => ({})) : {};
 
   // PDF Pegawai (format templat HRD, tanpa komentar mentah) — halaman cetak terpisah.

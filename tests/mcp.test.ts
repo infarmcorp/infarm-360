@@ -221,10 +221,10 @@ describe('alat', () => {
   it('link PDF menunjuk laporan sendiri di alamat yang sama', async () => {
     expect((await answer('link_pdf', { kuartal: 'Q2' })).link).toBe('https://app.test/laporan/u1/pdf-pegawai/unduh?period=p2');
   });
-  it('tugas HRD dihitung seperti Mode SPV', async () => {
+  it('tugas HRD: Mode SPV dan Mode Admin dipisah', async () => {
     employee = { data: { ...EMP, role: 'hrd' }, error: null };
     expect((await answer('tugas_saya')).tugas).toEqual(['Nilai 3 rekan']);
-    expect(getTodos).toHaveBeenCalledWith(expect.anything(), 'u1', 'hrd', 'spv');
+    expect(getTodos.mock.calls.map((c) => c.slice(1))).toEqual([['u1', 'hrd', 'spv'], ['u1', 'hrd', 'admin']]);
   });
   it('galat database tak bocor ke Claude; pemakaian dicatat tanpa isi', async () => {
     await runTool('hasil_kuartal', { kuartal: 'Q3 2026' });

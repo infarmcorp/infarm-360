@@ -1,11 +1,11 @@
 /**
- * Isi jawaban alat MCP. Semua fungsi menerima `employeeId` dari TOKEN (lib/mcp/auth.ts) dan membaca via service_role,
+ * Isi jawaban alat MCP tentang DIRI SENDIRI (orang lain → team-data.ts). Semua fungsi menerima `employeeId` dari TOKEN (lib/mcp/auth.ts) dan membaca via service_role,
  * jadi: (1) tiap query wajib menyaring employeeId, (2) hanya laporan FINAL, (3) jawaban disusun dari DAFTAR KOLOM yang
  * diizinkan (sama dengan Laporan Hasil Saya) — komentar mentah & nama penilai tak pernah ikut.
  */
 import type { createClient } from '@/lib/supabase/server';
 import { loadReport, withoutRaw, type ReportData } from '@/lib/report';
-import { loadPlan, loadSessions } from '@/lib/dev-plan-server';
+import { loadPlan, loadSessions, type PlanItemRow, type PlanRow } from '@/lib/dev-plan-server';
 import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, PLAN_ITEM_FIELDS, type PlanItem, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
 import { savePlanDraft } from '@/lib/dev-plan-write';
 import { getTodos } from '@/lib/todos/compute';
@@ -37,15 +37,19 @@ const quarterKey = (s: string) => {
   return q ? { q, year: /\b(20\d{2})\b/.exec(t)?.[1] ?? null } : null;
 };
 
-/** Cocokkan "Q3 2026" / "kuartal 3" ke kuartal Final. Kosong = terbaru; tanpa tahun = kuartal itu yang terbaru. */
+/** Cocokkan "Q3 2026" / "kuartal 3"; tanpa tahun = kuartal itu yang terbaru. `list` urut terbaru dulu. */
+export function matchQuarter<T extends { label: string }>(list: T[], text: string): T | undefined {
+  const t = text.trim(), want = quarterKey(t);
+  return list.find((q) => q.label.toLowerCase() === t.toLowerCase())
+    ?? (want ? list.find((q) => { const k = quarterKey(q.label); return k?.q === want.q && (!want.year || k.year === want.year); }) : undefined);
+}
+
+/** Kuartal Final yang disebut pengguna. Kosong = terbaru. */
 export function pickQuarter(quarters: Quarter[], text?: string): Quarter {
   const list = quarters.map((q) => q.label).join(', ');
   if (!quarters.length) throw new McpUserError('Belum ada laporan yang sudah Final.');
-  const t = text?.trim();
-  if (!t) return quarters[0];
-  const want = quarterKey(t);
-  const hit = quarters.find((q) => q.label.toLowerCase() === t.toLowerCase())
-    ?? (want ? quarters.find((q) => { const k = quarterKey(q.label); return k?.q === want.q && (!want.year || k.year === want.year); }) : undefined);
+  if (!text?.trim()) return quarters[0];
+  const hit = matchQuarter(quarters, text);
   if (!hit) throw new McpUserError(`Kuartal itu tidak ada atau laporannya belum Final. Yang tersedia: ${list}.`);
   return hit;
 }
@@ -60,11 +64,12 @@ async function finalReport(db: Db, employeeId: string, q: Quarter): Promise<Repo
 const score = (n: number | null) => (n == null ? null : roundScore(n));
 const rated = (n: number | null) => ({ skor: score(n), kategori: n == null ? null : perfLabelOf(roundScore(n)) });
 
-export async function quarterResult(db: Db, employeeId: string, q: Quarter) {
-  const [rep, months] = await Promise.all([
-    finalReport(db, employeeId, q),
-    db.from('period_months').select('ym').eq('period_id', q.id),
-  ]);
+export const quarterResult = async (db: Db, employeeId: string, q: Quarter) =>
+  reportAnswer(db, employeeId, q, await finalReport(db, employeeId, q));
+
+/** Kolom laporan yang boleh keluar. Komentar mentah tidak ada di sini; pemanggil yang berhak menambahkannya sendiri. */
+export async function reportAnswer(db: Db, employeeId: string, q: Quarter, rep: ReportData) {
+  const months = await db.from('period_months').select('ym').eq('period_id', q.id);
   if (months.error) throw new Error(months.error.message);
   const yms = (months.data ?? []).map((m) => m.ym);
   const kpi = await db.from('kpi_scores').select('ym, score').eq('employee_id', employeeId).in('ym', yms).order('ym');
@@ -174,11 +179,14 @@ export async function developmentPlan(db: Db, employeeId: string, role: string, 
     tanyakan_sebelum_membuat_draf: draftQuestions(q, quarters.filter((x) => row.has(x.id) && !row.get(x.id)!.dev_plan_closed_at), today),
   };
   if (!plan) return { ...base, status: planStatusLabel(null, role), prioritas: [], catatan_sesi: [] };
+  return { ...base, status: planStatusLabel(plan.status, role), ...(await planContent(db, plan, items)) };
+}
+
+/** Isi satu rencana: prioritas, komentar atasan, dan catatan sesi. */
+export async function planContent(db: Db, plan: PlanRow, items: PlanItemRow[]) {
   const { sessions } = await loadSessions(db, plan.id);
   const area = new Map(items.map((i) => [i.id, i.area]));
   return {
-    ...base,
-    status: planStatusLabel(plan.status, role),
     alasan_perbaikan: plan.status === 'revision' ? plan.revision_reason : null,
     prioritas: items.map((i) => ({
       area: i.area, target: i.target, langkah: i.actions, tenggat: i.due_text, pendamping: i.companion, tanda_berhasil: i.success_indicator,
@@ -188,19 +196,21 @@ export async function developmentPlan(db: Db, employeeId: string, role: string, 
       jenis: SESSION_KIND_LABEL[s.kind], tanggal: s.session_date, ringkasan: s.summary,
       keadaan: s.overall_status ? OVERALL_LABEL[s.overall_status] : null,
       kemajuan: s.item_progress.map((p) => ({ area: area.get(p.item_id) ?? null, status: ITEM_PROGRESS_LABEL[p.status], catatan: p.note })),
-      catatan_saya: s.employee_note,
+      tanggapan_pemilik_rencana: s.employee_note,
     })),
   };
 }
 
-/** Tugas pribadi. HRD selalu dihitung seperti Mode SPV: tugas admin tak pernah keluar lewat koneksi ini. */
+/** Tugas yang belum selesai. HRD posisi mendapat tugas Mode SPV dan, terpisah, tugas Mode Admin. */
 export async function myTasks(db: Db, employeeId: string, role: string) {
   const p = await db.from('periods').select('label, assessment_deadline').eq('status', 'active').limit(1).maybeSingle();
   if (p.error) throw new Error(p.error.message);
-  const todos = await getTodos(db, employeeId, role as Parameters<typeof getTodos>[2], 'spv');
+  const todos = async (mode: 'spv' | 'admin') =>
+    (await getTodos(db, employeeId, role as Parameters<typeof getTodos>[2], mode)).map((t) => t.label);
   return {
     periode_aktif: p.data?.label ?? null,
     deadline_penilaian_360: p.data?.assessment_deadline ? formatDateTimeWib(p.data.assessment_deadline) : null,
-    tugas: todos.map((t) => t.label),
+    tugas: await todos('spv'),
+    ...(role === 'hrd' ? { tugas_hrd_admin: await todos('admin') } : {}),
   };
 }

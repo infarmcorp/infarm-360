@@ -5,10 +5,10 @@ import { createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDES, guidesFor } from '@/lib/panduan';
-import { mcpClientIds, mcpEnabled, MCP_PATHS, type Connector } from '@/lib/mcp/config';
-import { mcpEligibility } from '@/lib/mcp/access';
+import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
+import { mcpEligibility, type McpActor } from '@/lib/mcp/access';
 import { AkunForm } from './akun-form';
-import { ClaudeSection } from './claude-section';
+import { ClaudeCard, type ClaudeConnection } from './claude-card';
 
 const ROLE_LABEL: Record<string, string> = {
   employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
@@ -27,7 +27,7 @@ export default async function AkunPage() {
   const guides = guidesFor(me, (grants ?? []).length > 0);
 
   const access = mcpEnabled() ? await mcpEligibility(user.id) : null;
-  const claude = access?.ok ? await claudeConnections(supabase, { pegawai: access, hrd: access.hrd }) : [];
+  const claude = access?.ok ? await claudeConnection(supabase, access.actor) : null;
 
   return (
     // Lebar PENUH (tanpa max-w/mx-auto) + tata letak 2 kolom di layar lebar: identitas di kiri,
@@ -72,7 +72,7 @@ export default async function AkunPage() {
               ))}
             </ul>
           </Section>
-          {claude.length === 1 && <ClaudeSection items={claude} />}
+          {claude && <ClaudeCard {...claude} />}
         </div>
 
         {/* Kolom kanan — ganti sandi */}
@@ -84,28 +84,22 @@ export default async function AkunPage() {
           </div>
           <AkunForm />
         </Section>
-        {/* Koneksi Claude (hanya yang diberi akses HRD): satu konektor di kolom kiri, dua konektor selebar halaman. */}
-        {claude.length > 1 && <div className="lg:col-span-2"><ClaudeSection items={claude} /></div>}
       </div>
     </main>
   );
 }
 
-/** Konektor yang boleh dipakai; alamatnya mengikuti alamat website yang sedang dibuka (staging/production). */
-async function claudeConnections(supabase: Awaited<ReturnType<typeof createClient>>, access: Record<Connector, { canWrite: boolean } | null>) {
+/** Data kartu Koneksi Claude; alamatnya mengikuti alamat website yang sedang dibuka (staging/production). */
+async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient>>, actor: McpActor): Promise<ClaudeConnection> {
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
   const proto = h.get('x-forwarded-proto') ?? 'https';
   const { data: grants } = await supabase.auth.oauth.listGrants();
-  return (['pegawai', 'hrd'] as const).flatMap((connector) => {
-    const mine = access[connector];
-    if (!mine || !mcpEnabled(process.env, connector)) return [];
-    const ids = mcpClientIds(process.env, connector);
-    return [{
-      connector, url: `${proto}://${host}${MCP_PATHS[connector]}`, clientId: ids[0],
-      connected: (grants ?? []).some((g) => ids.includes(g.client.id)), canWrite: mine.canWrite,
-    }];
-  });
+  const ids = mcpClientIds();
+  return {
+    reach: { team: actor.team !== null, hrd: actor.hrd }, url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
+    connected: (grants ?? []).some((g) => ids.includes(g.client.id)), canWrite: actor.canWrite,
+  };
 }
 
 /** Kartu section: hanya untuk kelompok isi yang berdiri sendiri (identitas, sandi). */

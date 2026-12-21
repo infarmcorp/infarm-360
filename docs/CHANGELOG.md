@@ -8,7 +8,19 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
-### 2026-12-21 — Koneksi Claude untuk HRD Admin (di `dev`, belum dirilis)
+### 2026-12-21 — Koneksi Claude: satu konektor untuk semua peran (di `dev`, belum dirilis)
+- Keputusan pemilik: tidak ada lagi konektor Pegawai dan konektor HRD yang terpisah. Akun Claude gratis hanya bisa memasang satu
+  konektor, sehingga HRD terpaksa memilih antara data dirinya dan data HRD.
+- **Yang bisa ditanyakan mengikuti akses orangnya di website.** Pegawai: dirinya sendiri. SPV, HRD sebagai SPV, dan koordinator: juga
+  timnya (dashboard, tren antar kuartal, laporan yang sudah dirilis beserta komentar anonim, rencana pengembangan). HRD Admin: juga
+  dashboard organisasi, progress 360°, laporan semua pegawai di semua kuartal, dan usulan ringkasan, sesuai bagian yang dipegangnya.
+- **Hak akses diperiksa pada setiap pertanyaan.** Bila seseorang dinonaktifkan atau izinnya dicabut, Claude langsung ikut tertutup.
+- Berubah dari tahap HRD di bawah: pegawai kini disebut dengan nama, dan HRD bisa membaca kuartal lama. Nama penilai tetap tidak pernah dikirim.
+- Izin **Tulis** kini satu tombol. Isinya tetap hanya draf rencana milik sendiri dan, untuk HRD, usulan ringkasan.
+- Bila daftar laporan atau dashboard kosong, sebabnya disebutkan supaya Claude tidak menebak.
+- Direksi baru bisa bertanya tentang dirinya sendiri. Laporan Pelanggaran tetap tidak bisa dibuka lewat Claude.
+
+### 2026-12-21 — Koneksi Claude untuk HRD Admin (di `dev`, belum dirilis; konektornya sudah disatukan, lihat di atas)
 - HRD bisa meminta Claude menunjukkan **progress 360° per divisi**, laporan yang **belum diringkas**, dan membuat **usulan ringkasan**
   dari komentar anonim periode aktif.
 - **Usulan tidak langsung masuk laporan.** Usulan muncul di detail laporan pada Review & Finalisasi, lalu HRD memilih **Pakai** atau

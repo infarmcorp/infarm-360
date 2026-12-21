@@ -2,12 +2,11 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/button';
-import { PermissionPicker } from '@/components/claude-permissions';
+import { PermissionPicker, type ClaudeReach } from '@/components/claude-permissions';
 import { callAction } from '@/lib/call-action';
-import type { Connector } from '@/lib/mcp/config';
 import { decideConsent } from './actions';
 
-export function ConsentForm({ authorizationId, connector }: { authorizationId: string; connector: Connector }) {
+export function ConsentForm({ authorizationId, reach }: { authorizationId: string; reach: ClaudeReach }) {
   const [write, setWrite] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -23,10 +22,10 @@ export function ConsentForm({ authorizationId, connector }: { authorizationId: s
 
   return (
     <div className="space-y-3">
-      <PermissionPicker connector={connector} write={write} onWrite={setWrite} disabled={busy} />
+      <PermissionPicker reach={reach} write={write} onWrite={setWrite} disabled={busy} />
       <p className="text-xs text-ink-soft">
-        {connector === 'hrd'
-          ? 'Nama penilai tidak dikirim, tetapi komentarnya dikirim apa adanya dan bisa menyebut nama orang. Pakai akun Claude kantor, bukan akun pribadi.'
+        {reach.team || reach.hrd.length > 0
+          ? 'Nama penilai tidak dikirim, tetapi komentarnya dikirim apa adanya dan bisa menyebut nama orang. Jangan pakai akun Claude yang dipakai bersama.'
           : 'Claude tidak dapat melihat nama atau komentar asli penilai, atau membuka laporan orang lain.'}{' '}
         Jawaban tersimpan di riwayat chat akun Claude Anda. Izin bisa diubah kapan saja di Akun Saya.
       </p>

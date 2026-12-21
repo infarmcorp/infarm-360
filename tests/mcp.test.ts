@@ -48,6 +48,7 @@ import { GET as metadata } from '@/app/.well-known/oauth-protected-resource/[[..
 import { decideConsent } from '@/app/oauth/consent/actions';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
+import { dueIsPast } from '@/lib/mcp/due';
 import { setClaudeAccess } from '@/app/(app)/admin/akses/claude-actions';
 import { disconnectClaude, setClaudeWrite } from '@/app/(app)/akun/claude-actions';
 
@@ -258,6 +259,15 @@ describe('alat', () => {
       expect(rpc.mock.calls).toEqual([['dev_plan_replace_items', { p_plan: 'plan1', p_items: [ITEM] }]]);
       expect(planWindow).toHaveBeenCalledWith(expect.anything(), 'u1', 'p3');
       expect(queries.filter((q) => q.op === 'update')).toEqual([]);
+    });
+    it('tenggat yang sudah lewat ditolak; isi tersimpan dikembalikan untuk dicocokkan', async () => {
+      const r = await save({ prioritas: [{ ...ITEM, due_text: '30 September 2020' }] });
+      expect(r).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('tenggat sudah lewat') }] });
+      expect(rpc).not.toHaveBeenCalled();
+      expect(JSON.parse((await save()).content[0].text).isi_tersimpan).toEqual([expect.objectContaining({ Tenggat: 'Maret' })]);
+      const T = '2026-12-21';
+      for (const s of ['30 September 2026', '20 Des 2026', 'Nov 2026', 'akhir Q3 2026', '2026-09-30', '30/9/2026']) expect(dueIsPast(s, T), s).toBe(true);
+      for (const s of ['21 Desember 2026', 'Desember 2026', '31 Maret 2027', '1 Sep 2026 sampai 31 Jan 2027', 'Q4 2026', 'tiap minggu', '', 'target 2026']) expect(dueIsPast(s, T), s).toBe(false);
     });
     it('isi lama tidak tertimpa tanpa persetujuan', async () => {
       loadPlan.mockResolvedValue(plan('draft'));

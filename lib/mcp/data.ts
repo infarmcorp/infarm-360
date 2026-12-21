@@ -11,6 +11,7 @@ import { savePlanDraft } from '@/lib/dev-plan-write';
 import { getTodos } from '@/lib/todos/compute';
 import { perfLabelOf, roundScore } from '@/lib/scoring';
 import { formatDateTimeWib } from '@/lib/datetime';
+import { dueIsPast } from './due';
 
 export type Db = Awaited<ReturnType<typeof createClient>>;
 export type Quarter = { id: string; label: string; has_360: boolean; start_date: string };
@@ -18,6 +19,7 @@ export type Quarter = { id: string; label: string; has_360: boolean; start_date:
 export class McpUserError extends Error {}
 
 export const COMPARE_MAX = 4;
+const todayWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
 
 /** Kuartal yang laporan pegawai ini sudah Final, terbaru dulu. Gagal baca = lempar, bukan daftar kosong. */
 export async function finalQuarters(db: Db, employeeId: string): Promise<Quarter[]> {
@@ -115,6 +117,11 @@ export async function compareQuarters(db: Db, employeeId: string, quarters: Quar
  * ditutup HRD, status Draf / Perlu Perbaikan). Tidak pernah mengirim ke atasan. Isi yang sudah ada tak tertimpa diam-diam.
  */
 export async function saveDraftPlan(db: Db, owner: { id: string; role: string }, q: Quarter, items: PlanItem[], replace: boolean, origin: string) {
+  // Ditegakkan di sini, bukan hanya arahan: Claude pernah mengganti tenggat yang disetujui dengan tanggal yang sudah lewat.
+  const past = items.filter((i) => dueIsPast(i.due_text, todayWib()));
+  if (past.length) {
+    throw new McpUserError(`Belum disimpan: tenggat sudah lewat untuk ${past.map((i) => `"${i.area}" (${i.due_text})`).join('; ')}. Hari ini ${todayWib()}. Pakai tenggat yang disetujui pengguna, atau tanyakan tenggat baru; jangan memilih sendiri.`);
+  }
   const cur = await loadPlan(db, owner.id, q.id);
   if (cur.items.length && !replace) {
     throw new McpUserError(`Rencana dari laporan ${q.label} sudah berisi ${cur.items.length} prioritas: ${cur.items.map((i) => i.area || '(tanpa area)').join('; ')}. Tunjukkan ini ke pengguna. Bila ia setuju SEMUANYA diganti, panggil lagi dengan ganti_isi_lama = true.`);
@@ -124,7 +131,8 @@ export async function saveDraftPlan(db: Db, owner: { id: string; role: string },
   return {
     tersimpan: items.length, dari_laporan: q.label, status: owner.role === 'direksi' ? 'Tersimpan' : 'Draf, belum dikirim ke atasan',
     link: `${origin}/pengembangan?tab=saya&period=${q.id}`,
-    catatan: 'Pengguna perlu membuka link ini untuk memeriksa isinya' + (owner.role === 'direksi' ? '.' : ' lalu mengirimnya sendiri ke atasan.'),
+    isi_tersimpan: items.map((i) => Object.fromEntries(PLAN_ITEM_FIELDS.map((f) => [f.label, i[f.key]]))),
+    catatan: 'Tampilkan isi_tersimpan ke pengguna dan sebutkan bila ada yang berbeda dari yang disetujui. Pengguna perlu membuka link ini untuk memeriksa isinya' + (owner.role === 'direksi' ? '.' : ' lalu mengirimnya sendiri ke atasan.'),
   };
 }
 
@@ -157,7 +165,7 @@ export async function developmentPlan(db: Db, employeeId: string, role: string, 
   if (missing) throw new Error('tabel rencana belum ada');
   const target = nextQuarterLabel(q.label);
   const row = new Map((per.data ?? []).map((p) => [p.id, p]));
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+  const today = todayWib();
   const base = {
     dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!row.get(q.id)?.dev_plan_closed_at, batas_pengisian: row.get(q.id)?.dev_plan_due ?? null,
     hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target),

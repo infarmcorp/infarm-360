@@ -15,6 +15,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   dengan formulir: rencana yang sudah dikirim, disepakati, atau ditutup HRD tidak bisa diubah. Isi lama tidak diganti tanpa persetujuan.
 - Sebelum menyusun rencana, Claude diarahkan **bertanya dulu** dari laporan kuartal mana, siapa pendampingnya, dan tenggatnya bila
   kuartal pelaksanaannya sudah lewat. Dulu ia langsung memakai kuartal terbaru.
+- Draf dengan **tenggat yang sudah lewat ditolak**, dan isi yang tersimpan ditampilkan kembali untuk dicocokkan. Saat uji coba, Claude
+  pernah menyimpan tenggat yang berbeda dari yang ditunjukkan di chat.
 - Keputusan pemilik: penilaian 360° tidak ditulis lewat Claude, supaya nilainya tetap pendapat orangnya.
 - HRD bisa memberi atau mencabut akses **banyak orang sekaligus**, dengan saringan nama dan divisi.
 - Butuh perubahan database 0069.

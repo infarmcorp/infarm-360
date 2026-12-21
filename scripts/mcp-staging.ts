@@ -29,7 +29,7 @@ function check(name: string, ok: boolean, detail = '') {
 async function daftar() {
   const { data, error } = await admin.auth.admin.oauth.listClients();
   if (error) throw new Error(`OAuth Server belum menyala? ${error.message}`);
-  let c = data.clients.find((x) => x.client_name === CLIENT_NAME);
+  let c = (data?.clients ?? []).find((x) => x.client_name === CLIENT_NAME);
   if (!c) {
     const made = await admin.auth.admin.oauth.createClient({
       client_name: CLIENT_NAME, redirect_uris: CLAUDE_CALLBACKS, token_endpoint_auth_method: 'none',
@@ -49,7 +49,7 @@ async function uji() {
     if (u.error) throw u.error;
     userId = u.data.user.id;
     // HRD = hak baca paling luas → uji terberat untuk pagar database.
-    const ins = await admin.from('employees').upsert({ id: userId, code: `MCPTEST-${Date.now()}`, name: 'MCP Test', email, dept: 'HRD-GA', role: 'hrd', is_active: true });
+    const ins = await admin.from('employees').upsert({ id: userId, emp_code: `MCPTEST-${Date.now()}`, name: 'MCP Test', dept: 'HRD-GA', role: 'hrd', is_active: true });
     if (ins.error) throw ins.error;
     const c = await admin.auth.admin.oauth.createClient({ client_name: 'MCPTEST', redirect_uris: [CLAUDE_CALLBACKS[0]], token_endpoint_auth_method: 'none' });
     if (c.error || !c.data) throw c.error ?? new Error('client uji gagal dibuat');
@@ -99,11 +99,10 @@ async function uji() {
     const direct = createClient(URL_, ANON, { ...opts, global: { headers: { Authorization: `Bearer ${tok.access_token}` } } });
     const spec = await fetch(`${URL_}/rest/v1/`, { headers: { apikey: process.env.SUPABASE_SERVICE_ROLE_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` } });
     const defs = Object.keys(((await spec.json()) as { definitions?: object }).definitions ?? {});
-    const read = await Promise.all(defs.map(async (n) => ({ n, rows: (await direct.from(n).select('*').limit(1)).data?.length ?? 0 })));
-    const leaked = read.filter((x) => x.rows > 0).map((x) => x.n);
+    const readable = async (db: typeof direct) => (await Promise.all(defs.map(async (n) => ((await db.from(n).select('*').limit(1)).data?.length ? n : '')))).filter(Boolean);
+    const [leaked, normal] = await Promise.all([readable(direct), readable(sess)]);
     check(`Token DITOLAK membaca ${defs.length} tabel`, defs.length > 0 && leaked.length === 0, leaked.join(', ') || 'daftar tabel kosong');
-    const own = await sess.from('employees').select('id').eq('id', userId);
-    check('Sesi login biasa tetap bisa membaca (kontrol)', own.data?.length === 1, own.error?.message);
+    check(`Sesi login biasa akun yang sama tetap membaca ${normal.length} tabel (kontrol)`, normal.length > 5, normal.join(', '));
     const upd = await direct.from('employees').update({ name: 'DIUBAH' }).eq('id', userId).select('id');
     check('Token DITOLAK menulis', !!upd.error || upd.data.length === 0);
     const rpc = await direct.rpc('period_activate', { p_period: userId });

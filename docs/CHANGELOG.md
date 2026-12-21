@@ -8,7 +8,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
-### 2026-12-21 — Uji teknis koneksi Claude (branch terpisah, belum di `dev`)
+### 2026-12-21 — Uji teknis koneksi Claude (di `dev`, belum dirilis)
 - Dasar untuk menghubungkan akun Claude ke aplikasi: halaman persetujuan dan satu alat percobaan (daftar kuartal yang sudah
   Final). **Hanya hidup di staging**, mati sendiri di production.
 - **Izin untuk Claude tidak bisa dipakai membuka database langsung** (butuh perubahan database 0067) atau masuk ke aplikasi

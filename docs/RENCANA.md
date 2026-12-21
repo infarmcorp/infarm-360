@@ -47,11 +47,10 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
-- 🔑⬜ **Pengetatan keamanan** (2026-12-07, di `dev`, belum dirilis): jalankan perubahan database **0066** di staging, uji login
-  dan halaman utama tiap peran, lalu jalankan di production. Dijalankan **sebelum** kodenya di-push; tidak bergantung pada rilis aplikasi.
-- 🔑⬜ **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): jalankan perubahan database **0065** di staging
-  lalu production. Tanpa itu Manajemen Akses tetap jalan, hanya isian Bidang yang "belum aktif". Setelah aktif, HRD
-  boleh mengisi bidang tiap koordinator (keterangan saja).
+- 🔑🔄 **Pengetatan keamanan** (di `dev`, kodenya belum dirilis): perubahan database **0066** sudah terpasang di staging dan
+  production (2026-12-21). Sisa: buka halaman utama tiap peran di production, lalu rilis kodenya.
+- 🔑🔄 **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): perubahan database **0065** sudah terpasang di staging
+  dan production (2026-12-21). Setelah kodenya dirilis, HRD boleh mengisi bidang tiap koordinator (keterangan saja).
 - 🔑⬜ **PDF Pegawai** (2026-11-17, di `dev`, belum dirilis): jalankan perubahan database **0063** di staging lalu
   production (tanpa itu PDF tetap jalan dengan jadwal bawaan, hanya simpan pengaturan yang "belum aktif"). Uji di
   Preview: cetak satu laporan Final ke PDF dan bandingkan dengan templat HRD (pemotongan halaman, warna, nomor halaman).
@@ -250,8 +249,8 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 
 Dipindah ke §2 bila diputuskan dikerjakan.
 
-- **Koneksi Claude (MCP) — uji teknis (2026-12-21), kode di branch `fitur/mcp-tahap-0`.** 🔑 Nyalakan OAuth Server dan jalankan
-  perubahan database 0067 di staging ([TEKNIS.md](TEKNIS.md) §5.7), lalu coba dari Claude gratis. Pegawai bertanya tentang laporannya sendiri yang sudah
+- **Koneksi Claude (MCP) — uji teknis (2026-12-21), kode di `dev`, hanya hidup di staging.** Perubahan database 0067 sudah di
+  staging; wajib dijalankan di production sebelum fitur ini dirilis. 🔑 Nyalakan OAuth Server staging ([TEKNIS.md](TEKNIS.md) §5.7), lalu coba dari Claude gratis. Pegawai bertanya tentang laporannya sendiri yang sudah
   Final lewat akun Claude pribadi (cukup yang gratis), hanya baca. HRD menyusul dengan akun kantor: Claude menyimpan usulan
   ringkasan, HRD yang menyetujui di aplikasi. Alternatif dari API berbayar yang ditolak karena biaya. Urutan: uji teknis di
   staging → pegawai → HRD. 🔑 Butuh persetujuan HRD/Direksi soal data di akun pribadi. Rincian di Notion: Catatan Teknis

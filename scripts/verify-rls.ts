@@ -436,7 +436,7 @@ async function main() {
       // Catatan tentang EMP ditulis server (service_role). Tak ada peran — termasuk HRD — yang boleh membaca
       // atau menulis tabelnya langsung lewat API; HRD membacanya lewat server (detail laporan Mode Admin).
       const { error: seedErr } = await admin.from('outside_mapping_notes').insert({
-        period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, body: 'CATATAN RAHASIA RLS — uji anonim',
+        period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, incident_date: '2026-01-15', body: 'CATATAN RAHASIA RLS — uji anonim',
       });
       check('Server (service_role) MENULIS catatan DIIZINKAN (kontrol positif)', !seedErr, seedErr?.message ?? '');
       const { data: seen } = await admin.from('outside_mapping_notes').select('id').eq('period_id', aid.periodId);
@@ -450,13 +450,13 @@ async function main() {
       {
         const c = await loginAs(FIX.OTH.email);
         const { error } = await c.from('outside_mapping_notes').insert({
-          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, body: 'Disisipkan langsung lewat API anon',
+          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, incident_date: '2026-01-15', body: 'Disisipkan langsung lewat API anon',
         });
         check('Pegawai MENULIS catatan langsung lewat API DITOLAK [0054]', !!error);
         await c.auth.signOut();
       }
       { const { error } = await admin.from('outside_mapping_notes').insert({
-          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, body: '   pendek   ' });
+          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, incident_date: '2026-01-15', body: '   pendek   ' });
         check('Isi catatan < 20 karakter DITOLAK database [0054]', !!error); }
     }
 

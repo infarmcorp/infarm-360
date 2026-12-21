@@ -8,6 +8,18 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-21 — Koneksi Claude untuk HRD Admin (di `dev`, belum dirilis)
+- HRD bisa meminta Claude menunjukkan **progress 360° per divisi**, laporan yang **belum diringkas**, dan membuat **usulan ringkasan**
+  dari komentar anonim periode aktif.
+- **Usulan tidak langsung masuk laporan.** Usulan muncul di detail laporan pada Review & Finalisasi, lalu HRD memilih **Pakai** atau
+  **Buang**. Skor, rilis, dan finalisasi tetap hanya di website.
+- **Nama penilai tidak dikirim.** Pegawai disebut dengan kode, dan namanya disamarkan di dalam komentar. Nama orang lain yang ditulis
+  penilai di komentar belum tersaring, jadi konektor ini untuk akun Claude kantor.
+- Konektornya terpisah dari konektor pegawai, dan aksesnya dibuka per orang di Manajemen Akses khusus untuk pemegang izin HRD. Begitu
+  izin HRD dicabut, Claude langsung ditolak.
+- Penyamaran nama kini hanya mengenai kata utuh. Dulu nama pendek seperti "Adi" ikut mengubah kata "menjadi".
+- Butuh perubahan database 0070.
+
 ### 2026-12-21 — Koneksi Claude: izin Baca/Tulis dan akses banyak orang (di `dev`, belum dirilis)
 - Saat menyambungkan Claude, pegawai melihat izin **Baca** (selalu aktif) dan **Tulis** (pilihan, awalnya mati) beserta
   penjelasannya. Pilihan ini bisa diubah di Akun Saya.

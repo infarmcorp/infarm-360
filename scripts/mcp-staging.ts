@@ -1,8 +1,8 @@
 /**
  * UJI KONEKSI CLAUDE (MCP) DI STAGING. Menolak dijalankan ke production.
- *   npx tsx scripts/mcp-staging.ts daftar   → daftarkan client "Claude" (sekali), cetak MCP_CLIENT_IDS
+ *   npx tsx scripts/mcp-staging.ts daftar   → daftarkan client "Claude" & "Claude HRD" (sekali), cetak isi env
  *   npx tsx scripts/mcp-staging.ts uji      → alur OAuth penuh dengan akun uji sementara + pagar database
- * Prasyarat: OAuth Server menyala (jalur /oauth/consent) dan migrasi 0067–0069. Akun & client uji dihapus di akhir.
+ * Prasyarat: OAuth Server menyala (jalur /oauth/consent) dan migrasi 0067–0070. Akun & client uji dihapus di akhir.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -18,7 +18,6 @@ const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 if (!URL_ || URL_.includes('beajoczjpywozavatzmf')) throw new Error('Hanya untuk staging.');
 const opts = { auth: { persistSession: false, autoRefreshToken: false } };
 const admin = createClient(URL_, process.env.SUPABASE_SERVICE_ROLE_KEY!, opts);
-const CLIENT_NAME = 'Claude';
 
 let fail = 0;
 function check(name: string, ok: boolean, detail = '') {
@@ -29,15 +28,100 @@ function check(name: string, ok: boolean, detail = '') {
 async function daftar() {
   const { data, error } = await admin.auth.admin.oauth.listClients();
   if (error) throw new Error(`OAuth Server belum menyala? ${error.message}`);
-  let c = (data?.clients ?? []).find((x) => x.client_name === CLIENT_NAME);
-  if (!c) {
-    const made = await admin.auth.admin.oauth.createClient({
-      client_name: CLIENT_NAME, redirect_uris: CLAUDE_CALLBACKS, token_endpoint_auth_method: 'none',
-    });
-    if (made.error || !made.data) throw new Error(made.error?.message ?? 'gagal membuat client');
-    c = made.data;
+  console.log('MCP_ENABLED=true');
+  for (const [env, client_name] of [['MCP_CLIENT_IDS', 'Claude'], ['MCP_HRD_CLIENT_IDS', 'Claude HRD']]) {
+    let c = (data?.clients ?? []).find((x) => x.client_name === client_name);
+    if (!c) {
+      const made = await admin.auth.admin.oauth.createClient({ client_name, redirect_uris: CLAUDE_CALLBACKS, token_endpoint_auth_method: 'none' });
+      if (made.error || !made.data) throw new Error(made.error?.message ?? 'gagal membuat client');
+      c = made.data;
+    }
+    console.log(`${env}=${c.client_id}`);
   }
-  console.log(`MCP_ENABLED=true\nMCP_CLIENT_IDS=${c.client_id}`);
+}
+
+/** Uji konektor HRD: pegawai & penilaian sementara di periode aktif, dibuang di akhir. */
+async function ujiHrd(userId: string, sess: typeof admin, otherToken: string) {
+  let clientId = '', targetId = '', mapId = '', asmtId = '';
+  try {
+    const c = await admin.auth.admin.oauth.createClient({ client_name: 'MCPTEST HRD', redirect_uris: [CLAUDE_CALLBACKS[0]], token_endpoint_auth_method: 'none' });
+    if (c.error || !c.data) throw c.error ?? new Error('client HRD uji gagal dibuat');
+    clientId = c.data.client_id;
+    process.env.MCP_HRD_CLIENT_IDS = clientId;
+    const verifier = randomBytes(32).toString('base64url');
+    const q = new URLSearchParams({
+      response_type: 'code', client_id: clientId, redirect_uri: CLAUDE_CALLBACKS[0], state: 's', scope: 'email',
+      code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256',
+    });
+    const a = await fetch(`${URL_}/auth/v1/oauth/authorize?${q}`, { redirect: 'manual' });
+    const authId = new URL(a.headers.get('location')!).searchParams.get('authorization_id')!;
+    const det = await sess.auth.oauth.getAuthorizationDetails(authId);
+    if (det.error) throw det.error;
+    const ok = await sess.auth.oauth.approveAuthorization(authId, { skipBrowserRedirect: true });
+    if (ok.error || !ok.data) throw ok.error ?? new Error('persetujuan gagal');
+    const t = await fetch(`${URL_}/auth/v1/oauth/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'authorization_code', code: new URL(ok.data.redirect_url).searchParams.get('code')!, redirect_uri: CLAUDE_CALLBACKS[0], client_id: clientId, code_verifier: verifier }),
+    });
+    const token = (await t.json() as { access_token: string }).access_token;
+
+    const { POST } = await import('../app/api/mcp/hrd/route');
+    const call = (name: string, args: object = {}, tok = token) => POST(new Request('http://localhost/api/mcp/hrd', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${tok}` },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }));
+    check('HRD: tanpa akses konektor HRD ditolak (403)', (await call('progress_360')).status === 403);
+    const g = await admin.from('mcp_access').update({ hrd_access: true, hrd_can_write: true }).eq('employee_id', userId);
+    check('HRD: kolom akses ada (0070)', !g.error, g.error?.message);
+    if (g.error) return;
+    check('HRD: token konektor pegawai DITOLAK', (await call('progress_360', {}, otherToken)).status === 401);
+
+    const stamp = Date.now(), code = `MCPTEST-T${stamp}`;
+    const u = await admin.auth.admin.createUser({ email: `mcptest.t${stamp}@infarm.test`, password: randomBytes(18).toString('base64url') + 'aA1!', email_confirm: true });
+    if (u.error) throw u.error;
+    targetId = u.data.user.id;
+    const ins = await admin.from('employees').upsert({ id: targetId, emp_code: code, name: 'Targetuji Sementara', dept: 'HRD-GA', role: 'employee', is_active: true });
+    if (ins.error) throw ins.error;
+    const ap = await admin.from('periods').select('id').eq('status', 'active').limit(1).single();
+    if (ap.error) throw ap.error;
+    const ind = await admin.from('indicators').select('id, culture_aspects!inner(name, period_id)').eq('culture_aspects.period_id', ap.data.id).limit(1).single();
+    if (ind.error) throw ind.error;
+    const aspect = (ind.data.culture_aspects as unknown as { name: string }).name;
+    const m = await admin.from('mappings').insert({ period_id: ap.data.id, assessor_id: userId, target_id: targetId, relation: 'Peer', mandatory: true, is_active: true }).select('id').single();
+    if (m.error) throw m.error;
+    mapId = m.data.id;
+    const as = await admin.from('assessments').insert({ period_id: ap.data.id, assessor_id: userId, target_id: targetId, status: 'submitted' }).select('id').single();
+    if (as.error) throw as.error;
+    asmtId = as.data.id;
+    const sc = await admin.from('assessment_indicator_scores').insert({ assessment_id: asmtId, indicator_id: ind.data.id, rating: 4, comment: 'Targetuji selalu tepat waktu menyerahkan laporan' });
+    if (sc.error) throw sc.error;
+
+    const text = async (name: string, args: object = {}) => (await call(name, args)).text();
+    check('HRD: progress menjawab', (await text('progress_360')).includes('per_divisi'));
+    const list = await text('daftar_belum_diringkas');
+    check('HRD: laporan uji ada di daftar, tanpa nama', list.includes(code) && !list.includes('Targetuji'), list.slice(0, 300));
+    const mat = await text('bahan_ringkasan', { kode: code, jenis: 'aspek' });
+    check('HRD: bahan anonim & nama disamarkan', mat.includes('[pegawai] selalu tepat waktu') && !/Targetuji|MCP Test/.test(mat), mat.slice(-400));
+    const saved = await text('simpan_usulan_ringkasan', { kode: code, jenis: 'aspek', usulan: [{ kunci: aspect, ringkasan: 'Usulan uji' }] });
+    const pr = await admin.from('summary_proposals').select('items').eq('employee_id', targetId);
+    check('HRD: usulan tersimpan terpisah', pr.data?.[0]?.items?.[aspect] === 'Usulan uji', saved);
+    const fr = await admin.from('final_reports').select('id').eq('employee_id', targetId);
+    check('HRD: laporan tidak tersentuh', fr.data?.length === 0);
+    const direct = createClient(URL_, ANON, { ...opts, global: { headers: { Authorization: `Bearer ${token}` } } });
+    const leak = await Promise.all(['summary_proposals', 'assessments', 'assessment_indicator_scores', 'employees'].map((n) => direct.from(n).select('*').limit(1)));
+    check('HRD: token DITOLAK membaca tabel langsung', leak.every((r) => !r.data?.length));
+    const normal = await sess.from('summary_proposals').select('*').limit(1);
+    check('HRD: sesi biasa juga tidak membaca tabel usulan', !normal.data?.length);
+    await admin.from('employees').update({ role: 'employee' }).eq('id', userId);
+    check('HRD: izin HRD dicabut → langsung ditolak (403)', (await call('progress_360')).status === 403);
+    await admin.from('employees').update({ role: 'hrd' }).eq('id', userId);
+  } finally {
+    if (asmtId) await admin.from('assessments').delete().eq('id', asmtId);
+    if (mapId) await admin.from('mappings').delete().eq('id', mapId);
+    if (targetId) { await admin.from('employees').delete().eq('id', targetId); await admin.auth.admin.deleteUser(targetId); }
+    if (clientId) await admin.auth.admin.oauth.deleteClient(clientId);
+    if (targetId) check('HRD: data uji bersih', !(await admin.from('employees').select('id').eq('id', targetId)).data?.length);
+  }
 }
 
 async function uji() {
@@ -127,6 +211,8 @@ async function uji() {
     if (p1[0]) await admin.from('development_plans').update({ status: 'waiting_supervisor' }).eq('id', p1[0].id);
     await save({ ganti_isi_lama: true });
     check('Rencana yang sudah dikirim tidak berubah', (await plans())[0]?.development_plan_items[0]?.area === 'Baru');
+
+    await ujiHrd(userId, sess, tok.access_token);
 
     // --- Pagar database: token yang sama langsung ke Supabase ---
     const direct = createClient(URL_, ANON, { ...opts, global: { headers: { Authorization: `Bearer ${tok.access_token}` } } });

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { isFullHrd, GRANTABLE_PAGES, GRANTABLE_PAGE_LABELS, GRANTABLE_PAGE_KIND, PAGE_SCOPES, PAGE_SCOPE_LABELS } from '@/lib/auth/roles';
+import { canSection, isFullHrd, GRANTABLE_PAGES, GRANTABLE_PAGE_LABELS, GRANTABLE_PAGE_KIND, PAGE_SCOPES, PAGE_SCOPE_LABELS } from '@/lib/auth/roles';
 import { ACCESS_AUDIT_ACTIONS } from '@/lib/audit/log';
 import { AksesClient, type AksesEmployee } from './akses-client';
 import { type AksesLogRow } from './akses-log';
@@ -122,21 +122,23 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
   try {
     const [access, people, usage] = await Promise.all([
       fetchAllPaged((from, to) => admin.from('mcp_access').select('*').order('employee_id').range(from, to)),
-      fetchAllPaged((from, to) => admin.from('employees').select('id, name, dept, is_active').eq('is_external', false).order('name').order('id').range(from, to)),
+      fetchAllPaged((from, to) => admin.from('employees').select('id, name, dept, role, is_active, is_hrd_admin, hrd_sections').eq('is_external', false).order('name').order('id').range(from, to)),
       fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, created_at').order('id').range(from, to)),
     ]);
     const use = new Map<string, { calls: number; last: string }>();
     for (const u of usage) use.set(u.employee_id, { calls: (use.get(u.employee_id)?.calls ?? 0) + 1, last: u.created_at });
     const granted = new Map(access.map((a) => [a.employee_id, a]));
     return {
-      ready: true,
+      ready: true, hrdOn: mcpEnabled(process.env, 'hrd'),
       rows: people.filter((p) => granted.has(p.id)).map((p) => ({
-        id: p.id, name: p.name, dept: p.dept ?? '—', canWrite: granted.get(p.id)!.can_write === true, lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
+        id: p.id, name: p.name, dept: p.dept ?? '—', canWrite: granted.get(p.id)!.can_write === true,
+        hrd: granted.get(p.id)!.hrd_access === true, hrdEligible: p.is_active && canSection(p, 'laporan'),
+        lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
       })),
       candidates: people.filter((p) => p.is_active && !granted.has(p.id)).map((p) => ({ id: p.id, name: p.name, dept: p.dept ?? '—' })),
     };
   } catch {
-    return { ready: false, rows: [], candidates: [] };
+    return { ready: false, hrdOn: false, rows: [], candidates: [] };
   }
 }
 

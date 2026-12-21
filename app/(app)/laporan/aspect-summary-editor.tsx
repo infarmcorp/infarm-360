@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Sparkles, Lock, Star, Check, X, WandSparkles, Loader2 } from 'lucide-react';
 import { CARD, CardTitle } from '@/components/infarm-ui';
-import { saveAspectSummaries, suggestSummariesAI, type AiSummaryResult } from '@/app/(app)/admin/laporan/actions';
+import { dropSummaryProposal, saveAspectSummaries, suggestSummariesAI, type AiSummaryResult } from '@/app/(app)/admin/laporan/actions';
 import { Button } from '@/components/button';
 import { callAction } from '@/lib/call-action';
 import { hasSummaryMarkup } from '@/lib/summary-format';
+import { formatDateTimeWib } from '@/lib/datetime';
+import type { Proposal } from '@/lib/summary-proposals';
 import { SummaryText } from './summary-text';
 
 /**
@@ -58,6 +60,7 @@ export function AspectSummaryEditor({
   noun = 'aspek',
   aiKind,
   aiInfo,
+  proposal,
 }: {
   employeeId: string; aspects: string[]; initial: Record<string, string>; locked?: boolean;
   // Jalur HRD memakai saveAspectSummaries (default); jalur Peninjau Lintas Divisi
@@ -72,6 +75,8 @@ export function AspectSummaryEditor({
   aiKind?: 'aspect' | 'qual' | 'notes';
   /** Model & versi prompt dari Pengaturan AI (satu untuk semua); tautan ubah hanya untuk HRD Mode Admin. */
   aiInfo?: { model: string; version: number; settingsHref?: string };
+  /** Usulan dari konektor Claude HRD (0070): baru masuk ringkasan setelah HRD menekan Pakai. */
+  proposal?: Proposal & { kind: 'aspect' | 'qual' | 'notes' };
 }) {
   const [vals, setVals] = useState<Record<string, string>>(() => {
     const o: Record<string, string> = {};
@@ -102,6 +107,34 @@ export function AspectSummaryEditor({
       for (const k of keys) if (ai.summaries[k]) n[k] = ai.summaries[k];
       return n;
     });
+  }
+
+  // Usulan Claude: kunci yang sudah dipakai/dibuang langsung hilang tanpa menunggu muat ulang.
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const [propBusy, setPropBusy] = useState(false);
+  const [propError, setPropError] = useState<string | null>(null);
+  const markOf = (k: string) => `${proposal?.at}|${k}`;
+  const proposed = locked || !proposal ? [] : aspects.filter((a) => proposal.items[a] && !gone.has(markOf(a)));
+
+  async function settleProposal(keys: string[], use: boolean) {
+    if (!proposal || propBusy || savingRef.current) return;
+    setPropBusy(true); setPropError(null);
+    if (use) {
+      const next = { ...vals };
+      for (const k of keys) next[k] = proposal.items[k];
+      setVals(next);
+      // Simpan DULU; usulan baru dihapus setelah ringkasannya benar-benar tersimpan.
+      savingRef.current = true;
+      const saved = await callAction(() => saveAction(employeeId, next));
+      savingRef.current = false;
+      if (!saved.ok) { setPropBusy(false); setSaveState('error'); setPropError(saved.error); return; }
+      setSaveState('saved');
+    }
+    const res = await callAction(() => dropSummaryProposal({ employeeId, kind: proposal.kind, keys }));
+    setPropBusy(false);
+    if (!res.ok) { setPropError(res.error); return; }
+    setGone((g) => new Set([...g, ...keys.map(markOf)]));
+    router.refresh();
   }
 
   const changed = aspects.some((a) => (vals[a] ?? '') !== (initial[a] ?? ''));
@@ -184,6 +217,21 @@ export function AspectSummaryEditor({
           )}
         </div>
       )}
+      {(proposed.length > 0 || propError) && (
+        <div className="mt-3 rounded-xl bg-warn-tint px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink no-print">
+          {proposed.length > 0 && proposal && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p>
+                <strong>{proposed.length} usulan dari Claude menunggu ditinjau</strong>
+                {proposal.by && <> · disimpan {proposal.by}</>} · <span className="data-value">{formatDateTimeWib(proposal.at)}</span>.
+                Belum masuk laporan sampai dipakai.
+              </p>
+              <Button variant="ghost" size="sm" disabled={propBusy} onClick={() => { void settleProposal(proposed, true); }}>Pakai semua</Button>
+            </div>
+          )}
+          {propError && <p className="font-semibold text-danger-ink">{propError}</p>}
+        </div>
+      )}
       <div className="mt-3 space-y-3">
         {locked && (
           <p className="flex items-center gap-1.5 text-xs font-semibold text-brand-ink bg-brand-tint rounded-xl px-3.5 py-2.5 no-print">
@@ -215,6 +263,20 @@ export function AspectSummaryEditor({
               <div className={`border-t border-line bg-infarm-surface ${hasSummaryMarkup(vals[a] ?? '') ? '' : 'hidden print:block'} print:border-0 print:bg-transparent`}>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-ink-soft px-3 pt-2 no-print">Pratinjau</p>
                 <SummaryText text={vals[a] ?? ''} className="text-[13px] p-3 text-ink leading-relaxed" />
+              </div>
+            )}
+            {proposal && proposed.includes(a) && (
+              <div className="border-t border-line bg-warn-tint/40 no-print">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 pt-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-warn-ink flex items-center gap-1">
+                    <WandSparkles className="w-3 h-3" aria-hidden /> Usulan dari Claude{(vals[a] ?? '').trim() && ' — mengganti isi di atas'}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" disabled={propBusy} onClick={() => { void settleProposal([a], false); }}>Buang</Button>
+                    <Button variant="ghost" size="sm" disabled={propBusy} onClick={() => { void settleProposal([a], true); }}>Pakai</Button>
+                  </div>
+                </div>
+                <SummaryText text={proposal.items[a]} className="text-[13px] p-3 text-ink leading-relaxed" />
               </div>
             )}
             {!locked && ai?.summaries[a] && (

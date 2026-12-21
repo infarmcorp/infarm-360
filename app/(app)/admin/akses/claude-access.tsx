@@ -9,12 +9,12 @@ import { CardTitle, FIELD, Note, SectionHeader, TABLE_HEAD } from '@/components/
 import { callAction } from '@/lib/call-action';
 import { colPercents } from '@/lib/table-cols';
 import { formatDateTimeWib } from '@/lib/datetime';
-import { setClaudeAccess } from './claude-actions';
+import { setClaudeAccess, setClaudeHrdAccess } from './claude-actions';
 
-export type ClaudeAccessRow = { id: string; name: string; dept: string; canWrite: boolean; lastUsed: string | null; calls: number };
+export type ClaudeAccessRow = { id: string; name: string; dept: string; canWrite: boolean; hrd: boolean; hrdEligible: boolean; lastUsed: string | null; calls: number };
 export type ClaudeCandidate = { id: string; name: string; dept: string };
-/** `ready` = tabel 0068 sudah ada. */
-export type ClaudeAccessData = { ready: boolean; rows: ClaudeAccessRow[]; candidates: ClaudeCandidate[] };
+/** `ready` = tabel 0068 sudah ada; `hrdOn` = konektor HRD aktif di lingkungan ini. */
+export type ClaudeAccessData = { ready: boolean; hrdOn: boolean; rows: ClaudeAccessRow[]; candidates: ClaudeCandidate[] };
 
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set);
@@ -67,6 +67,13 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
     });
   }
 
+  function changeHrd(r: ClaudeAccessRow) {
+    start(async () => {
+      const res = await callAction(() => setClaudeHrdAccess({ employeeId: r.id, allow: !r.hrd }));
+      setMsg(res.ok ? { ok: true, text: `Konektor HRD ${r.hrd ? 'dicabut dari' : 'dibuka untuk'} ${r.name}.` } : { ok: false, text: res.error });
+    });
+  }
+
   if (!data.ready) return <Note tone="warn">Koneksi Claude belum aktif. Hubungi admin aplikasi.</Note>;
   return (
     <div className="grid gap-4">
@@ -75,7 +82,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
         <p className="mt-1 max-w-3xl text-xs text-ink-soft">
           Pegawai yang diberi akses dapat menyambungkan akun Claude-nya dari Akun Saya, lalu bertanya tentang laporan
           Final miliknya sendiri. Pegawai memilih sendiri izin Tulis (hanya draf rencana pengembangannya). Pertanyaan dan
-          jawabannya tidak dicatat di sini.
+          jawabannya tidak dicatat di sini.{data.hrdOn && ' Konektor HRD terpisah dan hanya untuk pemegang izin HRD: membaca komentar anonim periode aktif dan menyimpan usulan ringkasan.'}
         </p>
       </div>
       {msg && <p className={`text-xs ${msg.ok ? 'text-brand-ink' : 'text-danger-ink'}`}>{msg.text}</p>}
@@ -121,7 +128,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
         <StableHeight>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] table-fixed table-1line text-left text-[13px]">
-              <colgroup>{colPercents([44, 220, 170, 110, 190, 90]).map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+              <colgroup>{colPercents(data.hrdOn ? [44, 200, 150, 110, 130, 180, 80] : [44, 220, 170, 110, 190, 90]).map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
               <thead>
                 <tr className={TABLE_HEAD}>
                   <th className="rounded-l-lg px-3 py-2.5">
@@ -130,6 +137,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
                   <th className="px-3 py-2.5">Nama</th>
                   <th className="px-3 py-2.5">Divisi</th>
                   <th className="px-3 py-2.5">Izin</th>
+                  {data.hrdOn && <th className="px-3 py-2.5">Konektor HRD</th>}
                   <th className="px-3 py-2.5">Terakhir dipakai</th>
                   <th className="rounded-r-lg px-3 py-2.5">90 hari</th>
                 </tr>
@@ -141,6 +149,13 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
                     <td className="px-3 py-2 font-semibold text-ink">{r.name}</td>
                     <td className="px-3 py-2 text-ink-soft">{r.dept}</td>
                     <td className="px-3 py-2 text-ink-soft">{r.canWrite ? 'Baca + Tulis' : 'Baca'}</td>
+                    {data.hrdOn && (
+                      <td className="px-3 py-1">
+                        {r.hrd || r.hrdEligible
+                          ? <Button variant={r.hrd ? 'danger' : 'ghost'} size="sm" disabled={busy} onClick={() => changeHrd(r)}>{r.hrd ? 'Cabut' : 'Beri akses'}</Button>
+                          : <span className="text-ink-soft">—</span>}
+                      </td>
+                    )}
                     <td className="px-3 py-2 font-mono text-xs text-ink-soft">{r.lastUsed ? formatDateTimeWib(r.lastUsed) : 'Belum pernah'}</td>
                     <td className="px-3 py-2 font-mono text-ink">{r.calls}×</td>
                   </tr>

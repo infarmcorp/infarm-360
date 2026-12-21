@@ -14,6 +14,7 @@ import { loadReport, withoutNamedFeedback } from '@/lib/report';
 import { PDF_NOTE_KEYS, PaPdfSettingsSchema } from '@/lib/pa-pdf';
 import { aiSummaryEnabled, costOf, type AiUsage, type AiCost } from '@/lib/ai/gemini';
 import { summarize } from '@/lib/ai/provider';
+import { dropProposalKeys } from '@/lib/summary-proposals';
 import { buildAspectMaterial, buildNotesMaterial, buildQualMaterial } from '@/lib/ai/summary-prompt';
 import { composePrompt, loadAiSettings, effectivePrices } from '@/lib/ai/settings';
 
@@ -677,6 +678,29 @@ export async function importSummaries(raw: unknown): Promise<ImportSummariesResu
   revalidatePath('/admin/laporan');
   revalidatePath('/laporan/[employeeId]', 'page');
   return { ok: true, saved, skipped, failed };
+}
+
+/** Buang usulan Claude yang sudah dipakai atau ditolak HRD (0070). Tidak menyentuh laporan. HRD Mode Admin saja. */
+const DropProposalInput = z.object({
+  employeeId: z.string().uuid(), kind: z.enum(['aspect', 'qual', 'notes']), keys: z.array(z.string().min(1).max(1000)).min(1).max(30),
+});
+export async function dropSummaryProposal(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  const parsed = DropProposalInput.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: 'Permintaan tidak valid' };
+  const { employeeId, kind, keys } = parsed.data;
+  const actor = await resolveReportWriteActor(await createClient(), employeeId);
+  if (!actor.ok) return { ok: false, error: actor.error };
+  if (actor.viaGrant) return { ok: false, error: 'Hanya HRD Admin yang dapat meninjau usulan ini.' };
+  const admin = createAdminClient() as unknown as Awaited<ReturnType<typeof createClient>>;
+  const { data: ap } = await admin.from('periods').select('id').eq('status', 'active').limit(1).maybeSingle();
+  if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
+  try {
+    await dropProposalKeys(admin, { employeeId, periodId: ap.id, kind }, keys);
+  } catch {
+    return { ok: false, error: 'Usulan gagal dihapus. Coba lagi.' };
+  }
+  revalidatePath(`/laporan/${employeeId}`);
+  return { ok: true };
 }
 
 /**

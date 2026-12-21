@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0069](#6-daftar-migrasi-00010069)
+6. [Daftar migrasi 0001–0070](#6-daftar-migrasi-00010070)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -503,7 +503,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 - Tidak menyentuh skor, `final_reports`, kunci laporan Final. Diuji `tests/dev-plan.test.ts`, `tests/dev-plan-actions.test.ts`,
   `tests/ekspor-dev-plans.test.ts`.
 
-### 5.7 Koneksi Claude / MCP (Tahap 1 — pegawai, dev/staging saja)
+### 5.7 Koneksi Claude / MCP (pegawai & HRD, dev/staging saja)
 Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-protected-resource` → OAuth Server Supabase →
 `/oauth/consent` (login aplikasi, Izinkan/Tolak) → token → alat. Rencana lengkap: Notion "Rencana Koneksi Claude (MCP)".
 - **Gerbang** `mcpEnabled` (`lib/mcp/config.ts`): `MCP_ENABLED` + `MCP_CLIENT_IDS`, bukan production. Mati = 404.
@@ -517,6 +517,13 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   permintaan. Supabase melewati halaman persetujuan bila sudah pernah disetujui, karena itu ada saklar di Akun Saya. Membuka satu alat,
   `simpan_draf_rencana` → `savePlanDraft` (`lib/dev-plan-write.ts`, jalur yang sama dengan formulir). Tak pernah mengirim ke atasan; isi lama
   hanya diganti dengan `ganti_isi_lama`.
+- **Konektor HRD** (`/api/mcp/hrd`, 0070): client OAuth sendiri (`MCP_HRD_CLIENT_IDS`; kosong / sama dengan client pegawai = mati), token tak berlaku
+  silang (`mcpClientIds(env, connector)`). Syarat tiap panggilan: `mcp_access.hrd_access` + `canSection('laporan')` terkini (`mcpEligibility().hrd`);
+  tanpa Mode Admin/SPV karena mode hanya ada di browser. Alat (`hrd-server.ts`, `hrd-data.ts`): `progress_360` (butuh bagian Progress; per divisi, tanpa
+  nama), `daftar_belum_diringkas`, `bahan_ringkasan` (bahan & prompt sama dengan Ringkas otomatis; L3 dibuang, `maskName`), `simpan_usulan_ringkasan`
+  (izin `hrd_can_write`). Hanya periode aktif & laporan belum Final; pegawai = `emp_code`.
+- **Usulan ringkasan** `summary_proposals` (`lib/summary-proposals.ts`): tampil di `AspectSummaryEditor` (prop `proposal`, HRD Mode Admin). Pakai = simpan
+  lewat aksi ringkasan biasa dulu, baru `dropSummaryProposal`. Jangan menulis `final_reports` dari MCP.
 - **Layar:** kartu Hubungkan ke Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
   Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus). Mencabut akses berlaku pada panggilan berikutnya.
 - **Keluar** (`app/auth/signout`) memakai `scope: 'local'`; bawaan `global` ikut mematikan sambungan Claude dan perangkat lain.
@@ -524,7 +531,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 - **Token = JWT pengguna biasa**, scope OAuth tidak membatasi REST API. Pagar: kebijakan RESTRICTIVE `no_oauth_token` di semua tabel
   (0067; tabel baru wajib ikut) dan proxy menolak klaim `client_id` yang dipasang sebagai cookie.
 - **Client didaftarkan sendiri** (publik + PKCE); pendaftaran otomatis (DCR) tetap **mati**. Alamat balik hanya milik Claude.
-- **Aktivasi di staging:** (1) jalankan 0067–0069; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
+- **Aktivasi di staging:** (1) jalankan 0067–0070; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
   OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati; (4) `npx tsx scripts/mcp-staging.ts uji`;
   (5) `npx tsx scripts/mcp-staging.ts daftar`, isi kedua env di Vercel scope Preview, redeploy; (6) di Claude: konektor custom
   `<alamat Preview>/api/mcp` + client ID. Preview harus bisa dibuka tanpa login Vercel (Deployment Protection), karena server
@@ -532,7 +539,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0069
+## 6. Daftar migrasi 0001–0070
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -605,6 +612,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0067 | Kebijakan RESTRICTIVE `no_oauth_token` di semua tabel: token OAuth (klaim `client_id`, koneksi Claude) tak bisa membaca/menulis database langsung. Sesi login & service_role tak terpengaruh. Jalankan ulang setelah membuat tabel baru |
 | 0068 | Koneksi Claude: `mcp_access` (siapa yang boleh) + `mcp_usage` (catatan pemakaian tanpa isi). Hanya service_role, sudah berpagar `no_oauth_token`. Tanpa tabel → alat menjawab 503, tab HRD "belum aktif". **Staging; production sebelum fitur dirilis** |
 | 0069 | Koneksi Claude: kolom `mcp_access.can_write` (izin Tulis, bawaan mati). Tanpa kolom → hanya baca. **Staging; production sebelum fitur dirilis** |
+| 0070 | Koneksi Claude HRD: kolom `mcp_access.hrd_access`/`hrd_can_write` + tabel `summary_proposals` (usulan ringkasan, hanya service_role). **Staging; production sebelum fitur dirilis** |
 
 ---
 

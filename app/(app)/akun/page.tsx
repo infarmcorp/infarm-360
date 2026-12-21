@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDES, guidesFor } from '@/lib/panduan';
-import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
+import { mcpClientIds, mcpEnabled, MCP_PATHS, type Connector } from '@/lib/mcp/config';
 import { mcpEligibility } from '@/lib/mcp/access';
 import { AkunForm } from './akun-form';
 import { ClaudeCard } from './claude-card';
@@ -27,7 +27,7 @@ export default async function AkunPage() {
   const guides = guidesFor(me, (grants ?? []).length > 0);
 
   const access = mcpEnabled() ? await mcpEligibility(user.id) : null;
-  const claude = access?.ok ? { ...(await claudeConnection(supabase)), canWrite: access.canWrite } : null;
+  const claude = access?.ok ? await claudeConnections(supabase, { pegawai: access, hrd: access.hrd }) : [];
 
   return (
     // Lebar PENUH (tanpa max-w/mx-auto) + tata letak 2 kolom di layar lebar: identitas di kiri,
@@ -84,21 +84,30 @@ export default async function AkunPage() {
           </div>
           <AkunForm />
         </Section>
-        {claude && <Section title="Hubungkan ke Claude" icon={Plug}><ClaudeCard {...claude} /></Section>}
+        {claude.map((c) => (
+          <Section key={c.connector} title={c.connector === 'hrd' ? 'Hubungkan Claude untuk HRD' : 'Hubungkan ke Claude'} icon={Plug}><ClaudeCard {...c} /></Section>
+        ))}
         </div>
       </div>
     </main>
   );
 }
 
-/** Alamat konektor mengikuti alamat website yang sedang dibuka (staging/production). */
-async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient>>) {
+/** Konektor yang boleh dipakai; alamatnya mengikuti alamat website yang sedang dibuka (staging/production). */
+async function claudeConnections(supabase: Awaited<ReturnType<typeof createClient>>, access: Record<Connector, { canWrite: boolean } | null>) {
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
   const proto = h.get('x-forwarded-proto') ?? 'https';
-  const ids = mcpClientIds();
   const { data: grants } = await supabase.auth.oauth.listGrants();
-  return { url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0], connected: (grants ?? []).some((g) => ids.includes(g.client.id)) };
+  return (['pegawai', 'hrd'] as const).flatMap((connector) => {
+    const mine = access[connector];
+    if (!mine || !mcpEnabled(process.env, connector)) return [];
+    const ids = mcpClientIds(process.env, connector);
+    return [{
+      connector, url: `${proto}://${host}${MCP_PATHS[connector]}`, clientId: ids[0],
+      connected: (grants ?? []).some((g) => ids.includes(g.client.id)), canWrite: mine.canWrite,
+    }];
+  });
 }
 
 /** Kartu section: hanya untuk kelompok isi yang berdiri sendiri (identitas, sandi). */

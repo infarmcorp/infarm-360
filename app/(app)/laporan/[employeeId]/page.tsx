@@ -21,6 +21,8 @@ import { CARD } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { aiSummaryEnabled } from '@/lib/ai/gemini';
 import { loadAiSettings } from '@/lib/ai/settings';
+import { loadProposals, type Proposals } from '@/lib/summary-proposals';
+import { mcpEnabled } from '@/lib/mcp/config';
 
 // Server Action "Ringkas otomatis" (Gemini/Claude) berjalan di route ini dan bisa menunggu jawaban AI hingga ±55 dtk
 // (GEMINI_TIMEOUT_MS). 60 dtk = batas yang aman untuk semua paket Vercel.
@@ -403,6 +405,10 @@ export default async function LaporanDetailPage({
   // HRD saja; dibaca via service_role (pemanggil sudah lolos gerbang HRD di atas).
   const history = isAdmin ? await loadReportHistory(createAdminClient(), employeeId, ap.id) : null;
 
+  // Usulan ringkasan dari konektor Claude HRD (0070). Gagal baca / tabel belum ada = tanpa usulan, laporan tetap tampil.
+  const proposals: Proposals = isAdmin && periodActive && data.status !== 'finalized' && mcpEnabled(process.env, 'hrd')
+    ? await loadProposals(createAdminClient() as unknown as typeof supabase, employeeId, ap.id).catch(() => ({})) : {};
+
   // PDF Pegawai (format templat HRD, tanpa komentar mentah) — halaman cetak terpisah.
   const pdfHref = `/laporan/${employeeId}/pdf-pegawai${periodParam ? `?period=${ap.id}` : ''}`;
   // isAdmin (pemegang izin HRD, bukan asSpv) → tampilan admin penuh (panel aksi + raw
@@ -464,6 +470,7 @@ export default async function LaporanDetailPage({
                 employeeId={employeeId}
                 aspects={[...PDF_NOTE_KEYS]}
                 initial={data.pdfNotes}
+                proposal={proposals.notes && { ...proposals.notes, kind: 'notes' }}
                 locked={data.status === 'finalized' || !periodActive}
                 saveAction={savePdfNotes}
                 title="Isian PDF Pegawai"
@@ -479,12 +486,13 @@ export default async function LaporanDetailPage({
               <ReportSplit
                 left={<>
               {doc}
-              <AspectSummaryEditor employeeId={employeeId} aspects={data.aspects.map((a) => a.name)} initial={data.aspectSummaries} locked={data.status === 'finalized' || !periodActive} aiKind={aiOn ? 'aspect' : undefined} aiInfo={aiInfoBase && { ...aiInfoBase, settingsHref: '/admin/ai' }} />
+              <AspectSummaryEditor employeeId={employeeId} aspects={data.aspects.map((a) => a.name)} initial={data.aspectSummaries} locked={data.status === 'finalized' || !periodActive} proposal={proposals.aspect && { ...proposals.aspect, kind: 'aspect' }} aiKind={aiOn ? 'aspect' : undefined} aiInfo={aiInfoBase && { ...aiInfoBase, settingsHref: '/admin/ai' }} />
               {data.qualQuestions.length > 0 && (
                 <AspectSummaryEditor
                   employeeId={employeeId}
                   aspects={data.qualQuestions}
                   initial={data.qualSummaries}
+                  proposal={proposals.qual && { ...proposals.qual, kind: 'qual' }}
                   locked={data.status === 'finalized' || !periodActive}
                   saveAction={saveQualSummaries}
                   aiKind={aiOn ? 'qual' : undefined}

@@ -150,12 +150,13 @@ export function buildQualMaterial(essays: EssayGroup[], keys: string[], byAspect
   return { text, keys: used };
 }
 
-/** Ganti nama pegawai (lengkap & kata pertama ≥ 3 huruf) di teks ringkasan HRD sebelum dikirim ke AI. */
+/** Ganti nama pegawai (lengkap & kata pertama ≥ 3 huruf) sebagai kata utuh, sebelum teks dikirim ke AI. */
 export function maskName(text: string, name: string): string {
   // Satu regex (terpanjang dulu), sekali lewat — hasil "[pegawai]" tak ikut terganti lagi.
   const tokens = [...new Set([name.trim(), name.trim().split(/\s+/)[0]])].filter((t) => t.length >= 3);
   if (!tokens.length) return text;
-  const re = new RegExp(tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+  // Kata utuh saja: nama "Adi" tak boleh merusak "menjadi".
+  const re = new RegExp(`(?<![\\p{L}])(?:${tokens.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\p{L}])`, 'giu');
   return text.replace(re, '[pegawai]');
 }
 

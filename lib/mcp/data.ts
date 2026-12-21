@@ -11,12 +11,11 @@ import { savePlanDraft } from '@/lib/dev-plan-write';
 import { getTodos } from '@/lib/todos/compute';
 import { perfLabelOf, roundScore } from '@/lib/scoring';
 import { formatDateTimeWib } from '@/lib/datetime';
+import { McpUserError } from './answer';
 import { dueIsPast } from './due';
 
 export type Db = Awaited<ReturnType<typeof createClient>>;
 export type Quarter = { id: string; label: string; has_360: boolean; start_date: string };
-/** Kesalahan yang boleh dibaca pengguna (selain ini Claude hanya menerima pesan umum). */
-export class McpUserError extends Error {}
 
 export const COMPARE_MAX = 4;
 const todayWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });

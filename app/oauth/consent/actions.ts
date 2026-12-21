@@ -17,13 +17,16 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
-  if (!(await mcpEligibility(user.id)).ok) return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };
+  const who = await mcpEligibility(user.id);
+  if (!who.ok) return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };
 
   const request = await readConsent(supabase, user.id, authorizationId);
   if (request.kind !== 'ask') return { ok: false, error: 'Permintaan sudah kedaluwarsa. Ulangi dari Claude.' };
+  const { connector } = request;
+  if (connector === 'hrd' && !who.hrd) return { ok: false, error: 'Akun Anda belum diberi akses konektor HRD.' };
 
   // Disimpan SEBELUM disetujui: sambungan tak pernah hidup dengan izin yang lebih luas dari pilihan ini.
-  if (approve && !(await setMcpWrite(user.id, write))) {
+  if (approve && !(await setMcpWrite(user.id, write, connector))) {
     return { ok: false, error: write ? 'Izin Tulis belum bisa dipakai. Lanjutkan dengan Baca saja.' : 'Gagal menyimpan izin. Coba lagi.' };
   }
 

@@ -133,9 +133,15 @@ export interface Database {
         Relationships: [];
       };
       mcp_access: {
-        Row: { employee_id: string; granted_by: string | null; granted_at: string; can_write?: boolean };
-        Insert: { employee_id: string; granted_by?: string | null; granted_at?: string; can_write?: boolean };
+        Row: { employee_id: string; granted_by: string | null; granted_at: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean };
+        Insert: { employee_id: string; granted_by?: string | null; granted_at?: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean };
         Update: Partial<Database['public']['Tables']['mcp_access']['Insert']>;
+        Relationships: [];
+      };
+      summary_proposals: {
+        Row: { employee_id: string; period_id: string; kind: 'aspect' | 'qual' | 'notes'; items: Record<string, string>; created_by: string | null; updated_at: string };
+        Insert: { employee_id: string; period_id: string; kind: 'aspect' | 'qual' | 'notes'; items: Record<string, string>; created_by?: string | null; updated_at?: string };
+        Update: Partial<Database['public']['Tables']['summary_proposals']['Insert']>;
         Relationships: [];
       };
       mcp_usage: {

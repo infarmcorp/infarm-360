@@ -1,13 +1,23 @@
-/** Teks izin yang dibaca pegawai — satu sumber untuk halaman persetujuan dan Akun Saya. */
-export const READ_TEXT = 'Laporan Final, perbandingan kuartal, rencana pengembangan, link PDF, dan daftar tugas milik Anda sendiri.';
-export const WRITE_TEXT = 'Mengisi draf rencana pengembangan milik Anda. Claude tidak bisa mengirimnya ke atasan.';
+import type { Connector } from '@/lib/mcp/config';
+
+/** Teks izin yang dibaca pengguna — satu sumber untuk halaman persetujuan dan Akun Saya. */
+const TEXT: Record<Connector, { read: string; write: string }> = {
+  pegawai: {
+    read: 'Laporan Final, perbandingan kuartal, rencana pengembangan, link PDF, dan daftar tugas milik Anda sendiri.',
+    write: 'Mengisi draf rencana pengembangan milik Anda. Claude tidak bisa mengirimnya ke atasan.',
+  },
+  hrd: {
+    read: 'Progress 360° per divisi, daftar laporan yang belum diringkas, serta skor dan komentar anonim pegawai di periode aktif.',
+    write: 'Menyimpan usulan ringkasan. Usulan baru masuk laporan setelah HRD menekan Pakai di website.',
+  },
+};
 
 /** Baca selalu aktif; Tulis dipilih pegawai (bawaan mati). */
-export function PermissionPicker({ write, onWrite, disabled }: { write: boolean; onWrite: (v: boolean) => void; disabled?: boolean }) {
+export function PermissionPicker({ connector, write, onWrite, disabled }: { connector: Connector; write: boolean; onWrite: (v: boolean) => void; disabled?: boolean }) {
   return (
     <div className="grid gap-2">
-      <Option title="Baca" text={READ_TEXT} checked disabled />
-      <Option title="Tulis" text={WRITE_TEXT} checked={write} disabled={disabled} onChange={onWrite} />
+      <Option title="Baca" text={TEXT[connector].read} checked disabled />
+      <Option title="Tulis" text={TEXT[connector].write} checked={write} disabled={disabled} onChange={onWrite} />
     </div>
   );
 }

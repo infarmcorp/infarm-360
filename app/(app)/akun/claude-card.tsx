@@ -8,17 +8,29 @@ import { StatusChip } from '@/components/status-chip';
 import { Note } from '@/components/infarm-ui';
 import { callAction } from '@/lib/call-action';
 import { PermissionPicker } from '@/components/claude-permissions';
+import type { Connector } from '@/lib/mcp/config';
 import { disconnectClaude, setClaudeWrite } from './claude-actions';
 
-/** Isi kartu "Hubungkan ke Claude": alamat konektor, langkah, dan pemutusan akses. */
-export function ClaudeCard({ url, clientId, connected, canWrite }: { url: string; clientId: string; connected: boolean; canWrite: boolean }) {
+const COPY: Record<Connector, { intro: string; note: string }> = {
+  pegawai: {
+    intro: 'Tanya hasil penilaian Anda langsung di Claude, misalnya "Bandingkan hasil Q2 dan Q3 saya". Akun Claude gratis cukup.',
+    note: 'Claude hanya membuka data Anda sendiri.',
+  },
+  hrd: {
+    intro: 'Bantu meringkas umpan balik 360° periode aktif, misalnya "Laporan mana yang belum diringkas?".',
+    note: 'Pakai akun Claude kantor: bahannya komentar tentang pegawai lain. Nama penilai tidak dikirim.',
+  },
+};
+
+/** Isi kartu koneksi Claude satu konektor: alamat, langkah, izin, dan pemutusan akses. */
+export function ClaudeCard({ connector, url, clientId, connected, canWrite }: { connector: Connector; url: string; clientId: string; connected: boolean; canWrite: boolean }) {
   const [ask, setAsk] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, start] = useTransition();
 
   function disconnect() {
     start(async () => {
-      const res = await callAction(disconnectClaude);
+      const res = await callAction(() => disconnectClaude(connector));
       setAsk(false);
       setError(res.ok ? null : res.error);
     });
@@ -26,16 +38,14 @@ export function ClaudeCard({ url, clientId, connected, canWrite }: { url: string
 
   function changeWrite(write: boolean) {
     start(async () => {
-      const res = await callAction(() => setClaudeWrite(write));
+      const res = await callAction(() => setClaudeWrite(write, connector));
       setError(res.ok ? null : res.error);
     });
   }
 
   return (
     <div className="grid gap-3">
-      <p className="text-[13px] text-ink-soft">
-        Tanya hasil penilaian Anda langsung di Claude, misalnya &quot;Bandingkan hasil Q2 dan Q3 saya&quot;. Akun Claude gratis cukup.
-      </p>
+      <p className="text-[13px] text-ink-soft">{COPY[connector].intro}</p>
       <CopyField label="Link konektor" value={url} />
       <CopyField label="Client ID" value={clientId} />
       <ol className="list-decimal pl-5 space-y-1 text-[13px] text-ink-soft">
@@ -44,11 +54,11 @@ export function ClaudeCard({ url, clientId, connected, canWrite }: { url: string
         <li>Klik <strong className="text-ink">Connect</strong>, login ke website ini, pilih izinnya, lalu klik <strong className="text-ink">Izinkan</strong>.</li>
       </ol>
       <Note>
-        Claude hanya membuka data Anda sendiri. Jawabannya tersimpan di riwayat chat akun Claude Anda. Matikan izin
+        {COPY[connector].note} Jawabannya tersimpan di riwayat chat akun Claude Anda. Matikan izin
         pemakaian chat untuk pelatihan AI di Settings → Privacy pada Claude.
       </Note>
       {error && <p className="text-xs text-danger-ink">{error}</p>}
-      {connected && <PermissionPicker write={canWrite} onWrite={changeWrite} disabled={busy} />}
+      {connected && <PermissionPicker connector={connector} write={canWrite} onWrite={changeWrite} disabled={busy} />}
       {connected && (
         <div className="flex items-center justify-between gap-2">
           <StatusChip tone="brand">Terhubung</StatusChip>

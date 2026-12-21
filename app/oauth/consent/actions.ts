@@ -2,7 +2,7 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { activeEmployee } from '@/lib/mcp/auth';
+import { mcpEligibility } from '@/lib/mcp/access';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
 
@@ -17,8 +17,7 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
-  const emp = await activeEmployee(user.id);
-  if (!emp || emp === 'error') return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };
+  if (!(await mcpEligibility(user.id)).ok) return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };
 
   const request = await readConsent(supabase, user.id, authorizationId);
   if (request.kind !== 'ask') return { ok: false, error: 'Permintaan sudah kedaluwarsa. Ulangi dari Claude.' };

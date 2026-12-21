@@ -8,6 +8,15 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-21 — Koneksi Claude untuk pegawai (di `dev`, belum dirilis)
+- Pegawai bisa bertanya di akun Claude miliknya tentang **laporannya sendiri yang sudah Final**: hasil satu kuartal,
+  perbandingan antar kuartal, rencana pengembangan, link PDF, dan tugas yang belum selesai. Hanya baca.
+- **Komentar asli dan nama penilai tidak pernah dikirim**; yang ada hanya skor dan ringkasan HRD, sama dengan laporan pegawai.
+- **Bawaannya tertutup.** HRD Admin dengan akses penuh memberi akses per orang di Manajemen Akses. Pegawai yang diberi akses
+  melihat kartu Hubungkan ke Claude di Akun Saya dan bisa memutusnya kapan saja.
+- HRD melihat siapa yang memakai dan kapan, tanpa pertanyaan atau jawabannya. Catatan dibuang setelah 90 hari.
+- Akun Claude gratis sudah dicoba dan bisa dipakai. Butuh perubahan database 0068.
+
 ### 2026-12-21 — Uji teknis koneksi Claude (di `dev`, belum dirilis)
 - Dasar untuk menghubungkan akun Claude ke aplikasi: halaman persetujuan dan satu alat percobaan (daftar kuartal yang sudah
   Final). **Hanya hidup di staging**, mati sendiri di production.

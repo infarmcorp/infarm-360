@@ -4,6 +4,9 @@ import { isFullHrd, GRANTABLE_PAGES, GRANTABLE_PAGE_LABELS, GRANTABLE_PAGE_KIND,
 import { ACCESS_AUDIT_ACTIONS } from '@/lib/audit/log';
 import { AksesClient, type AksesEmployee } from './akses-client';
 import { type AksesLogRow } from './akses-log';
+import { type ClaudeAccessData } from './claude-access';
+import { mcpEnabled } from '@/lib/mcp/config';
+import { fetchAllPaged } from '@/lib/supabase/paginate';
 import { CARD, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 
@@ -108,9 +111,33 @@ export default async function AdminAksesPage({
         employees={employees} pages={pages} scopes={scopes} coordTeams={coordTeams} meId={user.id}
         initialTab={initialTab}
         logRows={logRows} logPage={logPage} logPageSize={LOG_PAGE_SIZE} logTotal={logCount ?? 0}
+        claude={mcpEnabled() ? await loadClaudeAccess(admin) : null}
       />
     </Shell>
   );
+}
+
+/** Pemegang akses koneksi Claude + pemakaian (0068). Tabel belum ada / gagal baca → `ready: false`. */
+async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Promise<ClaudeAccessData> {
+  try {
+    const [access, people, usage] = await Promise.all([
+      fetchAllPaged((from, to) => admin.from('mcp_access').select('employee_id, granted_at').order('employee_id').range(from, to)),
+      fetchAllPaged((from, to) => admin.from('employees').select('id, name, dept, is_active').eq('is_external', false).order('name').order('id').range(from, to)),
+      fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, created_at').order('id').range(from, to)),
+    ]);
+    const use = new Map<string, { calls: number; last: string }>();
+    for (const u of usage) use.set(u.employee_id, { calls: (use.get(u.employee_id)?.calls ?? 0) + 1, last: u.created_at });
+    const grantedAt = new Map(access.map((a) => [a.employee_id, a.granted_at]));
+    return {
+      ready: true,
+      rows: people.filter((p) => grantedAt.has(p.id)).map((p) => ({
+        id: p.id, name: p.name, dept: p.dept ?? '—', grantedAt: grantedAt.get(p.id)!, lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
+      })),
+      candidates: people.filter((p) => p.is_active && !grantedAt.has(p.id)).map((p) => ({ value: p.id, label: `${p.name} — ${p.dept}` })),
+    };
+  } catch {
+    return { ready: false, rows: [], candidates: [] };
+  }
 }
 
 function Header() {

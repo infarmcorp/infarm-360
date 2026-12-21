@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { BrandLogo } from '@/components/brand-logo';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
-import { activeEmployee } from '@/lib/mcp/auth';
+import { mcpEligibility } from '@/lib/mcp/access';
 import { mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
 import { ConsentForm } from './consent-form';
@@ -19,8 +19,14 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(`/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`)}`);
 
-  const emp = await activeEmployee(user.id);
-  if (!emp || emp === 'error') return <Shell title="Koneksi Tidak Tersedia"><Text>Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.</Text></Shell>;
+  const who = await mcpEligibility(user.id);
+  if (!who.ok) {
+    return (
+      <Shell title="Koneksi Tidak Tersedia">
+        <Text>{who.reason === 'no_access' ? 'Akun Anda belum diberi akses koneksi Claude. Minta HRD membukanya, lalu ulangi dari Claude.' : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
+      </Shell>
+    );
+  }
 
   const request = authorizationId ? await readConsent(supabase, user.id, authorizationId) : { kind: 'invalid' as const };
   if (request.kind === 'redirect') redirect(request.url);
@@ -29,10 +35,10 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   }
   return (
     <Shell title={`Hubungkan ${request.clientName}?`}>
-      <Text>Anda login sebagai <strong className="text-ink">{emp.name}</strong>.</Text>
+      <Text>Anda login sebagai <strong className="text-ink">{who.name}</strong>.</Text>
       <ul className="list-disc pl-5 mb-4 space-y-1 text-[13px] text-ink-soft">
-        <li>Claude dapat membaca laporan kinerja <strong className="text-ink">Anda sendiri</strong> yang sudah Final.</li>
-        <li>Claude tidak dapat mengubah data, melihat nama penilai, atau membuka laporan orang lain.</li>
+        <li>Claude dapat membaca laporan Final, rencana pengembangan, dan daftar tugas milik <strong className="text-ink">Anda sendiri</strong>.</li>
+        <li>Claude tidak dapat mengubah data, melihat nama atau komentar asli penilai, atau membuka laporan orang lain.</li>
         <li>Jawaban tersimpan di riwayat chat akun Claude Anda.</li>
       </ul>
       <ConsentForm authorizationId={authorizationId} />

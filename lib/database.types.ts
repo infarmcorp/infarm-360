@@ -132,6 +132,18 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['employee_report_folders']['Insert']>;
         Relationships: [];
       };
+      mcp_access: {
+        Row: { employee_id: string; granted_by: string | null; granted_at: string };
+        Insert: { employee_id: string; granted_by?: string | null; granted_at?: string };
+        Update: Partial<Database['public']['Tables']['mcp_access']['Insert']>;
+        Relationships: [];
+      };
+      mcp_usage: {
+        Row: { id: number; employee_id: string; tool: string; ok: boolean; created_at: string };
+        Insert: { employee_id: string; tool: string; ok: boolean };
+        Update: Partial<Database['public']['Tables']['mcp_usage']['Insert']>;
+        Relationships: [];
+      };
       release_email_schedules: {
         Row: {
           id: string; period_id: string; send_at: string; content: Record<string, unknown>; recipient_ids: string[];

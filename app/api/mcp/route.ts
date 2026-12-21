@@ -19,7 +19,7 @@ export async function POST(req: Request): Promise<Response> {
     }
     return Response.json({ error: auth.error }, { status: auth.status, headers });
   }
-  const server = createMcpServer(auth.actor);
+  const server = createMcpServer(auth.actor, new URL(req.url).origin);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   const res = await transport.handleRequest(req);

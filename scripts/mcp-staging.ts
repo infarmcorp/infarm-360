@@ -1,8 +1,8 @@
 /**
- * UJI KONEKSI CLAUDE (MCP) DI STAGING — Tahap 0. Menolak dijalankan ke production.
+ * UJI KONEKSI CLAUDE (MCP) DI STAGING. Menolak dijalankan ke production.
  *   npx tsx scripts/mcp-staging.ts daftar   → daftarkan client "Claude" (sekali), cetak MCP_CLIENT_IDS
  *   npx tsx scripts/mcp-staging.ts uji      → alur OAuth penuh dengan akun uji sementara + pagar database
- * Prasyarat: OAuth Server menyala (jalur /oauth/consent) dan migrasi 0067. Akun & client uji dihapus di akhir.
+ * Prasyarat: OAuth Server menyala (jalur /oauth/consent) dan migrasi 0067–0068. Akun & client uji dihapus di akhir.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -86,13 +86,24 @@ async function uji() {
     // --- Alat MCP, handler yang sama dengan production build ---
     Object.assign(process.env, { MCP_ENABLED: 'true', MCP_CLIENT_IDS: clientId });
     const { POST } = await import('../app/api/mcp/route');
-    const call = (token: string) => POST(new Request('http://localhost/api/mcp', {
+    const call = (token: string, name = 'daftar_kuartal') => POST(new Request('http://localhost/api/mcp', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'daftar_kuartal', arguments: {} } }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } }),
     }));
+    const denied = await call(tok.access_token);
+    check('Tanpa akses dari HRD ditolak (403)', denied.status === 403, `${denied.status} — 503 berarti migrasi 0068 belum dijalankan`);
+    const g = await admin.from('mcp_access').insert({ employee_id: userId });
+    if (g.error) throw g.error;
     const r = await call(tok.access_token);
     const body = await r.text();
     check('Alat daftar_kuartal menjawab', r.status === 200 && body.includes('kuartal') && !body.includes('isError'), `${r.status} ${body}`);
+    // Akun uji tanpa laporan: alat lain harus menjawab "belum ada", bukan galat database.
+    for (const [name, expected] of [['hasil_kuartal', 'Belum ada laporan'], ['bandingkan_kuartal', 'minimal dua kuartal'], ['rencana_pengembangan', 'Belum ada laporan'], ['link_pdf', 'Belum ada laporan'], ['tugas_saya', 'periode_aktif']]) {
+      const text = await (await call(tok.access_token, name)).text();
+      check(`Alat ${name} menjawab`, text.includes(expected), text);
+    }
+    const use = await admin.from('mcp_usage').select('tool').eq('employee_id', userId);
+    check('Pemakaian tercatat (6 baris)', use.data?.length === 6, use.error?.message ?? String(use.data?.length));
     check('Token sesi login biasa DITOLAK alat MCP', (await call(login.data.session!.access_token)).status === 401);
 
     // --- Pagar database: token yang sama langsung ke Supabase ---

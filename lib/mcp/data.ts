@@ -1,0 +1,147 @@
+/**
+ * Isi jawaban alat MCP. Semua fungsi menerima `employeeId` dari TOKEN (lib/mcp/auth.ts) dan membaca via service_role,
+ * jadi: (1) tiap query wajib menyaring employeeId, (2) hanya laporan FINAL, (3) jawaban disusun dari DAFTAR KOLOM yang
+ * diizinkan (sama dengan Laporan Hasil Saya) — komentar mentah & nama penilai tak pernah ikut.
+ */
+import type { createClient } from '@/lib/supabase/server';
+import { loadReport, withoutRaw, type ReportData } from '@/lib/report';
+import { loadPlan, loadSessions } from '@/lib/dev-plan-server';
+import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
+import { getTodos } from '@/lib/todos/compute';
+import { perfLabelOf, roundScore } from '@/lib/scoring';
+import { formatDateTimeWib } from '@/lib/datetime';
+
+export type Db = Awaited<ReturnType<typeof createClient>>;
+export type Quarter = { id: string; label: string; has_360: boolean; start_date: string };
+/** Kesalahan yang boleh dibaca pengguna (selain ini Claude hanya menerima pesan umum). */
+export class McpUserError extends Error {}
+
+export const COMPARE_MAX = 4;
+
+/** Kuartal yang laporan pegawai ini sudah Final, terbaru dulu. Gagal baca = lempar, bukan daftar kosong. */
+export async function finalQuarters(db: Db, employeeId: string): Promise<Quarter[]> {
+  const fr = await db.from('final_reports').select('period_id').eq('employee_id', employeeId).eq('status', 'finalized');
+  if (fr.error) throw new Error(fr.error.message);
+  const ids = [...new Set((fr.data ?? []).map((r) => r.period_id))];
+  if (!ids.length) return [];
+  const p = await db.from('periods').select('id, label, has_360, start_date').in('id', ids).order('start_date', { ascending: false });
+  if (p.error) throw new Error(p.error.message);
+  return p.data ?? [];
+}
+
+const quarterKey = (s: string) => {
+  const t = s.toLowerCase();
+  const q = /(?:q|kuartal|triwulan|tw)\s*-?\s*([1-4])\b/.exec(t)?.[1];
+  return q ? { q, year: /\b(20\d{2})\b/.exec(t)?.[1] ?? null } : null;
+};
+
+/** Cocokkan "Q3 2026" / "kuartal 3" ke kuartal Final. Kosong = terbaru; tanpa tahun = kuartal itu yang terbaru. */
+export function pickQuarter(quarters: Quarter[], text?: string): Quarter {
+  const list = quarters.map((q) => q.label).join(', ');
+  if (!quarters.length) throw new McpUserError('Belum ada laporan yang sudah Final.');
+  const t = text?.trim();
+  if (!t) return quarters[0];
+  const want = quarterKey(t);
+  const hit = quarters.find((q) => q.label.toLowerCase() === t.toLowerCase())
+    ?? (want ? quarters.find((q) => { const k = quarterKey(q.label); return k?.q === want.q && (!want.year || k.year === want.year); }) : undefined);
+  if (!hit) throw new McpUserError(`Kuartal itu tidak ada atau laporannya belum Final. Yang tersedia: ${list}.`);
+  return hit;
+}
+
+async function finalReport(db: Db, employeeId: string, q: Quarter): Promise<ReportData> {
+  const rep = await loadReport(db, employeeId, q);
+  // Diperiksa ulang: laporan bisa dibuka kembali ke draf di antara dua pembacaan.
+  if (!rep || rep.status !== 'finalized') throw new McpUserError(`Laporan ${q.label} belum Final.`);
+  return withoutRaw(rep);
+}
+
+const score = (n: number | null) => (n == null ? null : roundScore(n));
+const rated = (n: number | null) => ({ skor: score(n), kategori: n == null ? null : perfLabelOf(roundScore(n)) });
+
+export async function quarterResult(db: Db, employeeId: string, q: Quarter) {
+  const [rep, months] = await Promise.all([
+    finalReport(db, employeeId, q),
+    db.from('period_months').select('ym').eq('period_id', q.id),
+  ]);
+  if (months.error) throw new Error(months.error.message);
+  const yms = (months.data ?? []).map((m) => m.ym);
+  const kpi = await db.from('kpi_scores').select('ym, score').eq('employee_id', employeeId).in('ym', yms).order('ym');
+  if (kpi.error) throw new Error(kpi.error.message);
+  return {
+    kuartal: q.label,
+    skor_akhir: rated(rep.finalScore),
+    kpi: { rerata: score(rep.kpiAvg), per_bulan: (kpi.data ?? []).map((k) => ({ bulan: k.ym, skor: score(Number(k.score)) })) },
+    umpan_balik_360: q.has_360
+      ? {
+          ...rated(rep.s360),
+          potongan_telat_menilai: rep.latePenalty360,
+          aspek: rep.aspects.map((a) => ({
+            nama: a.name, skor: score(a.score), penilaian_diri: score(a.self), ringkasan_hrd: rep.aspectSummaries[a.name]?.trim() || null,
+          })),
+          ringkasan_pertanyaan: rep.qualSummaries,
+          catatan_hrd: rep.pdfNotes,
+        }
+      : null,
+  };
+}
+
+const diff = (now: number | null, before: number | null) =>
+  (now == null || before == null ? null : roundScore(roundScore(now) - roundScore(before)));
+
+export async function compareQuarters(db: Db, employeeId: string, quarters: Quarter[]) {
+  if (quarters.length < 2) throw new McpUserError('Perbandingan butuh minimal dua kuartal yang laporannya sudah Final.');
+  const picked = quarters.slice(0, COMPARE_MAX).reverse(); // terlama → terbaru
+  const reps = await Promise.all(picked.map((q) => finalReport(db, employeeId, q)));
+  return {
+    kuartal: reps.map((r, i) => ({
+      nama: picked[i].label, skor_akhir: score(r.finalScore), kpi: score(r.kpiAvg), skor_360: score(r.s360),
+      aspek: Object.fromEntries(r.aspects.map((a) => [a.name, score(a.score)])),
+    })),
+    perubahan: reps.slice(1).map((r, i) => {
+      const prev = reps[i];
+      const before = new Map(prev.aspects.map((a) => [a.name, a.score]));
+      return {
+        dari: picked[i].label, ke: picked[i + 1].label,
+        skor_akhir: diff(r.finalScore, prev.finalScore), kpi: diff(r.kpiAvg, prev.kpiAvg), skor_360: diff(r.s360, prev.s360),
+        aspek: Object.fromEntries(r.aspects.filter((a) => before.has(a.name)).map((a) => [a.name, diff(a.score, before.get(a.name) ?? null)])),
+      };
+    }),
+  };
+}
+
+export async function developmentPlan(db: Db, employeeId: string, role: string, quarters: Quarter[], q: Quarter) {
+  const { missing, plan, items } = await loadPlan(db, employeeId, q.id);
+  if (missing) throw new Error('tabel rencana belum ada');
+  const target = nextQuarterLabel(q.label);
+  const base = { dari_laporan: q.label, dijalankan_di: target, hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target) };
+  if (!plan) return { ...base, status: planStatusLabel(null, role), prioritas: [], catatan_sesi: [] };
+  const { sessions } = await loadSessions(db, plan.id);
+  const area = new Map(items.map((i) => [i.id, i.area]));
+  return {
+    ...base,
+    status: planStatusLabel(plan.status, role),
+    alasan_perbaikan: plan.status === 'revision' ? plan.revision_reason : null,
+    prioritas: items.map((i) => ({
+      area: i.area, target: i.target, langkah: i.actions, tenggat: i.due_text, pendamping: i.companion, tanda_berhasil: i.success_indicator,
+    })),
+    komentar_atasan: { konfirmasi: plan.sup_confirmation, konteks: plan.sup_context, dukungan: plan.sup_support, harapan: plan.sup_hope },
+    catatan_sesi: sessions.map((s) => ({
+      jenis: SESSION_KIND_LABEL[s.kind], tanggal: s.session_date, ringkasan: s.summary,
+      keadaan: s.overall_status ? OVERALL_LABEL[s.overall_status] : null,
+      kemajuan: s.item_progress.map((p) => ({ area: area.get(p.item_id) ?? null, status: ITEM_PROGRESS_LABEL[p.status], catatan: p.note })),
+      catatan_saya: s.employee_note,
+    })),
+  };
+}
+
+/** Tugas pribadi. HRD selalu dihitung seperti Mode SPV: tugas admin tak pernah keluar lewat koneksi ini. */
+export async function myTasks(db: Db, employeeId: string, role: string) {
+  const p = await db.from('periods').select('label, assessment_deadline').eq('status', 'active').limit(1).maybeSingle();
+  if (p.error) throw new Error(p.error.message);
+  const todos = await getTodos(db, employeeId, role as Parameters<typeof getTodos>[2], 'spv');
+  return {
+    periode_aktif: p.data?.label ?? null,
+    deadline_penilaian_360: p.data?.assessment_deadline ? formatDateTimeWib(p.data.assessment_deadline) : null,
+    tugas: todos.map((t) => t.label),
+  };
+}

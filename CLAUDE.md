@@ -52,7 +52,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0067` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0068` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -175,9 +175,11 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   kunci publik terlihat di browser; pakai `(select is_active_user())`. Halaman tanpa login membaca lewat service_role.
   Akun nonaktif dikunci **sebelum** langkah lain di `setEmployeeActive`. Aturan di layar (tombol hilang/terkunci) wajib
   punya penolakan yang sama di Server Action; cek keberadaan baris yang bisa > 1 pakai `.limit(1)` (`maybeSingle` galat = lolos).
-- **Koneksi Claude (MCP)** (Tahap 0, dev/staging saja — `mcpEnabled` gagal tertutup; TEKNIS.md §5.7): token OAuth = JWT pengguna, jadi
-  **tabel baru wajib** kebijakan `no_oauth_token` (jalankan ulang isi 0067) dan proxy menolak klaim `client_id` sebagai sesi. Alat MCP
-  (`lib/mcp/`) memakai service_role: identitas **hanya** dari token, tak pernah dari argumen; tanpa raw & L3; hanya baca.
+- **Koneksi Claude (MCP)** (Tahap 1, dev/staging saja — `mcpEnabled` gagal tertutup; TEKNIS.md §5.7): token OAuth = JWT pengguna, jadi
+  **tabel baru wajib** kebijakan `no_oauth_token` (contoh: 0068) dan proxy menolak klaim `client_id` sebagai sesi. Alat MCP
+  (`lib/mcp/`) memakai service_role: identitas **hanya** dari token, tak pernah dari argumen; hanya laporan Final;
+  tanpa raw & L3 (jawaban = daftar kolom di `lib/mcp/data.ts`); hanya baca. Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD
+  penuh. `mcp_usage` tanpa pertanyaan & isi jawaban, dibuang setelah 90 hari — jangan tambah isi.
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
 - **Cek sesi hemat log** (2026-11-05, TEKNIS.md §5.0): proxy = `getClaims()` (gerbang + refresh); halaman & Server
   Action **tetap** `getUser()` sebelum membaca data — jangan diganti. Tautan menu/tab/daftar baru pakai

@@ -1,10 +1,14 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { BookOpen, ExternalLink, KeyRound, UserRound, type LucideIcon } from 'lucide-react';
+import { BookOpen, ExternalLink, KeyRound, Plug, UserRound, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDES, guidesFor } from '@/lib/panduan';
+import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
+import { mcpEligibility } from '@/lib/mcp/access';
 import { AkunForm } from './akun-form';
+import { ClaudeCard } from './claude-card';
 
 const ROLE_LABEL: Record<string, string> = {
   employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
@@ -21,6 +25,8 @@ export default async function AkunPage() {
   const { data: grants } = await supabase.from('page_grants').select('section').eq('employee_id', user.id).limit(1);
   // Panduan dihitung dari izin TERKINI (lib/panduan.ts) — berubah sendiri saat izin diberi/dicabut.
   const guides = guidesFor(me, (grants ?? []).length > 0);
+
+  const claude = mcpEnabled() && (await mcpEligibility(user.id)).ok ? await claudeConnection(supabase) : null;
 
   return (
     // Lebar PENUH (tanpa max-w/mx-auto) + tata letak 2 kolom di layar lebar: identitas di kiri,
@@ -67,7 +73,8 @@ export default async function AkunPage() {
           </Section>
         </div>
 
-        {/* Kolom kanan — ganti sandi */}
+        {/* Kolom kanan — ganti sandi + koneksi Claude (hanya yang diberi akses HRD) */}
+        <div className="grid gap-4">
         <Section title="Ganti Sandi" icon={KeyRound}>
           <div className="mb-4">
             <Note tone="warn">
@@ -76,9 +83,21 @@ export default async function AkunPage() {
           </div>
           <AkunForm />
         </Section>
+        {claude && <Section title="Hubungkan ke Claude" icon={Plug}><ClaudeCard {...claude} /></Section>}
+        </div>
       </div>
     </main>
   );
+}
+
+/** Alamat konektor mengikuti alamat website yang sedang dibuka (staging/production). */
+async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+  const proto = h.get('x-forwarded-proto') ?? 'https';
+  const ids = mcpClientIds();
+  const { data: grants } = await supabase.auth.oauth.listGrants();
+  return { url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0], connected: (grants ?? []).some((g) => ids.includes(g.client.id)) };
 }
 
 /** Kartu section: hanya untuk kelompok isi yang berdiri sendiri (identitas, sandi). */

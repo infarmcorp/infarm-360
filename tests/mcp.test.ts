@@ -4,26 +4,66 @@ import { readFileSync, readdirSync } from 'node:fs';
 const auth = { getClaims: vi.fn(), getUser: vi.fn() };
 vi.mock('@supabase/supabase-js', () => ({ createClient: () => ({ auth }) }));
 
-let employee: { data: unknown; error: unknown };
-const employeeEq = vi.fn();
-const oauth = { getAuthorizationDetails: vi.fn(), approveAuthorization: vi.fn(), denyAuthorization: vi.fn() };
+type Res = { data: unknown; error: unknown };
+let employee: Res, access: Res, tables: Record<string, Res>;
+const queries: { table: string; op: string; payload?: unknown; filters: [string, unknown][] }[] = [];
+/** Service role tiruan: jawaban per tabel, semua query direkam. */
+function from(table: string) {
+  const q: (typeof queries)[number] = { table, op: 'select', filters: [] };
+  queries.push(q);
+  const res = () => (table === 'employees' ? employee : table === 'mcp_access' ? access : tables[table] ?? { data: [], error: null });
+  const b: Record<string, unknown> = {};
+  for (const m of ['select', 'order', 'limit', 'lt', 'range']) b[m] = () => b;
+  for (const m of ['eq', 'in']) b[m] = (c: string, v: unknown) => { q.filters.push([c, v]); return b; };
+  for (const m of ['insert', 'upsert', 'delete']) b[m] = (payload?: unknown) => { q.op = m; q.payload = payload; return b; };
+  b.maybeSingle = async () => { const r = res(); return Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r; };
+  b.then = (f: (r: Res) => unknown, g: (e: unknown) => unknown) => Promise.resolve(q.op === 'select' ? res() : { data: null, error: null }).then(f, g);
+  return b;
+}
+const oauth = { getAuthorizationDetails: vi.fn(), approveAuthorization: vi.fn(), denyAuthorization: vi.fn(), listGrants: vi.fn(), revokeGrant: vi.fn() };
 const sessionUser = vi.fn();
+let me: unknown;
 vi.mock('@/lib/supabase/server', () => ({
-  createAdminClient: () => ({
-    from: () => ({ select: () => ({ eq: (c: string, v: string) => { employeeEq(c, v); return { maybeSingle: async () => employee }; } }) }),
+  createAdminClient: () => ({ from }),
+  createClient: async () => ({
+    auth: { getUser: sessionUser, oauth },
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: me, error: null }) }) }) }),
   }),
-  createClient: async () => ({ auth: { getUser: sessionUser, oauth } }),
 }));
-const finalizedPeriods = vi.fn();
-vi.mock('@/lib/dev-plan-server', () => ({ finalizedPeriods: (...a: unknown[]) => finalizedPeriods(...a) }));
+const loadReport = vi.fn();
+vi.mock('@/lib/report', async (orig) => ({ ...(await orig<object>()), loadReport: (...a: unknown[]) => loadReport(...a) }));
+const loadPlan = vi.fn();
+vi.mock('@/lib/dev-plan-server', () => ({ loadPlan: (...a: unknown[]) => loadPlan(...a), loadSessions: async () => ({ sessions: [] }) }));
+const getTodos = vi.fn();
+vi.mock('@/lib/todos/compute', () => ({ getTodos: (...a: unknown[]) => getTodos(...a) }));
+const logHrdAction = vi.fn();
+vi.mock('@/lib/audit/log', () => ({ logHrdAction: (...a: unknown[]) => logHrdAction(...a) }));
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 
 import { POST, GET } from '@/app/api/mcp/route';
 import { GET as metadata } from '@/app/.well-known/oauth-protected-resource/[[...path]]/route';
 import { decideConsent } from '@/app/oauth/consent/actions';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
+import { pickQuarter } from '@/lib/mcp/data';
+import { setClaudeAccess } from '@/app/(app)/admin/akses/claude-actions';
+import { disconnectClaude } from '@/app/(app)/akun/claude-actions';
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 const ENV = { MCP_ENABLED: 'true', MCP_CLIENT_IDS: 'claude-1', NEXT_PUBLIC_SUPABASE_URL: 'https://staging.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k', VERCEL_ENV: 'preview' };
+
+const EMP = { name: 'A', role: 'employee', is_active: true, is_external: false };
+const Q = [
+  { id: 'p3', label: 'Q3 2026', has_360: true, start_date: '2026-07-01' },
+  { id: 'p2', label: 'Q2 2026', has_360: true, start_date: '2026-04-01' },
+];
+const report = (o: object = {}) => ({
+  status: 'finalized', finalScore: 85.5, kpiAvg: 90, s360: 82.5, latePenalty360: 0,
+  aspects: [{ name: 'Integritas', score: 82.5, self: 90 }], aspectSummaries: { Integritas: 'Ringkasan HRD' }, qualSummaries: [], pdfNotes: [],
+  byAspect: [{ name: 'Integritas', comments: ['KOMENTAR-MENTAH'] }], essays: [{ text: 'ESAI-MENTAH' }], assessors: [{ name: 'NAMA-PENILAI' }],
+  ...o,
+});
+const runTool = async (name: string, args: object = {}) => (await (await call('tools/call', { name, arguments: args })).json()).result;
+const answer = async (name: string, args: object = {}) => JSON.parse((await runTool(name, args)).content[0].text);
 
 function call(method: string, params: object = {}, token: string | null = 'tok') {
   return POST(new Request('https://app.test/api/mcp', {
@@ -39,8 +79,17 @@ beforeEach(() => {
   auth.getClaims.mockResolvedValue({ data: { claims: { sub: 'u1', client_id: 'claude-1' } } });
   auth.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
   sessionUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
-  employee = { data: { name: 'A', is_active: true, is_external: false }, error: null };
-  finalizedPeriods.mockResolvedValue([{ id: 'p3', label: 'Q3 2026' }, { id: 'p2', label: 'Q2 2026' }]);
+  queries.length = 0;
+  employee = { data: EMP, error: null };
+  access = { data: { employee_id: 'u1' }, error: null };
+  me = { role: 'hrd', is_hrd_admin: true, hrd_sections: null };
+  tables = {
+    final_reports: { data: [{ period_id: 'p3' }, { period_id: 'p2' }], error: null }, periods: { data: Q, error: null },
+    period_months: { data: [{ ym: '2026-07' }], error: null }, kpi_scores: { data: [{ ym: '2026-07', score: 90 }], error: null },
+  };
+  loadReport.mockImplementation(async (_db, _id, q: { id: string }) => report(q.id === 'p2' ? { finalScore: 80, aspects: [{ name: 'Integritas', score: 80, self: 80 }] } : {}));
+  loadPlan.mockResolvedValue({ missing: false, plan: null, items: [] });
+  getTodos.mockResolvedValue([{ key: 'x', label: 'Nilai 3 rekan', href: '/penilaian' }]);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -91,31 +140,126 @@ describe('/api/mcp — siapa yang boleh masuk', () => {
     }
     employee = { data: null, error: { message: 'x' } };
     expect((await call('tools/list')).status).toBe(503);
-    expect(finalizedPeriods).not.toHaveBeenCalled();
+    expect(queries.some((q) => q.table === 'final_reports')).toBe(false);
+  });
+  it('belum diberi akses HRD → 403; gagal membaca akses → 503', async () => {
+    access = { data: null, error: null };
+    expect((await call('tools/list')).status).toBe(403);
+    access = { data: null, error: { message: 'relation does not exist' } };
+    expect((await call('tools/list')).status).toBe(503);
   });
 });
 
 describe('alat', () => {
-  it('semua alat hanya baca dan tidak menerima argumen identitas', async () => {
+  const TOOLS = ['daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
+
+  it('semua alat hanya baca; satu-satunya argumen = kuartal', async () => {
     const { result } = await (await call('tools/list')).json();
-    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(['daftar_kuartal']);
+    expect(result.tools.map((t: { name: string }) => t.name)).toEqual(TOOLS);
     for (const t of result.tools) {
       expect(t.annotations.readOnlyHint).toBe(true);
-      expect(Object.keys(t.inputSchema.properties ?? {})).toEqual([]);
+      expect(Object.keys(t.inputSchema.properties ?? {}).filter((k) => k !== 'kuartal'), t.name).toEqual([]);
     }
   });
   it('id pegawai selalu dari token walau argumen menyebut orang lain', async () => {
-    const res = await call('tools/call', { name: 'daftar_kuartal', arguments: { employee_id: 'u2' } });
-    const { result } = await res.json();
-    expect(JSON.parse(result.content[0].text)).toEqual({ kuartal: ['Q3 2026', 'Q2 2026'] });
-    expect(finalizedPeriods).toHaveBeenCalledWith(expect.anything(), 'u1');
-    expect(res.headers.get('cache-control')).toBe('no-store');
+    for (const t of TOOLS) await runTool(t, { employee_id: 'u2', employeeId: 'u2' });
+    const ids = queries.flatMap((q) => q.filters.filter(([c]) => c === 'employee_id').map(([, v]) => v));
+    expect(new Set(ids)).toEqual(new Set(['u1']));
+    for (const f of [loadReport, loadPlan, getTodos]) {
+      expect(f).toHaveBeenCalled();
+      for (const c of f.mock.calls) expect(c[1]).toBe('u1');
+    }
   });
-  it('galat database tak bocor ke Claude', async () => {
-    finalizedPeriods.mockRejectedValue(new Error('rahasia tabel'));
-    const text = await (await call('tools/call', { name: 'daftar_kuartal', arguments: {} })).text();
+  it('komentar mentah & nama penilai tak pernah ikut', async () => {
+    for (const t of TOOLS) {
+      const r = await runTool(t);
+      expect(r.isError, t).toBeUndefined();
+      expect(r.content[0].text, t).not.toMatch(/MENTAH|PENILAI/);
+    }
+  });
+  it('hasil kuartal & perbandingan', async () => {
+    const h = await answer('hasil_kuartal', { kuartal: 'kuartal 3 2026' });
+    expect(h).toMatchObject({
+      kuartal: 'Q3 2026', skor_akhir: { skor: 85.5 }, kpi: { rerata: 90, per_bulan: [{ bulan: '2026-07', skor: 90 }] },
+      umpan_balik_360: { skor: 82.5, aspek: [{ nama: 'Integritas', skor: 82.5, penilaian_diri: 90, ringkasan_hrd: 'Ringkasan HRD' }] },
+    });
+    const b = await answer('bandingkan_kuartal');
+    expect(b.kuartal.map((k: { nama: string }) => k.nama)).toEqual(['Q2 2026', 'Q3 2026']);
+    expect(b.perubahan).toMatchObject([{ dari: 'Q2 2026', ke: 'Q3 2026', skor_akhir: 5.5, aspek: { Integritas: 2.5 } }]);
+  });
+  it('laporan yang dibuka kembali ke draf tidak dijawab', async () => {
+    loadReport.mockResolvedValue(report({ status: 'draft' }));
+    const r = await runTool('hasil_kuartal');
+    expect(r).toMatchObject({ isError: true, content: [{ text: 'Laporan Q3 2026 belum Final.' }] });
+  });
+  it('hanya membaca laporan Final', async () => {
+    await runTool('daftar_kuartal');
+    expect(queries.find((q) => q.table === 'final_reports')?.filters).toEqual([['employee_id', 'u1'], ['status', 'finalized']]);
+  });
+  it('link PDF menunjuk laporan sendiri di alamat yang sama', async () => {
+    expect((await answer('link_pdf', { kuartal: 'Q2' })).link).toBe('https://app.test/laporan/u1/pdf-pegawai/unduh?period=p2');
+  });
+  it('tugas HRD dihitung seperti Mode SPV', async () => {
+    employee = { data: { ...EMP, role: 'hrd' }, error: null };
+    expect((await answer('tugas_saya')).tugas).toEqual(['Nilai 3 rekan']);
+    expect(getTodos).toHaveBeenCalledWith(expect.anything(), 'u1', 'hrd', 'spv');
+  });
+  it('galat database tak bocor ke Claude; pemakaian dicatat tanpa isi', async () => {
+    await runTool('hasil_kuartal', { kuartal: 'Q3 2026' });
+    loadReport.mockRejectedValue(new Error('rahasia tabel'));
+    const text = JSON.stringify(await runTool('hasil_kuartal'));
     expect(text).toContain('Gagal membaca data');
     expect(text).not.toContain('rahasia');
+    expect(queries.filter((q) => q.op === 'insert').map((q) => [q.table, q.payload])).toEqual([
+      ['mcp_usage', { employee_id: 'u1', tool: 'hasil_kuartal', ok: true }],
+      ['mcp_usage', { employee_id: 'u1', tool: 'hasil_kuartal', ok: false }],
+    ]);
+  });
+  it('mencocokkan nama kuartal', () => {
+    for (const [s, id] of [[undefined, 'p3'], ['', 'p3'], ['q2 2026', 'p2'], ['Kuartal 2', 'p2'], ['triwulan 3 tahun 2026', 'p3']] as const) expect(pickQuarter(Q, s).id, s).toBe(id);
+    for (const s of ['Q1 2026', 'Q3 2025', 'tahun lalu']) expect(() => pickQuarter(Q, s), s).toThrow('Yang tersedia');
+    expect(() => pickQuarter([])).toThrow('Belum ada laporan');
+  });
+});
+
+describe('pemberian & pemutusan akses', () => {
+  const ID = '11111111-1111-4111-8111-111111111111';
+  const writes = () => queries.filter((q) => q.op !== 'select');
+  it('HRD penuh memberi & mencabut, tercatat di log', async () => {
+    expect(await setClaudeAccess({ employeeId: ID, allow: true })).toEqual({ ok: true });
+    expect(await setClaudeAccess({ employeeId: ID, allow: false })).toEqual({ ok: true });
+    expect(writes()).toMatchObject([
+      { table: 'mcp_access', op: 'upsert', payload: { employee_id: ID, granted_by: 'u1' } },
+      { table: 'mcp_access', op: 'delete', filters: [['employee_id', ID]] },
+    ]);
+    expect(logHrdAction.mock.calls.map((c) => c[0].action)).toEqual(['access.grant_claude', 'access.revoke_claude']);
+  });
+  it('ditolak: bukan HRD, HRD terbatas, tanpa sesi, target nonaktif/eksternal, input rusak, atau fitur mati', async () => {
+    for (const m of [{ role: 'employee' }, { role: 'spv' }, { role: 'direksi' }, { role: 'hrd', is_hrd_admin: true, hrd_sections: ['laporan'] }, null]) {
+      me = m;
+      expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok, JSON.stringify(m)).toBe(false);
+    }
+    me = { role: 'hrd', is_hrd_admin: true, hrd_sections: null };
+    for (const o of [{ is_active: false }, { is_external: true }]) {
+      employee = { data: { ...EMP, ...o }, error: null };
+      expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok).toBe(false);
+    }
+    employee = { data: EMP, error: null };
+    expect((await setClaudeAccess({ employeeId: 'x', allow: true })).ok).toBe(false);
+    vi.stubEnv('MCP_ENABLED', 'false');
+    expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok).toBe(false);
+    vi.stubEnv('MCP_ENABLED', 'true');
+    sessionUser.mockResolvedValue({ data: { user: null } });
+    expect((await setClaudeAccess({ employeeId: ID, allow: true })).ok).toBe(false);
+    expect(writes()).toEqual([]);
+  });
+  it('pegawai memutus hanya sambungan Claude; gagal = dilaporkan', async () => {
+    oauth.listGrants.mockResolvedValue({ data: [{ client: { id: 'claude-1' } }, { client: { id: 'lain' } }], error: null });
+    oauth.revokeGrant.mockResolvedValue({ error: null });
+    expect(await disconnectClaude()).toEqual({ ok: true });
+    expect(oauth.revokeGrant.mock.calls).toEqual([[{ clientId: 'claude-1' }]]);
+    oauth.revokeGrant.mockResolvedValue({ error: { message: 'x' } });
+    expect((await disconnectClaude()).ok).toBe(false);
   });
 });
 

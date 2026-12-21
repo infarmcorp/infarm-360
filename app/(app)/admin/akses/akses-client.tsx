@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState, useTransition } from 'react';
-import { ShieldCheck, Users, ListChecks, SlidersHorizontal, X, UserPlus, ScrollText, FileStack, Check, Eye, PenLine, Pencil, UserRound } from 'lucide-react';
+import { ShieldCheck, Users, ListChecks, SlidersHorizontal, Plug, X, UserPlus, ScrollText, FileStack, Check, Eye, PenLine, Pencil, UserRound } from 'lucide-react';
 import { setPageGrant, setPageGrantForRole, removePageGrant, removePageGrantForAll, removeAllPageGrantsForEmployee, markAccessReviewed } from './actions';
 import { setHrdAdmin, setCoordinator, setCoordinatorTeam, setCoordinatorArea, setHrdSections } from '../pegawai/actions';
 import { callAction } from '@/lib/call-action';
@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { SearchableSelect } from '@/components/searchable-select';
 import { usePager, Pager, MultiCheckFilter, StableHeight } from '@/components/table-controls';
 import { AksesLog, type AksesLogRow } from './akses-log';
+import { ClaudeAccess, type ClaudeAccessData } from './claude-access';
 import { CARD, CardTitle, Note, FIELD, pillCls } from '@/components/infarm-ui';
 import { TabBar, TabButton, TabPanel } from '@/components/tab-nav';
 
@@ -41,7 +42,7 @@ const SECTION_LABEL = 'text-xs font-bold uppercase tracking-[0.08em] text-ink-so
 const SELECT = `${FIELD} bg-surface`;
 
 /** Tab utama: SATU alur "Kelola Akses" (penerima-dulu) + Log aktivitas terpisah. */
-type MainTab = 'kelola' | 'log';
+type MainTab = 'kelola' | 'claude' | 'log';
 /** Sumbu penerima di Langkah 1: seorang pegawai · sebuah peran · sebuah halaman (untuk cabut-massal). */
 type Recipient = 'employee' | 'role' | 'page';
 
@@ -77,10 +78,12 @@ function inheritedAccess(e: AksesEmployee): string[] {
  * Log aktivitas tetap tab terpisah. Perubahan optimistis di state lokal + pesan status per baris.
  */
 export function AksesClient({
-  employees, pages, scopes, coordTeams: initialTeams, meId, initialTab = 'kelola', logRows, logPage, logPageSize, logTotal,
+  employees, pages, scopes, coordTeams: initialTeams, meId, initialTab = 'kelola', logRows, logPage, logPageSize, logTotal, claude,
 }: {
   employees: AksesEmployee[]; pages: PageOpt[]; scopes: ScopeOpt[]; coordTeams: Record<string, string[]>; meId: string;
   initialTab?: string; logRows: AksesLogRow[]; logPage: number; logPageSize: number; logTotal: number;
+  /** null = koneksi Claude tidak aktif di lingkungan ini (tab disembunyikan). */
+  claude: ClaudeAccessData | null;
 }) {
   const [rows, setRows] = useState(employees);
   const [teams, setTeams] = useState<Record<string, string[]>>(initialTeams);
@@ -410,13 +413,15 @@ export function AksesClient({
     <div>
       {/* Tab utama: Kelola Akses | Log aktivitas */}
       <TabBar>
-        {([['kelola', 'Kelola Akses', SlidersHorizontal], ['log', 'Log aktivitas', ScrollText]] as const).map(([key, label, Icon]) => (
+        {([['kelola', 'Kelola Akses', SlidersHorizontal], ...(claude ? [['claude', 'Koneksi Claude', Plug] as const] : []), ['log', 'Log aktivitas', ScrollText]] as const).map(([key, label, Icon]) => (
           <TabButton key={key} active={mainTab === key} onClick={() => setMainTab(key)} icon={Icon}>{label}</TabButton>
         ))}
       </TabBar>
       <TabPanel>
 
       {mainTab === 'log' && <AksesLog rows={logRows} page={logPage} pageSize={logPageSize} total={logTotal} />}
+
+      {mainTab === 'claude' && claude && <ClaudeAccess data={claude} />}
 
       {mainTab === 'kelola' && (<>
         {/* Pegawai Baru: pintasan meninjau akses pegawai yang baru masuk. */}

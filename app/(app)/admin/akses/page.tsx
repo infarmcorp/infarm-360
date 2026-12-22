@@ -149,11 +149,20 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
         reach: reachLabel(p),
         lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
       })),
-      candidates: people.filter((p) => p.is_active && !granted.has(p.id)).map((p) => ({ id: p.id, name: p.name, dept: p.dept ?? '—' })),
+      candidates: people.filter((p) => p.is_active && !granted.has(p.id)).map((p) => ({ id: p.id, name: p.name, dept: p.dept ?? '—', role: roleLabel(p) })),
     };
   } catch {
     return { ready: false, rows: [], candidates: [], switchOn: null, opened: [] };
   }
+}
+
+/** Peran untuk filter "Beri akses" (posisi; koordinator & izin HRD adalah izin di atas peran Pegawai). */
+function roleLabel(p: { role: string; is_coordinator: boolean | null; is_hrd_admin: boolean | null }): string {
+  if (p.role === 'direksi') return 'Direksi';
+  if (p.role === 'hrd') return 'HRD';
+  if (p.role === 'spv') return 'SPV';
+  if (p.is_coordinator) return 'Koordinator';
+  return p.is_hrd_admin ? 'Pegawai berizin HRD' : 'Pegawai';
 }
 
 /** Data siapa yang terbuka lewat Claude, dari hak akses orangnya saat ini. */

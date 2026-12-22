@@ -13,7 +13,7 @@ import { setClaudeAccess } from './claude-actions';
 import { ClaudeOpenedTable, ClaudeSwitch, type ClaudeOpened } from './claude-guard';
 
 export type ClaudeAccessRow = { id: string; name: string; dept: string; canWrite: boolean; reach: string; lastUsed: string | null; calls: number };
-export type ClaudeCandidate = { id: string; name: string; dept: string };
+export type ClaudeCandidate = { id: string; name: string; dept: string; role: string };
 /** `ready` = tabel 0068 sudah ada. `switchOn` null = saklar darurat (0071) belum ada. */
 export type ClaudeAccessData = {
   ready: boolean; rows: ClaudeAccessRow[]; candidates: ClaudeCandidate[]; switchOn: boolean | null; opened: ClaudeOpened[];
@@ -24,6 +24,16 @@ const toggled = (set: Set<string>, id: string) => {
   if (!next.delete(id)) next.add(id);
   return next;
 };
+/** Urutan peran di filter: dari jangkauan terluas. Peran lain (bila ada) menyusul menurut abjad. */
+const ROLE_ORDER = ['Direksi', 'HRD', 'SPV', 'Koordinator', 'Pegawai berizin HRD', 'Pegawai'];
+/** Opsi filter + jumlah orang per nilai. */
+function optionsOf(values: string[], order: string[] = []) {
+  const count = new Map<string, number>();
+  for (const v of values) count.set(v, (count.get(v) ?? 0) + 1);
+  const rank = (v: string) => (order.includes(v) ? order.indexOf(v) : order.length);
+  return [...count].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)).map(([value, n]) => ({ value, label: value, count: n }));
+}
+
 /** Centang/lepas semua yang sedang tampil tanpa mengubah pilihan lain. */
 const toggledAll = (set: Set<string>, ids: string[], on: boolean) => {
   const next = new Set(set);
@@ -35,6 +45,7 @@ const toggledAll = (set: Set<string>, ids: string[], on: boolean) => {
 export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
   const [q, setQ] = useState('');
   const [depts, setDepts] = useState<Set<string>>(new Set());
+  const [roles, setRoles] = useState<Set<string>>(new Set());
   const [pick, setPick] = useState<Set<string>>(new Set());
   const [drop, setDrop] = useState<Set<string>>(new Set());
   const [ask, setAsk] = useState(false);
@@ -42,15 +53,12 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
   const [busy, start] = useTransition();
   const pager = usePager(data.rows, 10);
 
-  const deptOptions = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const c of data.candidates) count.set(c.dept, (count.get(c.dept) ?? 0) + 1);
-    return [...count].sort(([a], [b]) => a.localeCompare(b)).map(([value, n]) => ({ value, label: value, count: n }));
-  }, [data.candidates]);
+  const deptOptions = useMemo(() => optionsOf(data.candidates.map((c) => c.dept)), [data.candidates]);
+  const roleOptions = useMemo(() => optionsOf(data.candidates.map((c) => c.role), ROLE_ORDER), [data.candidates]);
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return data.candidates.filter((c) => (!depts.size || depts.has(c.dept)) && (!t || c.name.toLowerCase().includes(t)));
-  }, [data.candidates, q, depts]);
+    return data.candidates.filter((c) => (!depts.size || depts.has(c.dept)) && (!roles.size || roles.has(c.role)) && (!t || c.name.toLowerCase().includes(t)));
+  }, [data.candidates, q, depts, roles]);
 
   // Hanya id yang masih ada di daftar yang dihitung (daftar berubah setelah akses diberi/dicabut).
   const picked = data.candidates.filter((c) => pick.has(c.id)).map((c) => c.id);
@@ -91,6 +99,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
         <div className="grid gap-3 max-w-3xl">
           <div className="flex flex-wrap items-center gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama" className={`${FIELD} min-w-0 flex-1`} />
+            <MultiCheckFilter label="Peran" options={roleOptions} selected={roles} onChange={setRoles} />
             <MultiCheckFilter label="Divisi" options={deptOptions} selected={depts} onChange={setDepts} />
           </div>
           <div className="rounded-xl border border-line">
@@ -105,7 +114,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
                 <label key={c.id} className={`flex items-center gap-2 rounded-control px-2 py-1.5 text-[13px] cursor-pointer ${pick.has(c.id) ? 'bg-brand-tint' : 'hover:bg-infarm-surface'}`}>
                   <input type="checkbox" className="accent-brand" checked={pick.has(c.id)} onChange={() => setPick(toggled(pick, c.id))} />
                   <span className="min-w-0 flex-1 truncate text-ink">{c.name}</span>
-                  <span className="shrink-0 text-xs text-ink-soft">{c.dept}</span>
+                  <span className="shrink-0 text-xs text-ink-soft">{c.role} · {c.dept}</span>
                 </label>
               ))}
             </div>

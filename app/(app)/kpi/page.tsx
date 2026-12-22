@@ -76,21 +76,21 @@ export default async function KpiPage({
     // (fallback "Seluruh Divisi"), dan view tetap menyaring di dalam scopedIds → tak tembus lingkup.
     const deptOptions = uniqueDepts(scopedEmps);
     const dept = resolveDeptParam(deptParam, deptOptions);
+    const deptFilter = deptOptions.length > 1 ? <DeptSelect depts={deptOptions} current={dept} /> : null;
 
     return (
       <Shell>
         <PageTitle title="Monitoring & Audit KPI">
           Rekapitulasi kuartal &amp; jejak audit perubahan KPI dalam lingkup akses Anda (hanya lihat).
         </PageTitle>
-        {deptOptions.length > 1 && <div className="-mt-1 mb-5"><DeptSelect depts={deptOptions} current={dept} /></div>}
         <MonitoringTabs view={view} period={period} dept={dept} />
         <TabPanel>
           {view === 'riwayat' ? (
-            <Panel title="Riwayat & Audit Perubahan KPI" icon={History}>
+            <Panel title="Riwayat & Audit Perubahan KPI" icon={History} action={deptFilter}>
               <RiwayatView role={role} userId={user.id} scopedIds={scopedIds} page={auditPage} query={auditQ} dept={dept} />
             </Panel>
           ) : (
-            <Panel title="Rekapitulasi Kuartal" icon={LayoutList}>
+            <Panel title="Rekapitulasi Kuartal" icon={LayoutList} action={deptFilter}>
               <RekapView role={role} userId={user.id} periodParam={period} scopedIds={scopedIds} dept={dept} />
             </Panel>
           )}
@@ -106,20 +106,20 @@ export default async function KpiPage({
     const { data: deptRows } = await supabase.from('employees').select('dept').neq('role', 'direksi').eq('is_external', false);
     const deptOptions = uniqueDepts(deptRows ?? []);
     const dept = resolveDeptParam(deptParam, deptOptions);
+    const deptFilter = deptOptions.length > 1 ? <DeptSelect depts={deptOptions} current={dept} /> : null;
     return (
       <Shell>
         <PageTitle title="Monitoring & Audit KPI">
           Rekapitulasi kuartal &amp; jejak audit perubahan KPI seluruh pegawai.
         </PageTitle>
-        {deptOptions.length > 1 && <div className="-mt-1 mb-5"><DeptSelect depts={deptOptions} current={dept} /></div>}
         <MonitoringTabs view={view} period={period} dept={dept} />
         <TabPanel>
           {view === 'riwayat' ? (
-            <Panel title="Riwayat & Audit Perubahan KPI" icon={History}>
+            <Panel title="Riwayat & Audit Perubahan KPI" icon={History} action={deptFilter}>
               <RiwayatView role={role} canAdmin={admin} userId={user.id} page={auditPage} query={auditQ} dept={dept} />
             </Panel>
           ) : (
-            <Panel title="Rekapitulasi Kuartal" icon={LayoutList}>
+            <Panel title="Rekapitulasi Kuartal" icon={LayoutList} action={deptFilter}>
               <RekapView role={role} userId={user.id} periodParam={period} dept={dept} />
             </Panel>
           )}
@@ -194,11 +194,14 @@ function MonitoringTabs({ view, period, dept }: { view: 'rekap' | 'riwayat'; per
   );
 }
 
-/** Kartu standar Design System Infarm: judul berikon + isi (tabel berpager → tanpa scroll internal). */
-function Panel({ title, icon, children }: { title: string; icon: LucideIcon; children: React.ReactNode }) {
+/** Kartu standar Design System Infarm: judul berikon (+ filter di kanan atas) + isi (tabel berpager → tanpa scroll internal). */
+function Panel({ title, icon, action, children }: { title: string; icon: LucideIcon; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className={CARD}>
-      <CardTitle icon={icon} className="mb-4">{title}</CardTitle>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <CardTitle icon={icon}>{title}</CardTitle>
+        {action}
+      </div>
       {children}
     </section>
   );

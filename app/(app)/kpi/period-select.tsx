@@ -17,7 +17,7 @@ export function PeriodSelect({ periods, current }: { periods: { id: string; labe
     sp.set('period', period);
     if (!sp.has('view')) sp.set('tab', 'rekap');
     sp.delete('auditPage');
-    router.push(`${pathname}?${sp.toString()}`);
+    router.push(`${pathname}?${sp.toString()}`, { scroll: false });
   };
   return (
     <select

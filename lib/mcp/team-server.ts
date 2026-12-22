@@ -4,6 +4,7 @@ import type { McpActor } from './access';
 import { answerFor, READ_ONLY } from './answer';
 import type { Db } from './data';
 import { employeeReport, teamDashboard, teamPlans, teamTrend } from './team-data';
+import { halaman, QUARTER_RULE, withQuarterNote } from './paging';
 
 const kuartal = z.string().max(40).optional().describe('Mis. "Q3 2026". Kosongkan untuk periode aktif.');
 const pegawai = z.string().trim().min(1).max(120).describe('Nama atau kode pegawai.');
@@ -16,8 +17,11 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
     server.registerTool('dashboard_tim', {
       title: 'Dashboard tim',
       description: 'Kinerja tim di satu periode: rerata tim dibanding perusahaan, aspek 360° tim dibanding organisasi, dan tiap anggota (KPI, 360°, Skor Akhir, kategori, 4-Box, tren, status laporan).',
-      inputSchema: { kuartal }, annotations: READ_ONLY,
-    }, (a) => answer('dashboard_tim', () => teamDashboard(db, actor, a.kuartal, origin)));
+      inputSchema: { kuartal, halaman }, annotations: READ_ONLY,
+    }, (a) => answer('dashboard_tim', async () => {
+      const r = await teamDashboard(db, actor, a.kuartal, origin, a.halaman);
+      return withQuarterNote(r, a.kuartal, QUARTER_RULE.team(r.periode));
+    }));
 
     server.registerTool('tren_tim', {
       title: 'Tren tim antar kuartal',
@@ -33,7 +37,10 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
         ? 'Laporan lengkap satu pegawai: skor, KPI per bulan, aspek 360°, ringkasan HRD, serta komentar dan jawaban esai anonim. Semua pegawai dan semua kuartal.'
         : 'Laporan satu pegawai: skor, KPI per bulan, aspek 360°, dan ringkasan HRD (tanpa komentar asli). Hanya pegawai dalam lingkup pengguna, setelah laporannya dirilis HRD.',
       inputSchema: { pegawai, kuartal }, annotations: READ_ONLY,
-    }, (a) => answer('laporan_pegawai', (note) => employeeReport(db, actor, a.pegawai, a.kuartal, origin, note), { untrusted: true }));
+    }, (a) => answer('laporan_pegawai', async (note) => {
+      const r = await employeeReport(db, actor, a.pegawai, a.kuartal, origin, note);
+      return withQuarterNote(r, a.kuartal, QUARTER_RULE.team(r.kuartal));
+    }, { untrusted: true }));
   }
 
   if (actor.team || actor.hrd.includes('pengembangan')) {
@@ -42,6 +49,9 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
       description: 'Rencana pengembangan pegawai lain. Tanpa nama: daftar status rencananya. Dengan nama: isi rencana, komentar atasan, dan catatan sesi 1-on-1.',
       inputSchema: { pegawai: pegawai.optional(), kuartal: kuartal.describe('Kuartal LAPORAN asal rencana. Kosongkan untuk yang terbaru.') },
       annotations: READ_ONLY,
-    }, (a) => answer('rencana_pegawai', (note) => teamPlans(db, actor, a.pegawai, a.kuartal, origin, note), { untrusted: true }));
+    }, (a) => answer('rencana_pegawai', async (note) => {
+      const r = await teamPlans(db, actor, a.pegawai, a.kuartal, origin, note);
+      return withQuarterNote(r, a.kuartal, QUARTER_RULE.plan(r.dari_laporan));
+    }, { untrusted: true }));
   }
 }

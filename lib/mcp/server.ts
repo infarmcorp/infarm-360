@@ -7,6 +7,8 @@ import { answerFor, McpUserError, READ_ONLY } from './answer';
 import type { McpActor } from './access';
 import { registerHrdTools } from './hrd-server';
 import { registerTeamTools } from './team-server';
+import { toolErrorText } from './messages';
+import { QUARTER_RULE, withQuarterNote } from './paging';
 import {
   compareQuarters, developmentPlan, finalQuarters, myTasks, noFinalReason, pickQuarter, proposePlan, quarterResult, type Db,
 } from './data';
@@ -28,6 +30,8 @@ const instructions = ({ canWrite, team, hrd, role }: McpActor) => {
       : 'Hanya baca. Bila pengguna ingin hasilnya disimpan ke website, minta ia menyalakan izin Tulis di Akun Saya, kartu Koneksi Claude.'}
 - KPI, rating, persetujuan, rilis, finalisasi, dan pengaturan lain hanya bisa diubah di website.
 - Bila permintaan belum jelas dan pilihannya mengubah hasil, tanyakan dulu dengan singkat beserta pilihannya, jangan menebak. Bila yang ditanyakan sudah jelas tetapi kuartalnya tidak disebut, pakai kuartal terbaru dan sebutkan kuartalnya.
+- Kuartal bawaan berbeda: alat "saya" memakai kuartal Final terbaru, alat tim dan HRD memakai periode aktif (sama dengan website). Jawaban menyebut catatan_kuartal bila kuartal tidak disebut. Saat membandingkan hasil pengguna dengan tim, panggil kedua alat dengan kuartal yang SAMA dan sebutkan kuartalnya.
+- Daftar pegawai dikirim per halaman. Bila ada halaman_berikutnya, sebutkan bahwa daftarnya belum lengkap; jangan menyimpulkan tentang pegawai yang belum terlihat.
 - Jawab dalam bahasa Indonesia yang mudah dipahami. Pakai angka apa adanya; jangan menghitung ulang skor dan jangan mengarang data yang tidak ada.
 - Skor Akhir = gabungan KPI dan umpan balik 360°. Kategori: di bawah 70 Di Bawah Ekspektasi, 70–79,99 Perlu Peningkatan, 80–89,99 Memenuhi Ekspektasi, 90 ke atas Melampaui Ekspektasi.
 - Nama penilai tidak dibuka lewat koneksi ini. Jangan mengatakan sistem tidak menyimpannya, dan jangan menebak siapa penilainya. ${summary
@@ -48,6 +52,10 @@ const kuartal = z.string().max(40).optional().describe('Mis. "Q3 2026". Kosongka
  */
 export function createMcpServer(actor: McpActor, origin: string): McpServer {
   const server = new McpServer({ name: 'infarm-performance-appraisal', version: '1.0.0' }, { instructions: instructions(actor) });
+  // Galat bawaan SDK (isian salah, alat tak terdaftar) berbahasa Inggris → Indonesia (audit MCP temuan 18). Diuji di tests/mcp-guards.test.ts.
+  const sdk = server as unknown as { createToolError: (m: string) => unknown };
+  const toolError = sdk.createToolError.bind(server);
+  sdk.createToolError = (m: string) => toolError(toolErrorText(m));
   const db = createAdminClient() as unknown as Db;
   const quarters = () => finalQuarters(db, actor.id);
   /** Kuartal Final; bila belum ada, sebabnya dijelaskan (belum Final vs tidak ada data). */
@@ -72,7 +80,10 @@ export function createMcpServer(actor: McpActor, origin: string): McpServer {
     title: 'Hasil penilaian saya',
     description: 'Hasil penilaian pengguna sendiri, bukan tim. Bila pengguna punya tim atau akses HRD dan tidak jelas yang ditanyakan, tanyakan dulu "Hasil Anda sendiri atau hasil tim?". Isinya untuk satu kuartal: Skor Akhir, KPI per bulan, skor 360° per aspek beserta penilaian diri, dan ringkasan HRD. Pakai juga untuk pertanyaan apa yang bisa ditingkatkan atau ide rencana pengembangan.',
     inputSchema: { kuartal }, annotations: READ_ONLY,
-  }, (a) => answer('hasil_kuartal', async () => quarterResult(db, actor.id, pickQuarter(await finals(), a.kuartal)), { untrusted: true }));
+  }, (a) => answer('hasil_kuartal', async () => {
+    const q = pickQuarter(await finals(), a.kuartal);
+    return withQuarterNote(await quarterResult(db, actor.id, q), a.kuartal, QUARTER_RULE.personal(q.label));
+  }, { untrusted: true }));
 
   server.registerTool('bandingkan_kuartal', {
     title: 'Bandingkan antar kuartal',
@@ -86,8 +97,8 @@ export function createMcpServer(actor: McpActor, origin: string): McpServer {
     inputSchema: { kuartal: kuartal.describe('Kuartal LAPORAN asal rencana, mis. "Q3 2026" untuk rencana yang dijalankan di Q4 2026. Kosongkan untuk yang terbaru.') },
     annotations: READ_ONLY,
   }, (a) => answer('rencana_pengembangan', async () => {
-    const all = await finals();
-    return developmentPlan(db, actor.id, actor.role, all, pickQuarter(all, a.kuartal));
+    const all = await finals(), q = pickQuarter(all, a.kuartal);
+    return withQuarterNote(await developmentPlan(db, actor.id, actor.role, all, q), a.kuartal, QUARTER_RULE.plan(q.label));
   }, { untrusted: true }));
 
   server.registerTool('link_pdf', {
@@ -96,7 +107,7 @@ export function createMcpServer(actor: McpActor, origin: string): McpServer {
     inputSchema: { kuartal }, annotations: READ_ONLY,
   }, (a) => answer('link_pdf', async () => {
     const q = pickQuarter(await finals(), a.kuartal);
-    return { kuartal: q.label, link: `${origin}/laporan/${actor.id}/pdf-pegawai/unduh?period=${q.id}`, catatan: 'Buka di browser. Bila diminta, login dengan akun website yang sama.' };
+    return withQuarterNote({ kuartal: q.label, link: `${origin}/laporan/${actor.id}/pdf-pegawai/unduh?period=${q.id}`, catatan: 'Buka di browser. Bila diminta, login dengan akun website yang sama.' }, a.kuartal, QUARTER_RULE.personal(q.label));
   }));
 
   server.registerTool('tugas_saya', {

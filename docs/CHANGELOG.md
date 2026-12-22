@@ -8,6 +8,14 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-22 — Koneksi Claude: jawaban panjang dan kuartal (di branch kerja, belum dirilis)
+- Daftar pegawai yang panjang (dashboard tim, dashboard organisasi, laporan yang belum diringkas) kini dikirim per halaman berisi 40
+  orang, dengan jumlah seluruhnya. Dengan begitu Claude tidak diam-diam melewatkan sebagian. Dashboard organisasi juga punya versi ringkas.
+- Bila kuartal tidak disebut, jawaban kini menyebut kuartal yang dipakai: hasil pribadi memakai kuartal Final terbaru, sedangkan
+  tim dan HRD memakai periode aktif, sama dengan website.
+- Pesan "isian salah" dari Claude kini berbahasa Indonesia.
+- Dua kolom lama dari rancangan konektor HRD terpisah diberi keterangan "tidak dipakai" di database.
+
 ### 2026-12-22 — Koneksi Claude: pengaman sebelum production (di branch kerja, belum dirilis)
 Keputusan pemilik hari ini:
 - **Komentar asli lewat Claude hanya untuk HRD Admin** (yang memegang bagian Review & Finalisasi), tetap anonim. Website tidak bisa

@@ -70,6 +70,8 @@ import { loadPlanProposal } from '@/lib/plan-proposals';
 import { applyPlanProposal, discardPlanProposal } from '@/app/(app)/pengembangan/actions';
 import { setClaudeSwitch } from '@/app/(app)/admin/akses/claude-actions';
 import { ACCESS_AUDIT_ACTIONS } from '@/lib/audit/log';
+import { PAGE_SIZE, pageOf, QUARTER_RULE, withQuarterNote } from '@/lib/mcp/paging';
+import { toolErrorText } from '@/lib/mcp/messages';
 
 const ENV = { MCP_ENABLED: 'true', MCP_CLIENT_IDS: 'claude-1', NEXT_PUBLIC_SUPABASE_URL: 'https://staging.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'k', VERCEL_ENV: 'preview' };
 const PERIOD = '22222222-2222-4222-8222-222222222222';
@@ -293,5 +295,42 @@ describe('usulan rencana dipakai pemiliknya di website (temuan 1 & 17)', () => {
     expect(await loadPlanProposal(db, { employeeId: 'u1', periodId: PERIOD })).toBeNull();
     failing.set('plan_proposals', BROKEN);
     await expect(loadPlanProposal(db, { employeeId: 'u1', periodId: PERIOD })).rejects.toThrow();
+  });
+});
+
+describe('Tahap 4: ukuran jawaban, kuartal bawaan, pesan isian salah (temuan 15 & 18)', () => {
+  it('daftar dipotong per halaman dengan jumlah seluruhnya; halaman di luar jangkauan ditolak', () => {
+    const rows = Array.from({ length: 85 }, (_, i) => i);
+    const p1 = pageOf(rows);
+    expect(p1.items).toHaveLength(PAGE_SIZE);
+    expect(p1.info).toMatchObject({ jumlah_seluruh: 85, halaman: 1, jumlah_halaman: 3, halaman_berikutnya: 2 });
+    expect(p1.info.catatan_halaman).toContain('halaman = 2');
+    const p3 = pageOf(rows, 3);
+    expect(p3.items).toEqual([80, 81, 82, 83, 84]);
+    expect(p3.info).not.toHaveProperty('halaman_berikutnya');
+    expect(pageOf([]).info).toMatchObject({ jumlah_seluruh: 0, jumlah_halaman: 1 });
+    expect(() => pageOf(rows, 4)).toThrow('hanya 3 halaman');
+  });
+  it('kuartal tidak disebut = jawaban menyebut kuartal yang dipakai dan aturannya; disebut = tanpa catatan', async () => {
+    const text = (await runTool('laporan_pegawai', { pegawai: 'Budi' })).content[0].text;
+    expect(JSON.parse(text).catatan_kuartal).toBe(QUARTER_RULE.team('Q4 2026'));
+    expect(JSON.parse((await runTool('laporan_pegawai', { pegawai: 'Budi', kuartal: 'Q4 2026' })).content[0].text)).not.toHaveProperty('catatan_kuartal');
+    expect(withQuarterNote({ a: 1 }, '  ', 'x')).toEqual({ a: 1, catatan_kuartal: 'x' });
+    const tools = (await (await call('tools/list')).json()).result.tools as { name: string; inputSchema: { properties: object } }[];
+    expect(Object.keys(tools.find((t) => t.name === 'dashboard_tim')!.inputSchema.properties)).toEqual(['kuartal', 'halaman']);
+  });
+  it('pesan isian salah & alat yang tak tersedia berbahasa Indonesia; pesan kita sendiri diteruskan', async () => {
+    as(HRD);
+    const bad = (await runTool('simpan_usulan_ringkasan', { jenis: 'lain', usulan: [] })).content[0].text;
+    expect(bad).toMatch(/^Isian untuk simpan_usulan_ringkasan belum sesuai: /);
+    expect(bad).toContain('kode: wajib diisi');
+    expect(bad).toContain('jenis: harus salah satu dari "aspek", "pertanyaan", "kesimpulan"');
+    expect(bad).toContain('usulan: minimal satu isian');
+    expect(bad).not.toMatch(/Required|Invalid|Expected|Array must/);
+    expect((await runTool('tidak_ada')).content[0].text).toContain('Alat tidak_ada tidak tersedia untuk akun ini');
+    expect(toolErrorText('Input validation error: Invalid arguments for tool x: Maksimal 10 prioritas at prioritas\nString must contain at most 40 character(s) at prioritas.0.area'))
+      .toBe('Isian untuk x belum sesuai: prioritas: Maksimal 10 prioritas; prioritas ke-1, area: maksimal 40 karakter. Perbaiki isiannya lalu coba lagi.');
+    expect(toolErrorText('Pegawai itu tidak ditemukan.')).toBe('Pegawai itu tidak ditemukan.');
+    expect(toolErrorText('Input validation error: Invalid arguments for tool x: Unrecognized key(s) in object')).toContain('x belum sesuai: tidak sesuai');
   });
 });

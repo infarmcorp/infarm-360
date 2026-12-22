@@ -17,6 +17,7 @@ import { displayedFinalOf, finalScoreOf, kpiAvgOf, perfLabelOf, playerClassOf, p
 import { TREND_META, trendOf } from '@/lib/trend';
 import { fetchAllByIds, fetchAllPaged } from '@/lib/supabase/paginate';
 import { McpUserError, type NoteSubject } from './answer';
+import { pageOf } from './paging';
 import type { McpActor } from './access';
 import { matchQuarter, planContent, planDeadline, reportAnswer, type Db, type Quarter } from './data';
 import { nameMasker } from './mask';
@@ -89,7 +90,7 @@ async function teamMembers(db: Db, actor: McpActor): Promise<Person[]> {
 }
 
 /** Dashboard tim satu periode — isi Monitor Kinerja dan daftar Laporan Kinerja Tim. */
-export async function teamDashboard(db: Db, actor: McpActor, text: string | undefined, origin: string) {
+export async function teamDashboard(db: Db, actor: McpActor, text: string | undefined, origin: string, page = 1) {
   const [periods, members] = await Promise.all([allPeriods(db), teamMembers(db, actor)]);
   const p = pickPeriod(periods, text);
   if (!members.length) throw new McpUserError('Belum ada pegawai dalam tim Anda.');
@@ -121,13 +122,14 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
   const team = teamAverages(rows);
   const empty = rows.every((r) => r.kpiAvg == null && r.s360 == null);
   const provisional = rows.filter((r) => 'catatan' in r.out).length;
+  const { items, info } = pageOf(rows.map((r) => r.out), page);
   return {
     periode: p.label, periode_aktif: p.status === 'active', jumlah_pegawai: rows.length,
     ...(empty ? { catatan: noScores(p, periods) }
       : provisional ? { catatan: `${provisional} pegawai bertanda "${PROVISIONAL}": skor 360°-nya belum masuk, jadi Skor Akhirnya belum lengkap dan belum bisa dibandingkan dengan kuartal lain.` } : {}),
     rerata: { kpi_tim: s(team.kpi), kpi_perusahaan: s(company.kpi), skor_360_tim: s(team.s360), skor_360_perusahaan: s(company.s360) },
     aspek_360: [...(aspects ? aspectAveragesFrom(aspects) : [])].map(([aspek, v]) => ({ aspek, tim: s(v), organisasi: s(orgAspects?.get(aspek)) })),
-    pegawai: rows.map((r) => r.out),
+    pegawai: items, ...info,
     link: `${origin}/monitor?period=${p.id}`,
   };
 }

@@ -133,6 +133,7 @@ export interface Database {
         Relationships: [];
       };
       mcp_access: {
+        // hrd_access & hrd_can_write: TIDAK DIPAKAI sejak konektor disatukan (0072). Jangan dibaca/ditulis.
         Row: { employee_id: string; granted_by: string | null; granted_at: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean };
         Insert: { employee_id: string; granted_by?: string | null; granted_at?: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean };
         Update: Partial<Database['public']['Tables']['mcp_access']['Insert']>;

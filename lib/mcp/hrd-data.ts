@@ -15,6 +15,7 @@ import { formatDateTimeWib } from '@/lib/datetime';
 import { computeDashboardAggregate } from '@/lib/dashboard/aggregate';
 import { NO_SCORE_LABEL, perfLabelOf, playerLabelOf, roundScore } from '@/lib/scoring';
 import { McpUserError, type NoteSubject } from './answer';
+import { pageOf } from './paging';
 import { nameMasker } from './mask';
 import type { Db } from './data';
 import { allPeriods, findPerson, loadPeople, noScores, pickPeriod } from './team-data';
@@ -45,7 +46,8 @@ const mean = (xs: (number | null)[]) => {
 const countBy = (xs: string[]) => { const m: Record<string, number> = {}; for (const x of xs) m[x] = (m[x] ?? 0) + 1; return m; };
 
 /** Isi Dashboard Organisasi: satu kuartal, atau satu tahun ("2026" = rerata antar kuartal), opsional satu divisi. */
-export async function orgDashboard(db: Db, text: string | undefined, dept: string | undefined, origin: string) {
+/** `brief` = tanpa daftar pegawai & tabel aspek per divisi (pertanyaan tingkat perusahaan); daftar pegawai per halaman. */
+export async function orgDashboard(db: Db, text: string | undefined, dept: string | undefined, origin: string, opts: { brief?: boolean; page?: number } = {}) {
   const [periods, all] = await Promise.all([allPeriods(db), loadPeople(db)]);
   const year = /^\s*(?:tahun\s+)?(20\d{2})\s*$/i.exec(text ?? '')?.[1];
   const picked = year ? periods.filter((p) => p.start_date.startsWith(year)) : [pickPeriod(periods, text)];
@@ -58,6 +60,9 @@ export async function orgDashboard(db: Db, text: string | undefined, dept: strin
   const group = (rows: typeof d.rows) => ({
     pegawai_dinilai: rows.length, kpi: s(mean(rows.map((r) => r.kpiAvg))), skor_360: s(mean(rows.map((r) => r.s360))), skor_akhir: s(mean(rows.map((r) => r.final))),
   });
+  const list = opts.brief ? null : pageOf(d.rows.map((r) => ({
+    nama: r.name, divisi: r.dept, kpi: s(r.kpiAvg), skor_360: s(r.s360), skor_akhir: s(r.final), kelas_4_box: playerLabelOf(r.player),
+  })), opts.page);
   return {
     periode: year ? `Tahun ${year} (rerata antar kuartal)` : picked[0].label, divisi: want ? emps[0].dept : 'Semua',
     ...(d.rows.length ? {} : { catatan: year ? `Belum ada skor di tahun ${year}.` : noScores(picked[0], periods) }),
@@ -66,10 +71,11 @@ export async function orgDashboard(db: Db, text: string | undefined, dept: strin
     sebaran_4_box: countBy(d.rows.map((r) => playerLabelOf(r.player))),
     per_divisi: [...new Set(d.rows.map((r) => r.dept))].sort().map((x) => ({ divisi: x, ...group(d.rows.filter((r) => r.dept === x)) })),
     aspek_360: d.aspectScores.map((a) => ({ aspek: a.aspek, skor: s(a.score) })),
-    aspek_360_per_divisi: d.deptAspect360.map((r) => ({ divisi: r.dept, ...Object.fromEntries(r.cells.map((c) => [c.aspect, s(c.avg)])) })),
+    ...(opts.brief ? {} : { aspek_360_per_divisi: d.deptAspect360.map((r) => ({ divisi: r.dept, ...Object.fromEntries(r.cells.map((c) => [c.aspect, s(c.avg)])) })) }),
     kpi_per_bulan: d.monthly.map((m) => ({ bulan: m.ym, rerata: s(m.avg) })),
     ...(year ? { skor_360_per_kuartal: d.year360.map((q) => ({ kuartal: q.label, rerata: s(q.avg) })) } : {}),
-    pegawai: d.rows.map((r) => ({ nama: r.name, divisi: r.dept, kpi: s(r.kpiAvg), skor_360: s(r.s360), skor_akhir: s(r.final), kelas_4_box: playerLabelOf(r.player) })),
+    ...(list ? { pegawai: list.items, ...list.info }
+      : { jumlah_pegawai: d.rows.length, catatan_ringkas: 'Versi ringkas: tanpa daftar pegawai dan tanpa aspek per divisi. Panggil tanpa ringkas bila pengguna butuh rinciannya.' }),
     link: `${origin}/admin/dashboard?period=${year ? `year:${year}` : picked[0].id}`,
   };
 }
@@ -112,7 +118,7 @@ export async function progress360(db: Db, origin: string) {
 }
 
 /** Laporan periode aktif yang sudah punya penilaian masuk, belum Final, dan ringkasannya belum lengkap. */
-export async function pendingSummaries(db: Db, origin: string) {
+export async function pendingSummaries(db: Db, origin: string, page = 1) {
   const ap = await activePeriod(db);
   const [emps, asmts, reports, aspects, questions, proposals] = await Promise.all([
     loadPeople(db), assessments(db, ap.id),
@@ -144,7 +150,8 @@ export async function pendingSummaries(db: Db, origin: string) {
   // Sebab daftar kosong disebutkan, supaya Claude tidak menebak.
   const kosong = !incoming.size ? `Belum ada penilaian 360° yang terkirim di ${ap.label}, jadi belum ada yang bisa diringkas.`
     : 'Semua laporan yang sudah punya penilaian sudah Final atau ringkasannya lengkap.';
-  return { periode: ap.label, jumlah: rows.length, ...(rows.length ? {} : { catatan: kosong }), laporan: rows };
+  const { items, info } = pageOf(rows, page);
+  return { periode: ap.label, jumlah: rows.length, ...(rows.length ? {} : { catatan: kosong }), laporan: items, ...info };
 }
 
 /** `exact` = hanya kode pegawai persis (untuk menyimpan, audit MCP temuan 16): sebagian nama tidak cukup. */

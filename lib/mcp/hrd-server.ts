@@ -4,6 +4,7 @@ import { SUMMARY_MAX_LEN } from '@/lib/import/summaries';
 import type { McpActor } from './access';
 import { answerFor, READ_ONLY } from './answer';
 import type { Db } from './data';
+import { halaman, QUARTER_RULE, withQuarterNote } from './paging';
 import { KINDS, orgDashboard, pendingSummaries, progress360, proposeSummaries, summaryMaterial } from './hrd-data';
 
 const kode = z.string().trim().min(1).max(120).describe('Kode atau nama pegawai dari daftar_belum_diringkas.');
@@ -20,9 +21,14 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
       inputSchema: {
         kuartal: z.string().max(40).optional().describe('Mis. "Q3 2026", atau "2026" untuk satu tahun. Kosongkan untuk periode aktif.'),
         divisi: z.string().max(120).optional().describe('Nama divisi. Kosongkan untuk semua.'),
+        ringkas: z.boolean().optional().describe('true = tanpa daftar pegawai dan aspek per divisi. Pakai untuk pertanyaan tingkat perusahaan.'),
+        halaman,
       },
       annotations: READ_ONLY,
-    }, (a) => answer('dashboard_organisasi', () => orgDashboard(db, a.kuartal, a.divisi, origin)));
+    }, (a) => answer('dashboard_organisasi', async () => {
+      const r = await orgDashboard(db, a.kuartal, a.divisi, origin, { brief: a.ringkas === true, page: a.halaman });
+      return withQuarterNote(r, a.kuartal, QUARTER_RULE.team(r.periode));
+    }));
   }
 
   if (actor.hrd.includes('progress')) {
@@ -37,8 +43,8 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
   server.registerTool('daftar_belum_diringkas', {
     title: 'Laporan yang belum diringkas',
     description: 'Laporan periode aktif yang belum Final dan ringkasannya belum lengkap: pegawai, jumlah penilaian masuk, bagian yang kosong, dan usulan yang menunggu ditinjau.',
-    inputSchema: {}, annotations: READ_ONLY,
-  }, () => answer('daftar_belum_diringkas', () => pendingSummaries(db, origin)));
+    inputSchema: { halaman }, annotations: READ_ONLY,
+  }, (a) => answer('daftar_belum_diringkas', () => pendingSummaries(db, origin, a.halaman)));
 
   server.registerTool('bahan_ringkasan', {
     title: 'Bahan ringkasan anonim',

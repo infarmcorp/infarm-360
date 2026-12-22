@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0071](#6-daftar-migrasi-00010071)
+6. [Daftar migrasi 0001–0072](#6-daftar-migrasi-00010072)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -534,6 +534,12 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 - **Gagal baca ≠ kosong:** `loadReport` (`must`), `loadPlan`/`loadSessions`/`finalizedPeriods` (`READ_FAILED`) melempar; `planWindow` menolak.
   `getTodos(..., { strict: true })` (dipakai `tugas_saya`) melempar bila satu bagian gagal; tanpa `strict` (menu samping) tiap bagian tetap
   best-effort sendiri-sendiri. `savePlanDraft` tidak lagi meneruskan pesan database (kode galat ke log `[dev-plan]`).
+- **Ukuran jawaban & kuartal bawaan** (`lib/mcp/paging.ts`, temuan 15 & 18): daftar pegawai `dashboard_tim`, `dashboard_organisasi`,
+  `daftar_belum_diringkas` per `PAGE_SIZE` (40) dengan `jumlah_seluruh`/`halaman`/`halaman_berikutnya`; rerata & sebaran tetap dari semua baris.
+  `dashboard_organisasi` punya `ringkas` (tanpa daftar pegawai & aspek per divisi). Kuartal bawaan sengaja berbeda (alat "saya" = Final terbaru,
+  tim/HRD = periode aktif seperti website); bila kuartal tidak disebut, jawaban membawa `catatan_kuartal` (`withQuarterNote`).
+- **Pesan isian salah** (`lib/mcp/messages.ts` `toolErrorText`): galat bawaan SDK/Zod (Inggris) diterjemahkan lewat `createToolError` server;
+  pesan Zod yang kita tulis sendiri diteruskan. Naik versi SDK = jalankan tes `mcp-guards`.
 - **Log developer:** galat selain `McpUserError` → `console.error('[mcp] alat gagal', { tool, galat: errorKind(e) })` (ID & email dibuang);
   gagal mencatat `mcp_usage` juga dicatat. Pesan untuk pengguna tidak dicatat (bisa memuat nama).
 - **Teks jawaban yang diuji eval** (`evals/`, data rekaan): `batas_rencana_disepakati` + `arti_batas` (bukan `batas_pengisian`),
@@ -568,7 +574,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 - **Token = JWT pengguna biasa**, scope OAuth tidak membatasi REST API. Pagar: kebijakan RESTRICTIVE `no_oauth_token` di semua tabel
   (0067; tabel baru wajib ikut) dan proxy menolak klaim `client_id` yang dipasang sebagai cookie.
 - **Client didaftarkan sendiri** (publik + PKCE); pendaftaran otomatis (DCR) tetap **mati**. Alamat balik hanya milik Claude.
-- **Aktivasi di staging:** (1) jalankan 0067–0071; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
+- **Aktivasi di staging:** (1) jalankan 0067–0072; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
   OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati; (4) `npx tsx scripts/mcp-staging.ts uji`;
   (5) `npx tsx scripts/mcp-staging.ts daftar`, isi env di Vercel scope Preview, redeploy; (6) di Claude: konektor custom
   `<alamat Preview>/api/mcp` + client ID. Preview harus bisa dibuka tanpa login Vercel (Deployment Protection), karena server
@@ -576,7 +582,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0071
+## 6. Daftar migrasi 0001–0072
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -651,6 +657,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0069 | Koneksi Claude: kolom `mcp_access.can_write` (izin Tulis, bawaan mati). Tanpa kolom → hanya baca. **Staging; production sebelum fitur dirilis** |
 | 0070 | Koneksi Claude: tabel `summary_proposals` (usulan ringkasan, hanya service_role). Kolom `mcp_access.hrd_access`/`hrd_can_write` **dorman** sejak konektor disatukan (tak dibaca/ditulis). **Staging; production sebelum fitur dirilis** |
 | 0071 | Koneksi Claude, pengaman sebelum production: `mcp_usage.subject_id` + indeks per orang, `mcp_settings` (saklar darurat), `plan_proposals` (usulan rencana). Hanya service_role + `no_oauth_token`. **Staging; production sebelum fitur dirilis** |
+| 0072 | Keterangan "TIDAK DIPAKAI" pada kolom dorman `mcp_access.hrd_access`/`hrd_can_write` (hanya komentar kolom, tak menghapus). **Staging; production bersama 0067–0071** |
 
 ---
 

@@ -22,6 +22,7 @@ const instructions = ({ canWrite, team, hrd, role }: McpActor) => {
   const others = [team && TEAM[team], hrd.length > 0 && 'pegawai lain sebagai HRD Admin'].filter(Boolean).join(', serta ');
   const summary = hrd.includes('laporan');
   return `Data penilaian kinerja Infarm, sebatas hak akses pengguna yang login di website.
+- Bila ditanya tersambung sebagai siapa atau aksesnya apa, panggil akun_tersambung dan sebutkan namanya.
 - Pengguna bisa bertanya tentang dirinya sendiri${others ? ` dan tentang ${others}. "Saya" = alat berjudul "saya"; orang lain atau tim = alat tim/HRD. Bila tidak jelas yang mana, tanyakan dulu. Contoh: "Hasil Q3 gimana?" bisa berarti hasil pengguna sendiri atau hasil timnya, jadi tanyakan "Hasil Anda sendiri atau hasil tim?" sebelum memanggil alat` : '. Data pegawai lain di luar aksesnya'}.
 - ${canWrite
     ? `Izin Tulis AKTIF, hanya untuk menyimpan USULAN rencana pengembangan miliknya${summary ? ' dan USULAN ringkasan 360°' : ''}. Tampilkan isi lengkapnya dan tunggu pengguna setuju sebelum menyimpan. Usulan baru berlaku setelah pengguna menekan Pakai di website.`
@@ -50,6 +51,24 @@ const kuartal = z.string().max(40).optional().describe('Mis. "Q3 2026". Kosongka
  * WAJIB memakai `actor.id` dan TIDAK menerima id/nama pegawai. Alat tim & HRD menerima nama, tetapi hanya dicocokkan di
  * dalam daftar orang yang boleh dilihat pemanggil (team-data.ts), dan hanya ada bila perannya memegang akses itu.
  */
+const ROLE_LABEL: Record<string, string> = { direksi: 'Direksi', hrd: 'HRD', spv: 'SPV', employee: 'Pegawai' };
+
+/** Siapa yang tersambung, dari token (bukan dari website yang sedang dibuka). Diuji di tests/mcp-guards.test.ts. */
+export function connectedAccount(actor: McpActor) {
+  const peran = [ROLE_LABEL[actor.role] ?? actor.role, actor.team === 'coordinator' && 'Koordinator', actor.hrd.length > 0 && 'izin HRD Admin']
+    .filter(Boolean).join(' + ');
+  return {
+    nama: actor.name, divisi: actor.dept || '-', peran,
+    bisa_dibaca: [
+      'data diri sendiri',
+      actor.team && TEAM[actor.team],
+      actor.hrd.length > 0 && `bagian HRD: ${actor.hrd.join(', ')}`,
+    ].filter(Boolean),
+    izin_tulis: actor.canWrite ? 'aktif (hanya usulan)' : 'mati',
+    catatan: 'Ini akun yang dipakai koneksi Claude, bisa berbeda dari akun yang sedang login di browser. Untuk mengganti: login di website sebagai akun ini, tekan Putuskan akses di Akun Saya, lalu sambungkan lagi.',
+  };
+}
+
 export function createMcpServer(actor: McpActor, origin: string): McpServer {
   const server = new McpServer({ name: 'infarm-performance-appraisal', version: '1.0.0' }, { instructions: instructions(actor) });
   // Galat bawaan SDK (isian salah, alat tak terdaftar) berbahasa Inggris → Indonesia (audit MCP temuan 18). Diuji di tests/mcp-guards.test.ts.
@@ -66,6 +85,12 @@ export function createMcpServer(actor: McpActor, origin: string): McpServer {
   };
 
   const answer = answerFor(actor.id);
+
+  server.registerTool('akun_tersambung', {
+    title: 'Akun yang tersambung',
+    description: 'Nama, divisi, peran, dan akses akun website yang tersambung ke Claude saat ini. Pakai untuk pertanyaan "saya tersambung sebagai siapa?".',
+    inputSchema: {}, annotations: READ_ONLY,
+  }, () => answer('akun_tersambung', async () => connectedAccount(actor)));
 
   server.registerTool('daftar_kuartal', {
     title: 'Daftar kuartal saya',

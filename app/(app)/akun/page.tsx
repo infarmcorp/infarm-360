@@ -1,7 +1,7 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { BookOpen, ExternalLink, KeyRound, UserRound, type LucideIcon } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDES, guidesFor } from '@/lib/panduan';
@@ -9,6 +9,7 @@ import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
 import { canWriteRole, mcpEligibility, type McpActor } from '@/lib/mcp/access';
 import { AkunForm } from './akun-form';
 import { ClaudeCard, type ClaudeConnection } from './claude-card';
+import { usedSince } from '@/lib/mcp/used-since';
 
 const ROLE_LABEL: Record<string, string> = {
   employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
@@ -94,11 +95,16 @@ async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient
   const h = await headers();
   const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
   const proto = h.get('x-forwarded-proto') ?? 'https';
-  const { data: grants } = await supabase.auth.oauth.listGrants();
   const ids = mcpClientIds();
+  const [{ data: grants }, { data: used }] = await Promise.all([
+    supabase.auth.oauth.listGrants(),
+    // Pemakaian terakhir oleh akun INI (mcp_usage hanya service_role). Gagal baca = tak diketahui, kartu tetap tampil.
+    createAdminClient().from('mcp_usage').select('created_at').eq('employee_id', actor.id).order('created_at', { ascending: false }).limit(1),
+  ]);
+  const grant = (grants ?? []).filter((g) => ids.includes(g.client.id)).sort((a, b) => b.granted_at.localeCompare(a.granted_at))[0];
   return {
     reach: { team: actor.team !== null, hrd: actor.hrd, writable: canWriteRole(actor.role) }, url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
-    connected: (grants ?? []).some((g) => ids.includes(g.client.id)), canWrite: actor.canWrite,
+    connected: !!grant, canWrite: actor.canWrite, lastUsed: usedSince(used?.[0]?.created_at, grant?.granted_at),
   };
 }
 

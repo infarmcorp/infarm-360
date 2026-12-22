@@ -8,6 +8,15 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-22 — Koneksi Claude: jelas akun mana yang tersambung (di `dev`, belum dirilis)
+- Saat menguji, website login sebagai satu akun sementara Claude masih memakai koneksi akun lain. Putuskan akses hanya memutus
+  akun yang sedang login di website, jadi koneksi akun lain tetap hidup dan membingungkan.
+- Claude kini bisa menjawab "tersambung sebagai siapa" beserta nama, peran, dan aksesnya.
+- Kartu Koneksi Claude di Akun Saya menampilkan kapan terakhir dipakai Claude. Bila belum pernah dipakai sejak tersambung, muncul
+  peringatan bahwa Claude mungkin memakai akun lain dan cara memutusnya.
+- Halaman persetujuan punya "Bukan Anda? Ganti akun" untuk keluar lalu login dengan akun lain tanpa membuka website terpisah.
+- Teks penjelas di halaman persetujuan disesuaikan: komentar asli hanya untuk HRD bagian Review & Finalisasi, nama orang disamarkan.
+
 ### 2026-12-22 — Koneksi Claude: jawaban panjang dan kuartal (di branch kerja, belum dirilis)
 - Daftar pegawai yang panjang (dashboard tim, dashboard organisasi, laporan yang belum diringkas) kini dikirim per halaman berisi 40
   orang, dengan jumlah seluruhnya. Dengan begitu Claude tidak diam-diam melewatkan sebagian. Dashboard organisasi juga punya versi ringkas.

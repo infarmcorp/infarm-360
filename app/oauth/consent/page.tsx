@@ -36,6 +36,11 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   return (
     <Shell title={`Hubungkan ${request.clientName}?`}>
       <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
+      {/* Ganti akun: keluar dari website lalu login lagi, kembali ke persetujuan yang sama. */}
+      <form action="/auth/signout" method="post" className="-mt-2 mb-3">
+        <input type="hidden" name="next" value={`/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`} />
+        <button type="submit" className="text-xs font-semibold text-brand-ink hover:text-brand underline underline-offset-2">Bukan Anda? Ganti akun</button>
+      </form>
       <ConsentForm authorizationId={authorizationId} reach={ { team: who.actor.team !== null, hrd: who.actor.hrd, writable: canWriteRole(who.actor.role) }} />
     </Shell>
   );

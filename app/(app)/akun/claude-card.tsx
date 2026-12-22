@@ -4,16 +4,17 @@ import { useState, useTransition } from 'react';
 import { Check, ChevronDown, Copy, Plug } from 'lucide-react';
 import { Button } from '@/components/button';
 import { ConfirmDialog } from '@/components/confirm-dialog';
-import { CARD, CardTitle } from '@/components/infarm-ui';
+import { CARD, CardTitle, Note } from '@/components/infarm-ui';
 import { StatusChip } from '@/components/status-chip';
+import { formatWib } from '@/lib/late';
 import { callAction } from '@/lib/call-action';
 import { PermissionPicker, type ClaudeReach } from '@/components/claude-permissions';
 import { disconnectClaude, setClaudeWrite } from './claude-actions';
 
-export type ClaudeConnection = { reach: ClaudeReach; url: string; clientId: string; connected: boolean; canWrite: boolean };
+export type ClaudeConnection = { reach: ClaudeReach; url: string; clientId: string; connected: boolean; canWrite: boolean; lastUsed: string | null };
 
 /** Isi kartu Koneksi Claude: sudah terhubung = izinnya; belum = langkah menyambungkan. */
-export function ClaudeCard({ reach, url, clientId, connected, canWrite }: ClaudeConnection) {
+export function ClaudeCard({ reach, url, clientId, connected, canWrite, lastUsed }: ClaudeConnection) {
   const [ask, setAsk] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +47,9 @@ export function ClaudeCard({ reach, url, clientId, connected, canWrite }: Claude
           Matikan izin pelatihan AI di Settings → Privacy pada Claude.
         </p>
       </div>
+      {connected && (lastUsed
+        ? <p className="text-xs text-ink-soft">Terakhir dipakai Claude: <span className="font-mono">{formatWib(lastUsed)}</span></p>
+        : <Note tone="warn">Belum dipakai Claude sejak tersambung. Bila Claude menjawab sebagai akun lain, login di website sebagai akun itu, tekan Putuskan akses, lalu sambungkan lagi.</Note>)}
       {error && <p className="text-xs text-danger-ink">{error}</p>}
       {connected && <PermissionPicker reach={reach} write={canWrite} onWrite={changeWrite} disabled={busy} />}
       {(!connected || open) && <Steps url={url} clientId={clientId} />}

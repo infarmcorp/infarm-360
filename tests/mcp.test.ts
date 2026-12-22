@@ -160,7 +160,7 @@ describe('/api/mcp — siapa yang boleh masuk', () => {
 });
 
 describe('alat', () => {
-  const TOOLS = ['daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
+  const TOOLS = ['akun_tersambung', 'daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
 
   it('semua alat hanya baca; satu-satunya argumen = kuartal', async () => {
     const { result } = await (await call('tools/list')).json();

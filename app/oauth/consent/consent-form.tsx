@@ -24,9 +24,11 @@ export function ConsentForm({ authorizationId, reach }: { authorizationId: strin
     <div className="space-y-3">
       <PermissionPicker reach={reach} write={write} onWrite={setWrite} disabled={busy} />
       <p className="text-xs text-ink-soft">
-        {reach.team || reach.hrd.length > 0
-          ? 'Nama penilai tidak dikirim, tetapi komentarnya dikirim apa adanya dan bisa menyebut nama orang. Jangan pakai akun Claude yang dipakai bersama.'
-          : 'Claude tidak dapat melihat nama atau komentar asli penilai, atau membuka laporan orang lain.'}{' '}
+        {reach.hrd.includes('laporan')
+          ? 'Nama penilai tidak dikirim. Komentar anonim dikirim dengan nama orang disamarkan. Jangan pakai akun Claude yang dipakai bersama.'
+          : reach.team || reach.hrd.length > 0
+            ? 'Nama penilai dan komentar aslinya tidak dikirim; laporan orang lain berisi skor dan ringkasan HRD saja.'
+            : 'Claude tidak dapat melihat nama atau komentar asli penilai, atau membuka laporan orang lain.'}{' '}
         Jawaban tersimpan di riwayat chat akun Claude Anda. Izin bisa diubah kapan saja di Akun Saya.
       </p>
       {error && <p className="text-xs text-danger-ink">{error}</p>}

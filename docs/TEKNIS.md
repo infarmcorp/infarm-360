@@ -511,7 +511,8 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   baris `mcp_access` (`mcpEligibility`; halaman persetujuan memakai cek yang sama).
 - **Satu konektor, alat per hak akses** (`reachOf`, `lib/mcp/access.ts`; dibaca ulang tiap permintaan). Mode Admin/SPV hanya ada di browser, jadi HRD
   mendapat keduanya. Alat yang tidak berhak tidak didaftarkan sama sekali:
-  - *Semua orang* (`server.ts`, `data.ts`; argumen hanya `kuartal`, hanya laporan Final, tanpa raw): `daftar_kuartal`, `hasil_kuartal`,
+  - *Semua orang* (`server.ts`, `data.ts`; argumen hanya `kuartal`, hanya laporan Final, tanpa raw): `akun_tersambung` (nama, peran, akses dari
+    token — website dan Claude bisa memegang akun berbeda), `daftar_kuartal`, `hasil_kuartal`,
     `bandingkan_kuartal` (≤ 4 kuartal), `rencana_pengembangan` (membawa `tanyakan_sebelum_membuat_draf`), `link_pdf` (tetap butuh login), `tugas_saya`
     (HRD posisi: tugas Mode SPV + `tugas_hrd_admin`).
   - *SPV, HRD posisi, koordinator* (`team-server.ts`, `team-data.ts`): `dashboard_tim` dan `tren_tim` (lingkup Monitor Kinerja),
@@ -562,7 +563,9 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   kiriman bertumpuk (array JSON-RPC) = 400, kiriman > `MCP_MAX_BODY` (256 KB) = 413, tiap alat dibatasi `MCP_TOOL_TIMEOUT_MS` (25 detik,
   `McpTimeoutError`, dicatat ke log) dan route `maxDuration = 30`. Saklar diubah HRD penuh di Manajemen Akses → Koneksi Claude
   (`setClaudeSwitch`, Log Akses `access.claude_switch`).
-- **Layar:** kartu Koneksi Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
+- **Layar:** kartu Koneksi Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`, hanya untuk akun yang sedang login;
+  "Terakhir dipakai Claude" dari `mcp_usage` sesudah `granted_at` (`usedSince`), bila belum ada = peringatan bahwa Claude mungkin memakai akun
+  lain). Halaman persetujuan punya "Bukan Anda? Ganti akun" (POST `/auth/signout` dengan `next` lewat `safeNext`) dan tab Koneksi Claude di
   Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus, saklar darurat, daftar "Data pegawai yang dibuka lewat Claude").
   Mencabut akses berlaku pada panggilan berikutnya.
 - **Log Aktivitas sambungan sendiri** (`lib/mcp/audit.ts` `logClaudeChange`, temuan 14 — bukan Server Action): menyambungkan, memutus, dan

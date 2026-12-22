@@ -86,7 +86,7 @@ afterEach(() => vi.unstubAllEnvs());
 const SPV = { ...HRD, role: 'spv', is_hrd_admin: false, dept: 'Produksi' };
 const CIA = { ...BUDI, id: 'e3', emp_code: 'P-3', name: 'Cia Lestari', nickname: null, dept: 'Gudang' };
 const as = (o: object) => { tables.employees = [{ ...HRD, ...o }, BUDI, CIA]; };
-const PERSONAL = ['daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
+const PERSONAL = ['akun_tersambung', 'daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
 const TEAM = ['dashboard_tim', 'tren_tim', 'laporan_pegawai', 'rencana_pegawai'];
 const SUMMARY = ['daftar_belum_diringkas', 'bahan_ringkasan'];
 

@@ -334,3 +334,43 @@ describe('Tahap 4: ukuran jawaban, kuartal bawaan, pesan isian salah (temuan 15 
     expect(toolErrorText('Input validation error: Invalid arguments for tool x: Unrecognized key(s) in object')).toContain('x belum sesuai: tidak sesuai');
   });
 });
+
+describe('akun yang tersambung (website dan Claude bisa memegang akun berbeda)', () => {
+  it('akun_tersambung menyebut nama, peran, dan akses dari TOKEN', async () => {
+    as(HRD);
+    const r = JSON.parse((await runTool('akun_tersambung')).content[0].text);
+    expect(r.nama).toBe('Dewi Anggraini');
+    expect(r.peran).toBe('HRD + izin HRD Admin');
+    expect(r.bisa_dibaca[0]).toBe('data diri sendiri');
+    expect(r.izin_tulis).toBe('aktif (hanya usulan)');
+    expect(r.catatan).toContain('Putuskan akses');
+    as({ role: 'employee' });
+    tables.mcp_access = [{ employee_id: 'u1', can_write: false }];
+    const p = JSON.parse((await runTool('akun_tersambung')).content[0].text);
+    expect(p).toMatchObject({ peran: 'Pegawai', bisa_dibaca: ['data diri sendiri'], izin_tulis: 'mati' });
+  });
+  it('Akun Saya: "terakhir dipakai" hanya bila dipakai SESUDAH tersambung', async () => {
+    const { usedSince } = await import('@/lib/mcp/used-since');
+    expect(usedSince('2026-12-22T05:00:00Z', '2026-12-22T04:00:00Z')).toBe('2026-12-22T05:00:00Z');
+    expect(usedSince('2026-12-22T03:00:00Z', '2026-12-22T04:00:00Z')).toBeNull();
+    expect(usedSince(null, '2026-12-22T04:00:00Z')).toBeNull();
+    expect(usedSince('2026-12-22T05:00:00Z', undefined)).toBeNull();
+  });
+  it('Ganti akun: logout meneruskan next internal ke login, menolak alamat luar', async () => {
+    const signOut = vi.fn().mockResolvedValue({});
+    vi.doMock('@/lib/supabase/server', () => ({ createClient: async () => ({ auth: { signOut } }) }));
+    vi.resetModules();
+    const { POST: signout } = await import('@/app/auth/signout/route');
+    const go = (next?: string) => {
+      const body = new FormData();
+      if (next !== undefined) body.set('next', next);
+      return signout(new Request('https://app.test/auth/signout', { method: 'POST', body }));
+    };
+    expect((await go('/oauth/consent?authorization_id=a b')).headers.get('location'))
+      .toBe('https://app.test/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Da+b');
+    expect((await go('//situs-lain.com')).headers.get('location')).toBe('https://app.test/login');
+    expect((await go()).headers.get('location')).toBe('https://app.test/login');
+    expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
+    vi.doUnmock('@/lib/supabase/server');
+  });
+});

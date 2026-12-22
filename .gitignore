@@ -21,3 +21,8 @@ BACKFILL-*.csv
 
 # Folder unduhan/kerja lokal (bukan bagian aplikasi)
 files (1)/
+
+# Laporan audit/eval MCP — menunjukkan titik lemah sistem; repo publik, jangan commit
+AUDIT_MCP.md
+EVAL_MCP.md
+evals/hasil/

@@ -5,6 +5,7 @@ import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { canWriteRole, mcpEligibility } from '@/lib/mcp/access';
 import { mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
+import { isFreshLogin } from '@/lib/mcp/fresh-login';
 import { ConsentForm } from './consent-form';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +18,19 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`)}`);
+  const back = `/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`;
+  if (!user) redirect(`/login?next=${encodeURIComponent(back)}`);
+
+  // Wajib login ulang tiap menyambungkan (lib/mcp/fresh-login.ts) — dicek SEBELUM persetujuan lama bisa langsung diteruskan.
+  const { data: session } = await supabase.auth.getClaims();
+  if (!isFreshLogin(session?.claims?.amr)) {
+    return (
+      <Shell title="Login Ulang Dulu">
+        <Text>Untuk keamanan, setiap kali menyambungkan Claude Anda perlu login ulang, supaya Claude tersambung ke akun yang benar.</Text>
+        <SwitchAccount back={back} label="Login ulang" primary />
+      </Shell>
+    );
+  }
 
   const who = await mcpEligibility(user.id);
   if (!who.ok) {
@@ -36,13 +49,21 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   return (
     <Shell title={`Hubungkan ${request.clientName}?`}>
       <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
-      {/* Ganti akun: keluar dari website lalu login lagi, kembali ke persetujuan yang sama. */}
-      <form action="/auth/signout" method="post" className="-mt-2 mb-3">
-        <input type="hidden" name="next" value={`/oauth/consent?authorization_id=${encodeURIComponent(authorizationId)}`} />
-        <button type="submit" className="text-xs font-semibold text-brand-ink hover:text-brand underline underline-offset-2">Bukan Anda? Ganti akun</button>
-      </form>
+      <SwitchAccount back={back} label="Bukan Anda? Ganti akun" />
       <ConsentForm authorizationId={authorizationId} reach={ { team: who.actor.team !== null, hrd: who.actor.hrd, writable: canWriteRole(who.actor.role) }} />
     </Shell>
+  );
+}
+
+/** Keluar dari website lalu login lagi, kembali ke persetujuan yang sama (POST /auth/signout, `next` lewat safeNext). */
+function SwitchAccount({ back, label, primary = false }: { back: string; label: string; primary?: boolean }) {
+  return (
+    <form action="/auth/signout" method="post" className={primary ? '' : '-mt-2 mb-3'}>
+      <input type="hidden" name="next" value={back} />
+      <button type="submit" className={primary
+        ? 'w-full min-h-9 rounded-control bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-ink'
+        : 'text-xs font-semibold text-brand-ink hover:text-brand underline underline-offset-2'}>{label}</button>
+    </form>
   );
 }
 

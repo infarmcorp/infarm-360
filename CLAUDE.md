@@ -190,7 +190,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (HRD penuh, Log
   Akses), batas per menit, tanpa kiriman bertumpuk, batas ukuran & waktu — gagal baca = ditolak. **Tidak pernah** lewat
   Claude: rating 360°, KPI (tulis), persetujuan, rilis, finalisasi, bobot, periode, hak akses, Laporan Pelanggaran; jangan menulis
-  `final_reports` dari MCP. Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD penuh. Direksi baru data dirinya (tahap berikutnya).
+  `final_reports` dari MCP. Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD penuh. Menyambungkan **wajib login ulang** (`isFreshLogin`, ≤ 10 menit, halaman persetujuan + `decideConsent`; pemilik 2026-12-22) — jangan dilonggarkan. Direksi baru data dirinya (tahap berikutnya).
   `mcp_usage` = siapa, alat, waktu, hasil, dan pegawai lain yang dibuka (`subject_id`, pemilik 2026-12-22); tanpa pertanyaan & isi jawaban,
   dibuang setelah 90 hari — jangan tambah isi. Sambung/putus/izin Tulis masuk Log Aktivitas (`lib/mcp/audit.ts`).
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).

@@ -25,11 +25,14 @@ let updateRes: Res;
 const rpc = vi.fn();
 const oauth = { getAuthorizationDetails: vi.fn(), approveAuthorization: vi.fn(), denyAuthorization: vi.fn(), listGrants: vi.fn(), revokeGrant: vi.fn() };
 const sessionUser = vi.fn();
+/** Waktu login terakhir (detik) di klaim `amr` sesi website; bawaan = baru saja. */
+let loginAgo = 0;
+const sessionClaims = async () => ({ data: { claims: { amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) - loginAgo }] } } });
 let me: unknown;
 vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({ from, rpc }),
   createClient: async () => ({
-    auth: { getUser: sessionUser, oauth },
+    auth: { getUser: sessionUser, getClaims: sessionClaims, oauth },
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: me, error: null }) }) }) }),
   }),
 }));
@@ -48,6 +51,7 @@ vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 import { POST, GET } from '@/app/api/mcp/route';
 import { GET as metadata } from '@/app/.well-known/oauth-protected-resource/[[...path]]/route';
 import { decideConsent } from '@/app/oauth/consent/actions';
+import { FRESH_LOGIN_SEC, isFreshLogin } from '@/lib/mcp/fresh-login';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
 import { dueIsPast } from '@/lib/mcp/due';
@@ -371,6 +375,25 @@ describe('pemberian & pemutusan akses', () => {
 });
 
 describe('persetujuan', () => {
+  afterEach(() => { loginAgo = 0; });
+  it('menyambungkan wajib login ulang: login lama ditolak, menolak tetap boleh', async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue(details());
+    oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=1` }, error: null });
+    oauth.denyAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?error=access_denied` }, error: null });
+    loginAgo = FRESH_LOGIN_SEC + 5;
+    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: false, error: 'Login ulang dulu, lalu ulangi dari Claude.' });
+    expect(oauth.approveAuthorization).not.toHaveBeenCalled();
+    expect((await decideConsent({ authorizationId: 'a1', approve: false, write: false })).ok).toBe(true);
+    const now = 1_000_000;
+    expect(isFreshLogin([{ method: 'password', timestamp: now - 60 }], now)).toBe(true);
+    expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method: 'otp', timestamp: now - 30 }], now)).toBe(true);
+    for (const amr of [[{ method: 'password', timestamp: now - FRESH_LOGIN_SEC - 1 }], [], ['password'], undefined, null, [{ timestamp: now + 3600 }]]) {
+      expect(isFreshLogin(amr, now), JSON.stringify(amr)).toBe(false);
+    }
+    const page = readFileSync('app/oauth/consent/page.tsx', 'utf8');
+    expect(page.indexOf('isFreshLogin(')).toBeGreaterThan(-1);
+    expect(page.indexOf('isFreshLogin(')).toBeLessThan(page.indexOf('readConsent('));
+  });
   const details = (o: object = {}) => ({ data: { authorization_id: 'a1', redirect_uri: CALLBACK, client: { id: 'claude-1', name: 'Claude' }, user: { id: 'u1' }, scope: 'email', ...o }, error: null });
   it('alamat balik harus persis milik Claude', () => {
     expect(isClaudeCallback(`${CALLBACK}?code=x`)).toBe(true);

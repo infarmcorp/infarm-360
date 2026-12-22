@@ -6,6 +6,7 @@ import { canWriteRole, mcpEligibility, setMcpWrite } from '@/lib/mcp/access';
 import { logClaudeChange } from '@/lib/mcp/audit';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
+import { isFreshLogin } from '@/lib/mcp/fresh-login';
 
 const Input = z.object({ authorizationId: z.string().min(1).max(200), approve: z.boolean(), write: z.boolean() });
 
@@ -18,6 +19,11 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
+  // Menyetujui wajib login baru (sama dengan halaman); menolak boleh kapan saja.
+  if (approve) {
+    const { data: session } = await supabase.auth.getClaims();
+    if (!isFreshLogin(session?.claims?.amr)) return { ok: false, error: 'Login ulang dulu, lalu ulangi dari Claude.' };
+  }
   const who = await mcpEligibility(user.id);
   if (!who.ok) return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };
 

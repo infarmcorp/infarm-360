@@ -15,6 +15,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - Kartu Koneksi Claude di Akun Saya menampilkan kapan terakhir dipakai Claude. Bila belum pernah dipakai sejak tersambung, muncul
   peringatan bahwa Claude mungkin memakai akun lain dan cara memutusnya.
 - Halaman persetujuan punya "Bukan Anda? Ganti akun" untuk keluar lalu login dengan akun lain tanpa membuka website terpisah.
+- **Menyambungkan Claude kini selalu meminta login ulang** (keputusan pemilik), baik sesudah Putuskan akses, konektor dihapus di
+  Claude, maupun sambungan baru. Sesi browser yang masih hidup tidak lagi cukup, jadi Claude pasti tersambung ke akun yang baru login.
 - Teks penjelas di halaman persetujuan disesuaikan: komentar asli hanya untuk HRD bagian Review & Finalisasi, nama orang disamarkan.
 
 ### 2026-12-22 — Koneksi Claude: jawaban panjang dan kuartal (di branch kerja, belum dirilis)

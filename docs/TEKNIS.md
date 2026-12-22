@@ -565,7 +565,9 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   (`setClaudeSwitch`, Log Akses `access.claude_switch`).
 - **Layar:** kartu Koneksi Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`, hanya untuk akun yang sedang login;
   "Terakhir dipakai Claude" dari `mcp_usage` sesudah `granted_at` (`usedSince`), bila belum ada = peringatan bahwa Claude mungkin memakai akun
-  lain). Halaman persetujuan punya "Bukan Anda? Ganti akun" (POST `/auth/signout` dengan `next` lewat `safeNext`) dan tab Koneksi Claude di
+  lain). Menyambungkan **wajib login ulang** (pemilik 2026-12-22, `lib/mcp/fresh-login.ts`): halaman persetujuan & `decideConsent`
+  (setuju) menolak bila login terakhir di klaim `amr` > 10 menit — dicek sebelum `readConsent` sehingga persetujuan lama pun tak lolos.
+  Halaman persetujuan punya "Bukan Anda? Ganti akun" (POST `/auth/signout` dengan `next` lewat `safeNext`) dan tab Koneksi Claude di
   Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus, saklar darurat, daftar "Data pegawai yang dibuka lewat Claude").
   Mencabut akses berlaku pada panggilan berikutnya.
 - **Log Aktivitas sambungan sendiri** (`lib/mcp/audit.ts` `logClaudeChange`, temuan 14 — bukan Server Action): menyambungkan, memutus, dan

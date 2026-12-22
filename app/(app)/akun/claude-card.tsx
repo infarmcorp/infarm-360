@@ -74,7 +74,7 @@ function Steps({ url, clientId }: { url: string; clientId: string }) {
       <Step n={1}>Di Claude, buka <b className="text-ink">Settings → Connectors → Add custom connector</b>.</Step>
       <Step n={2}>Tempel link ini.<CopyField value={url} /></Step>
       <Step n={3}>Buka pengaturan lanjutan, isi Client ID. Kosongkan Client secret.<CopyField value={clientId} /></Step>
-      <Step n={4}>Klik <b className="text-ink">Connect</b>, login ke website ini, pilih izinnya, lalu klik <b className="text-ink">Izinkan</b>.</Step>
+      <Step n={4}>Klik <b className="text-ink">Connect</b>, login ulang ke website ini (selalu diminta tiap menyambungkan), pilih izinnya, lalu klik <b className="text-ink">Izinkan</b>.</Step>
     </ol>
   );
 }

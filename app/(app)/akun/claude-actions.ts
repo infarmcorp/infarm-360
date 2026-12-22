@@ -4,7 +4,8 @@ import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
 import { z } from 'zod';
 import { mcpClientIds, mcpEnabled } from '@/lib/mcp/config';
-import { mcpEligibility, setMcpWrite } from '@/lib/mcp/access';
+import { canWriteRole, mcpEligibility, setMcpWrite } from '@/lib/mcp/access';
+import { logClaudeChange } from '@/lib/mcp/audit';
 
 /** Putuskan sambungan Claude milik pengguna ini. Token lama langsung ditolak alat MCP. */
 export async function disconnectClaude(): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -20,6 +21,7 @@ export async function disconnectClaude(): Promise<{ ok: true } | { ok: false; er
     const { error: e } = await supabase.auth.oauth.revokeGrant({ clientId: g.client.id });
     if (e) return { ok: false, error: 'Gagal memutuskan akses. Coba lagi.' };
   }
+  await logClaudeChange(user.id, 'disconnect');
   revalidatePath('/akun');
   return { ok: true };
 }
@@ -33,7 +35,9 @@ export async function setClaudeWrite(raw: unknown): Promise<{ ok: true } | { ok:
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
   const who = await mcpEligibility(user.id);
   if (!who.ok) return { ok: false, error: 'Akun Anda belum diberi akses koneksi Claude.' };
+  if (write.data && !canWriteRole(who.actor.role)) return { ok: false, error: 'Izin Tulis belum tersedia untuk Direksi.' };
   if (!(await setMcpWrite(user.id, write.data))) return { ok: false, error: 'Izin belum bisa diubah. Hubungi admin aplikasi.' };
+  await logClaudeChange(user.id, write.data ? 'write_on' : 'write_off', who.actor.name);
   revalidatePath('/akun');
   return { ok: true };
 }

@@ -13,6 +13,7 @@ import {
 } from '@/lib/dev-plan';
 import { loadPlan, loadSupervisorResolver, planWindow, type PlanRow } from '@/lib/dev-plan-server';
 import { DEV_PLAN_OFF, PlanItemsInput, savePlanDraft } from '@/lib/dev-plan-write';
+import { dropPlanProposal, loadPlanProposal } from '@/lib/plan-proposals';
 
 /**
  * RENCANA PENGEMBANGAN (migrasi 0055) — semua tulis lewat sini (pola Input KPI): login → Zod → cek peran/atasan
@@ -360,6 +361,47 @@ export async function saveSessionResponse(rawSessionId: string, rawNote: string)
   const { error: upErr } = await s.admin.from('development_plan_sessions')
     .update({ employee_note: note.data || null, employee_note_at: note.data ? new Date().toISOString() : null }).eq('id', cur.id);
   if (upErr) return { ok: false, error: 'Gagal menyimpan: ' + upErr.message };
+  revalidate();
+  return { ok: true };
+}
+
+/**
+ * Usulan rencana dari Claude (0071): pemilik memakainya ke draf (jalur savePlanDraft yang sama dengan Simpan Draf —
+ * hanya saat Draf / Perlu Perbaikan, periode terbuka) atau membuangnya. Claude sendiri tak pernah mengubah rencana.
+ */
+async function ownProposal(rawPeriodId: string) {
+  const pid = Uuid.safeParse(rawPeriodId);
+  if (!pid.success) return { ok: false as const, error: 'Periode tidak valid' };
+  const c = await ctx(); if (!c.ok) return c;
+  if (inAdminView(c.actor, c.mode)) return { ok: false as const, error: OWNER_IN_ADMIN };
+  return { ok: true as const, c, key: { employeeId: c.actor.id, periodId: pid.data } };
+}
+
+export async function applyPlanProposal(rawPeriodId: string): Promise<Result> {
+  const o = await ownProposal(rawPeriodId); if (!o.ok) return o;
+  const { c: { actor, admin }, key } = o;
+  let proposal: Awaited<ReturnType<typeof loadPlanProposal>>;
+  try { proposal = await loadPlanProposal(admin, key); } catch { return { ok: false, error: 'Gagal membaca usulan. Coba lagi.' }; }
+  if (!proposal) return { ok: false, error: 'Usulan tidak ditemukan — muat ulang halaman' };
+  const r = await savePlanDraft(admin, actor, key.periodId, proposal.items);
+  if (!r.ok) return r;
+  try { await dropPlanProposal(admin, key); } catch { /* isi sudah masuk draf; usulan tersisa bisa dibuang manual */ }
+  await logAuditAsService({
+    action: 'devplan.claude_apply', category: 'pengembangan', summary: `Memakai usulan rencana dari Claude (${proposal.items.length} prioritas)`,
+    targetType: 'employee', targetId: actor.id, targetLabel: actor.name,
+  }, { id: actor.id, name: actor.name });
+  revalidate();
+  return { ok: true };
+}
+
+export async function discardPlanProposal(rawPeriodId: string): Promise<Result> {
+  const o = await ownProposal(rawPeriodId); if (!o.ok) return o;
+  const { c: { actor, admin }, key } = o;
+  try { await dropPlanProposal(admin, key); } catch { return { ok: false, error: 'Gagal membuang usulan. Coba lagi.' }; }
+  await logAuditAsService({
+    action: 'devplan.claude_discard', category: 'pengembangan', summary: 'Membuang usulan rencana dari Claude',
+    targetType: 'employee', targetId: actor.id, targetLabel: actor.name,
+  }, { id: actor.id, name: actor.name });
   revalidate();
   return { ok: true };
 }

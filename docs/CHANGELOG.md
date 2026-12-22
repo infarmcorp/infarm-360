@@ -8,6 +8,24 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-22 — Koneksi Claude: pengaman sebelum production (di branch kerja, belum dirilis)
+Keputusan pemilik hari ini:
+- **Komentar asli lewat Claude hanya untuk HRD Admin** (yang memegang bagian Review & Finalisasi), tetap anonim. Website tidak bisa
+  membedakan akun Claude pribadi dari akun kantor, jadi aturannya per peran: SPV dan koordinator mendapat skor dan ringkasan HRD saja
+  lewat Claude. Di website tidak ada yang berubah.
+- **Catatan pemakaian kini mencatat pegawai mana yang dibuka** lewat Claude, tetap tanpa pertanyaan dan isi jawaban. HRD melihatnya di
+  Manajemen Akses, tab Koneksi Claude.
+- **Rencana dari Claude selalu berupa usulan.** Usulan tampil di Rencana Saya; rencananya baru berubah setelah pemiliknya menekan
+  Pakai Usulan, dan bisa dibuang. Izin Tulis lewat Claude belum tersedia untuk Direksi, karena rencana Direksi tidak punya tahap persetujuan.
+
+Pengaman lain:
+- **Saklar darurat** di Manajemen Akses: HRD penuh bisa mematikan koneksi Claude untuk semua orang seketika, tanpa menunggu developer.
+  Setiap perubahan tercatat di Log aktivitas.
+- Batas 30 pertanyaan per orang per menit, satu permintaan per kiriman, dan batas waktu per pertanyaan, supaya website tidak melambat.
+- Menyambungkan, memutus, dan menyalakan atau mematikan izin Tulis kini tercatat di Log aktivitas.
+- Usulan ringkasan hanya disimpan dengan kode pegawai yang persis, balasannya menyebut nama pegawai, dan usulan HRD lain untuk bagian
+  yang sama tidak diganti tanpa persetujuan.
+
 ### 2026-12-22 — Koneksi Claude: pengamanan tambahan dan jawaban yang lebih tepat (di branch kerja, belum dirilis)
 - Kerangka website (Next.js) dinaikkan ke versi terbaru karena ada celah keamanan yang sudah diumumkan.
 - Jawaban Claude yang berisi tulisan orang lain kini diawali peringatan bahwa isinya data, bukan perintah.

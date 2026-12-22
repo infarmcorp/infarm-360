@@ -14,7 +14,7 @@ function from(table: string) {
   const res = () => (table === 'employees' ? employee : table === 'mcp_access' ? access : tables[table] ?? { data: [], error: null });
   const list = (r: Res) => (r.data && !Array.isArray(r.data) ? { ...r, data: [r.data] } : r);
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'order', 'limit', 'lt', 'range']) b[m] = () => b;
+  for (const m of ['select', 'order', 'limit', 'lt', 'gte', 'not', 'range']) b[m] = () => b;
   for (const m of ['eq', 'in']) b[m] = (c: string, v: unknown) => { q.filters.push([c, v]); return b; };
   for (const m of ['insert', 'upsert', 'update', 'delete']) b[m] = (payload?: unknown) => { q.op = m; q.payload = payload; return b; };
   b.maybeSingle = async () => { const r = res(); return Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r; };
@@ -39,8 +39,10 @@ const loadPlan = vi.fn(), planWindow = vi.fn();
 vi.mock('@/lib/dev-plan-server', () => ({ planWindow: (...a: unknown[]) => planWindow(...a), loadPlan: (...a: unknown[]) => loadPlan(...a), loadSessions: async () => ({ sessions: [] }) }));
 const getTodos = vi.fn();
 vi.mock('@/lib/todos/compute', () => ({ getTodos: (...a: unknown[]) => getTodos(...a) }));
-const logHrdAction = vi.fn();
-vi.mock('@/lib/audit/log', () => ({ logHrdAction: (...a: unknown[]) => logHrdAction(...a) }));
+const logHrdAction = vi.fn(), logAuditAsService = vi.fn();
+vi.mock('@/lib/audit/log', () => ({
+  logHrdAction: (...a: unknown[]) => logHrdAction(...a), logAuditAsService: (...a: unknown[]) => logAuditAsService(...a),
+}));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
 
 import { POST, GET } from '@/app/api/mcp/route';
@@ -238,51 +240,55 @@ describe('alat', () => {
       ['mcp_usage', { employee_id: 'u1', tool: 'hasil_kuartal', ok: false }],
     ]);
   });
-  describe('simpan draf rencana (izin Tulis)', () => {
+  describe('simpan usulan rencana (izin Tulis) — rencananya sendiri tidak berubah', () => {
     const ITEM = { area: 'Ketelitian', target: '100%', actions: 'Daftar cek', due_text: 'Maret', companion: 'Atasan', success_indicator: 'Tanpa ralat' };
-    const save = (o: object = {}) => runTool('simpan_draf_rencana', { kuartal: 'Q3 2026', prioritas: [ITEM], ...o });
+    const save = (o: object = {}) => runTool('simpan_usulan_rencana', { kuartal: 'Q3 2026', prioritas: [ITEM], ...o });
     const plan = (status: string, items: object[] = [ITEM]) => ({ missing: false, plan: { id: 'plan1', status }, items });
+    const proposals = () => queries.filter((q) => q.table === 'plan_proposals' && q.op !== 'select');
     beforeEach(() => { access = { data: { employee_id: 'u1', can_write: true }, error: null }; loadPlan.mockResolvedValue(plan('draft', [])); });
 
-    it('alat hanya ada bila izin Tulis menyala, dan ditandai mengubah data', async () => {
+    it('alat hanya ada bila izin Tulis menyala, ditandai mengubah data, dan tidak untuk Direksi', async () => {
       const { result } = await (await call('tools/list')).json();
       const w = result.tools.filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint);
-      expect(w.map((t: { name: string }) => t.name)).toEqual(['simpan_draf_rencana']);
-      expect(Object.keys(w[0].inputSchema.properties)).toEqual(['kuartal', 'prioritas', 'ganti_isi_lama']);
+      expect(w.map((t: { name: string }) => t.name)).toEqual(['simpan_usulan_rencana']);
+      expect(Object.keys(w[0].inputSchema.properties)).toEqual(['kuartal', 'prioritas']);
+      employee = { data: { ...EMP, role: 'direksi' }, error: null };
+      expect(JSON.stringify(await (await call('tools/list')).json())).not.toContain('simpan_usulan_rencana');
+      employee = { data: EMP, error: null };
       access = { data: { employee_id: 'u1', can_write: false }, error: null };
-      expect(JSON.stringify(await (await call('tools/list')).json())).not.toContain('simpan_draf_rencana');
+      expect(JSON.stringify(await (await call('tools/list')).json())).not.toContain('simpan_usulan_rencana');
       await save();
-      expect(rpc).not.toHaveBeenCalled();
+      expect(proposals()).toEqual([]);
     });
-    it('menyimpan ke rencana sendiri tanpa mengubah status', async () => {
+    it('menyimpan USULAN milik sendiri; rencana, item, dan status tidak tersentuh; tercatat di log', async () => {
       const r = JSON.parse((await save({ employee_id: 'u2' })).content[0].text);
-      expect(r).toMatchObject({ tersimpan: 1, status: 'Draf, belum dikirim ke atasan', link: 'https://app.test/pengembangan?tab=saya&period=p3' });
-      expect(rpc.mock.calls).toEqual([['dev_plan_replace_items', { p_plan: 'plan1', p_items: [ITEM] }]]);
+      expect(r).toMatchObject({ status: 'Usulan, belum masuk rencana', jumlah_prioritas: 1, link: 'https://app.test/pengembangan?tab=saya&period=p3' });
+      expect(proposals()).toMatchObject([{ op: 'upsert', payload: { employee_id: 'u1', period_id: 'p3', items: [ITEM] } }]);
+      expect(rpc).not.toHaveBeenCalled();
+      expect(queries.filter((q) => q.table.startsWith('development_plan') && q.op !== 'select')).toEqual([]);
       expect(planWindow).toHaveBeenCalledWith(expect.anything(), 'u1', 'p3');
-      expect(queries.filter((q) => q.op === 'update')).toEqual([]);
+      expect(logAuditAsService.mock.calls[0][0]).toMatchObject({ action: 'devplan.claude_proposal', targetId: 'u1' });
+      expect(JSON.stringify(logAuditAsService.mock.calls)).not.toContain('Ketelitian');
     });
-    it('tenggat yang sudah lewat ditolak; isi tersimpan dikembalikan untuk dicocokkan', async () => {
+    it('tenggat yang sudah lewat ditolak; isi usulan dikembalikan untuk dicocokkan', async () => {
       const r = await save({ prioritas: [{ ...ITEM, due_text: '30 September 2020' }] });
       expect(r).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('tenggat sudah lewat') }] });
-      expect(rpc).not.toHaveBeenCalled();
-      expect(JSON.parse((await save()).content[0].text).isi_tersimpan).toEqual([expect.objectContaining({ Tenggat: 'Maret' })]);
+      expect(proposals()).toEqual([]);
+      expect(JSON.parse((await save()).content[0].text).isi_usulan).toEqual([expect.objectContaining({ Tenggat: 'Maret' })]);
       const T = '2026-12-21';
       for (const s of ['30 September 2026', '20 Des 2026', 'Nov 2026', 'akhir Q3 2026', '2026-09-30', '30/9/2026']) expect(dueIsPast(s, T), s).toBe(true);
       for (const s of ['21 Desember 2026', 'Desember 2026', '31 Maret 2027', '1 Sep 2026 sampai 31 Jan 2027', 'Q4 2026', 'tiap minggu', '', 'target 2026']) expect(dueIsPast(s, T), s).toBe(false);
     });
-    it('isi lama tidak tertimpa tanpa persetujuan', async () => {
+    it('draf yang sudah berisi tetap utuh; pengguna diberi tahu isinya baru diganti saat menekan Pakai Usulan', async () => {
       loadPlan.mockResolvedValue(plan('draft'));
-      const r = await save();
-      expect(r.isError).toBe(true);
-      expect(r.content[0].text).toContain('Ketelitian');
+      const r = JSON.parse((await save()).content[0].text);
+      expect(r.catatan).toContain('draf saat ini berisi 1 prioritas dan akan diganti');
       expect(rpc).not.toHaveBeenCalled();
-      expect((await save({ ganti_isi_lama: true })).isError).toBeUndefined();
-      expect(rpc).toHaveBeenCalledTimes(1);
     });
     it('ditolak: sudah dikirim/disepakati, ditutup HRD, laporan belum Final, isi terlalu banyak', async () => {
       for (const s of ['waiting_supervisor', 'waiting_hrd', 'agreed']) {
         loadPlan.mockResolvedValue(plan(s));
-        expect((await save({ ganti_isi_lama: true })).isError, s).toBe(true);
+        expect((await save()).isError, s).toBe(true);
       }
       loadPlan.mockResolvedValue(plan('draft', []));
       expect((await save({ kuartal: 'Q4 2026' })).isError).toBe(true);
@@ -290,7 +296,7 @@ describe('alat', () => {
       expect((await save({ prioritas: [] })).isError).toBe(true);
       planWindow.mockResolvedValue({ ok: false, error: 'Rencana Pengembangan periode ini sudah ditutup HRD' });
       expect((await save()).content[0].text).toContain('ditutup HRD');
-      expect(rpc).not.toHaveBeenCalled();
+      expect(proposals()).toEqual([]);
     });
   });
   it('mencocokkan nama kuartal', () => {
@@ -339,13 +345,18 @@ describe('pemberian & pemutusan akses', () => {
     expect(logHrdAction).toHaveBeenCalledTimes(1);
     expect(logHrdAction.mock.calls[0][0]).toMatchObject({ summary: 'Memberi akses koneksi Claude untuk 2 pegawai', meta: { names: ['P0', 'P1'] } });
   });
-  it('izin Tulis hanya diubah pemiliknya yang punya akses', async () => {
+  it('izin Tulis hanya diubah pemiliknya yang punya akses, bukan Direksi; tercatat di Log Aktivitas', async () => {
     expect(await setClaudeWrite(true)).toEqual({ ok: true });
     expect(writes()).toMatchObject([{ table: 'mcp_access', payload: { can_write: true }, filters: [['employee_id', 'u1']] }]);
+    expect(logAuditAsService.mock.calls.map((c) => [c[0].action, c[1].id])).toEqual([['access.claude_write_on', 'u1']]);
+    employee = { data: { ...EMP, role: 'direksi' }, error: null };
+    expect(await setClaudeWrite(true)).toEqual({ ok: false, error: 'Izin Tulis belum tersedia untuk Direksi.' });
+    expect(await setClaudeWrite(false)).toEqual({ ok: true });
+    employee = { data: EMP, error: null };
     access = { data: null, error: null };
     expect((await setClaudeWrite(true)).ok).toBe(false);
     expect((await setClaudeWrite('ya')).ok).toBe(false);
-    expect(writes()).toHaveLength(1);
+    expect(writes()).toHaveLength(2); // nyala + mati; yang ditolak tidak menulis
   });
   it('pegawai memutus hanya sambungan Claude; gagal = dilaporkan', async () => {
     oauth.listGrants.mockResolvedValue({ data: [{ client: { id: 'claude-1' } }, { client: { id: 'lain' } }], error: null });
@@ -353,6 +364,7 @@ describe('pemberian & pemutusan akses', () => {
     expect(await disconnectClaude()).toEqual({ ok: true });
     expect(writes()).toMatchObject([{ table: 'mcp_access', payload: { can_write: false } }]);
     expect(oauth.revokeGrant.mock.calls).toEqual([[{ clientId: 'claude-1' }]]);
+    expect(logAuditAsService.mock.calls.map((c) => c[0].action)).toEqual(['access.claude_disconnect']);
     oauth.revokeGrant.mockResolvedValue({ error: { message: 'x' } });
     expect((await disconnectClaude()).ok).toBe(false);
   });
@@ -372,6 +384,10 @@ describe('persetujuan', () => {
     expect(queries.filter((q) => q.op === 'update')).toMatchObject([{ table: 'mcp_access', payload: { can_write: true }, filters: [['employee_id', 'u1']] }]);
     expect(oauth.denyAuthorization).not.toHaveBeenCalled();
     expect(await decideConsent({ authorizationId: 'a1', approve: false, write: false })).toEqual({ ok: true, url: `${CALLBACK}?error=access_denied` });
+    expect(oauth.approveAuthorization).toHaveBeenCalledTimes(1);
+    expect(logAuditAsService.mock.calls.map((c) => c[0].action)).toEqual(['access.claude_connect', 'access.claude_write_on']);
+    employee = { data: { ...EMP, role: 'direksi' }, error: null };
+    expect((await decideConsent({ authorizationId: 'a1', approve: true, write: true })).ok).toBe(false);
     expect(oauth.approveAuthorization).toHaveBeenCalledTimes(1);
   });
   it('izin gagal disimpan → tidak disetujui; kolom 0069 belum ada → hanya baca tetap bisa', async () => {

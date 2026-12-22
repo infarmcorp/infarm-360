@@ -14,7 +14,7 @@ import { logAuditAsService } from '@/lib/audit/log';
 import { formatDateTimeWib } from '@/lib/datetime';
 import { computeDashboardAggregate } from '@/lib/dashboard/aggregate';
 import { NO_SCORE_LABEL, perfLabelOf, playerLabelOf, roundScore } from '@/lib/scoring';
-import { McpUserError } from './answer';
+import { McpUserError, type NoteSubject } from './answer';
 import { nameMasker } from './mask';
 import type { Db } from './data';
 import { allPeriods, findPerson, loadPeople, noScores, pickPeriod } from './team-data';
@@ -147,10 +147,13 @@ export async function pendingSummaries(db: Db, origin: string) {
   return { periode: ap.label, jumlah: rows.length, ...(rows.length ? {} : { catatan: kosong }), laporan: rows };
 }
 
-async function openReport(db: Db, who: string) {
+/** `exact` = hanya kode pegawai persis (untuk menyimpan, audit MCP temuan 16): sebagian nama tidak cukup. */
+async function openReport(db: Db, who: string, exact = false) {
   const ap = await activePeriod(db);
   const people = await loadPeople(db);
-  const emp = findPerson(people.filter((e) => e.is_active && !e.is_external), who);
+  const open = people.filter((e) => e.is_active && !e.is_external);
+  const emp = exact ? open.find((e) => e.emp_code.toLowerCase() === who.trim().toLowerCase()) : findPerson(open, who);
+  if (!emp) throw new McpUserError('Untuk menyimpan, pakai kode pegawai persis seperti di bahan_ringkasan, bukan nama.');
   const { data: fr, error: e2 } = await db.from('final_reports').select('status').eq('employee_id', emp.id).eq('period_id', ap.id).maybeSingle();
   if (e2) throw new Error(e2.message);
   if (fr?.status === 'finalized') throw new McpUserError('Laporan ini sudah Final, jadi ringkasannya terkunci.');
@@ -162,8 +165,9 @@ const keysOf = (kind: SummaryKind, data: Awaited<ReturnType<typeof openReport>>[
   (kind === 'aspect' ? data.aspects.map((a) => a.name) : kind === 'qual' ? data.qualQuestions : [...PDF_NOTE_KEYS]);
 
 /** Bahan & aturan penulisan satu laporan — sama dengan yang dipakai Ringkas otomatis. */
-export async function summaryMaterial(db: Db, code: string, kindName: KindName) {
+export async function summaryMaterial(db: Db, code: string, kindName: KindName, note: NoteSubject = () => {}) {
   const { ap, emp, people, data } = await openReport(db, code);
+  note(emp.id);
   const kind = KIND[kindName], all = keysOf(kind, data);
   const scores = data.aspects.map((a) => ({ name: a.name, score: a.score }));
   const mat = kind === 'aspect' ? buildAspectMaterial(data.byAspect, all, scores)
@@ -181,12 +185,26 @@ export async function summaryMaterial(db: Db, code: string, kindName: KindName) 
   };
 }
 
-/** Simpan USULAN. Ringkasan resmi tidak berubah sampai HRD menekan Pakai di website. */
-export async function proposeSummaries(db: Db, actor: { id: string; name: string }, code: string, kindName: KindName, list: { kunci: string; ringkasan: string }[], origin: string) {
-  const { ap, emp, data } = await openReport(db, code);
+/**
+ * Simpan USULAN. Ringkasan resmi tidak berubah sampai HRD menekan Pakai di website. Pegawai wajib kode persis, dan usulan
+ * HRD lain untuk bagian yang sama tidak diganti tanpa persetujuan (audit MCP temuan 16).
+ */
+export async function proposeSummaries(
+  db: Db, actor: { id: string; name: string }, code: string, kindName: KindName, list: { kunci: string; ringkasan: string }[], origin: string,
+  replaceOthers = false, note: NoteSubject = () => {},
+) {
+  const { ap, emp, people, data } = await openReport(db, code, true);
+  note(emp.id);
   const kind = KIND[kindName], keys = keysOf(kind, data);
   const unknown = list.filter((i) => !keys.includes(i.kunci.trim())).map((i) => i.kunci);
   if (unknown.length) throw new McpUserError(`Kunci tidak dikenal: ${unknown.join('; ')}. Pakai persis: ${keys.join('; ')}.`);
+  const { data: cur, error } = await db.from('summary_proposals').select('created_by')
+    .eq('employee_id', emp.id).eq('period_id', ap.id).eq('kind', kind).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (cur && cur.created_by !== actor.id && !replaceOthers) {
+    const by = people.find((p) => p.id === cur.created_by)?.name ?? 'HRD lain';
+    throw new McpUserError(`Belum disimpan: sudah ada usulan ${kindName} untuk ${emp.name} (${emp.emp_code}) dari ${by}. Tanyakan pengguna; bila ia setuju usulan itu diganti, panggil lagi dengan ganti_usulan_orang_lain = true.`);
+  }
   const items = Object.fromEntries(list.map((i) => [i.kunci.trim(), i.ringkasan]));
   await mergeProposal(db, { employeeId: emp.id, periodId: ap.id, kind }, items, actor.id);
   await logAuditAsService({
@@ -194,7 +212,7 @@ export async function proposeSummaries(db: Db, actor: { id: string; name: string
     targetType: 'employee', targetId: emp.id, targetLabel: emp.name, meta: { items: Object.keys(items).length },
   }, actor);
   return {
-    kode: emp.emp_code, jenis: kindName, usulan_tersimpan: Object.keys(items), status: 'Usulan, belum masuk laporan',
+    pegawai: emp.name, kode: emp.emp_code, divisi: emp.dept, jenis: kindName, usulan_tersimpan: Object.keys(items), status: 'Usulan, belum masuk laporan',
     link: `${origin}/laporan/${emp.id}`, catatan: 'HRD perlu membuka link ini di Mode Admin, memeriksa isinya, lalu menekan Pakai.',
   };
 }

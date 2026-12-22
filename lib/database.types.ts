@@ -138,6 +138,20 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['mcp_access']['Insert']>;
         Relationships: [];
       };
+      mcp_settings: {
+        // Saklar darurat koneksi Claude (0071), satu baris id = 1.
+        Row: { id: number; enabled: boolean; updated_by: string | null; updated_at: string };
+        Insert: { id?: number; enabled?: boolean; updated_by?: string | null; updated_at?: string };
+        Update: Partial<Database['public']['Tables']['mcp_settings']['Insert']>;
+        Relationships: [];
+      };
+      plan_proposals: {
+        // Usulan rencana pengembangan dari Claude (0071); masuk draf setelah pemiliknya menekan Pakai.
+        Row: { employee_id: string; period_id: string; items: unknown; created_at: string };
+        Insert: { employee_id: string; period_id: string; items: unknown; created_at?: string };
+        Update: Partial<Database['public']['Tables']['plan_proposals']['Insert']>;
+        Relationships: [];
+      };
       summary_proposals: {
         Row: { employee_id: string; period_id: string; kind: 'aspect' | 'qual' | 'notes'; items: Record<string, string>; created_by: string | null; updated_at: string };
         Insert: { employee_id: string; period_id: string; kind: 'aspect' | 'qual' | 'notes'; items: Record<string, string>; created_by?: string | null; updated_at?: string };
@@ -145,8 +159,8 @@ export interface Database {
         Relationships: [];
       };
       mcp_usage: {
-        Row: { id: number; employee_id: string; tool: string; ok: boolean; created_at: string };
-        Insert: { employee_id: string; tool: string; ok: boolean };
+        Row: { id: number; employee_id: string; tool: string; ok: boolean; created_at: string; subject_id?: string | null };
+        Insert: { employee_id: string; tool: string; ok: boolean; subject_id?: string | null };
         Update: Partial<Database['public']['Tables']['mcp_usage']['Insert']>;
         Relationships: [];
       };

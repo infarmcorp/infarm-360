@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0070](#6-daftar-migrasi-00010070)
+6. [Daftar migrasi 0001–0071](#6-daftar-migrasi-00010071)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -515,11 +515,15 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
     `bandingkan_kuartal` (≤ 4 kuartal), `rencana_pengembangan` (membawa `tanyakan_sebelum_membuat_draf`), `link_pdf` (tetap butuh login), `tugas_saya`
     (HRD posisi: tugas Mode SPV + `tugas_hrd_admin`).
   - *SPV, HRD posisi, koordinator* (`team-server.ts`, `team-data.ts`): `dashboard_tim` dan `tren_tim` (lingkup Monitor Kinerja),
-    `laporan_pegawai` (lingkup & gerbang rilis loader `lib/report.ts`, raw anonim, L3 dibuang), `rencana_pegawai` (`canViewPlan`).
+    `laporan_pegawai` (lingkup & gerbang rilis loader `lib/report.ts`, L3 dibuang; **tanpa** komentar/esai mentah — `RAW_HRD_ONLY`),
+    `rencana_pegawai` (`canViewPlan`).
   - *Pemegang izin HRD* (`hrd-server.ts`, `hrd-data.ts`) per bagian: Dashboard → `dashboard_organisasi`; Progress → `progress_360`; Laporan →
     `laporan_pegawai` semua pegawai/kuartal/status, `daftar_belum_diringkas`, `bahan_ringkasan` (periode aktif & belum Final, prompt sama dengan Ringkas
     otomatis); Rencana → `rencana_pegawai` semua pegawai.
   - Belum ada alat: Direksi (tahap berikutnya), pemegang grant halaman, catatan sesi 1-on-1.
+- **Komentar mentah lewat Claude hanya HRD bagian Laporan** (pemilik 2026-12-22): server tidak bisa membedakan akun Claude pribadi dari akun
+  kantor, jadi aturannya per peran. SPV, koordinator, dan HRD posisi tanpa bagian Laporan mendapat skor + ringkasan HRD saja (website
+  tetap seperti biasa). HRD bagian Laporan mendapat komentar anonim (tersamar, L3 tetap dibuang).
 - **Nama sebagai argumen:** `findPerson` mencocokkan di dalam daftar yang boleh dilihat; di luar lingkup = pesan yang sama dengan nama yang tidak ada.
 - **Tulisan orang lain** (audit MCP 2026-12-22): alat yang membawa komentar, esai, ringkasan, rencana, atau catatan orang lain
   (`hasil_kuartal`, `rencana_pengembangan`, `laporan_pegawai`, `rencana_pegawai`, `bahan_ringkasan`) memanggil `answer(..., { untrusted: true })`:
@@ -536,19 +540,35 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   `kuartal_yang_bisa_diisi`, `tenggat_rencana_pengembangan` di `tugas_saya`, tanda `catatan: 'sementara, baru KPI'` (`isProvisional`) di
   `dashboard_tim`/`tren_tim`, `noFinalReason` membedakan "belum Final" dari "tidak ada data". Ubah nama kolom = jalankan ulang eval.
 - **Izin Tulis** (`mcp_access.can_write`, 0069): dipilih pegawai di halaman persetujuan atau Akun Saya, bawaan mati, dibaca ulang tiap
-  permintaan. Supabase melewati halaman persetujuan bila sudah pernah disetujui, karena itu ada saklar di Akun Saya. Membuka
-  `simpan_usulan_ringkasan` (HRD bagian Laporan) dan `simpan_draf_rencana` → `savePlanDraft` (`lib/dev-plan-write.ts`, jalur yang sama dengan formulir). Tak pernah mengirim ke atasan; isi lama
-  hanya diganti dengan `ganti_isi_lama`.
+  permintaan. Supabase melewati halaman persetujuan bila sudah pernah disetujui, karena itu ada saklar di Akun Saya. **Direksi tidak pernah**
+  (`canWriteRole`; rencana Direksi tanpa tahap persetujuan — audit temuan 17): `canWrite` dipaksa mati dan saklarnya ditolak. Membuka
+  `simpan_usulan_ringkasan` (HRD bagian Laporan) dan `simpan_usulan_rencana`.
+- **Usulan rencana** `plan_proposals` (0071, `lib/plan-proposals.ts`, pemilik 2026-12-22): `simpan_usulan_rencana` (`proposePlan`) memeriksa
+  tenggat, `planWindow`, dan status yang bisa diubah, lalu hanya menulis usulan (satu per pegawai per periode laporan). Rencananya baru berubah
+  saat **pemiliknya** menekan Pakai Usulan di Rencana Saya (`applyPlanProposal` → `savePlanDraft`, jalur yang sama dengan Simpan Draf) atau
+  dibuang (`discardPlanProposal`). Ketiganya masuk Log Aktivitas (`devplan.claude_*`). Kartu usulan hanya dimuat bila `mcpEnabled`.
 - **Usulan ringkasan** `summary_proposals` (`lib/summary-proposals.ts`): tampil di `AspectSummaryEditor` (prop `proposal`, HRD Mode Admin). Pakai = simpan
-  lewat aksi ringkasan biasa dulu, baru `dropSummaryProposal`. Jangan menulis `final_reports` dari MCP.
+  lewat aksi ringkasan biasa dulu, baru `dropSummaryProposal`. Jangan menulis `final_reports` dari MCP. Menyimpan wajib **kode pegawai persis**
+  (bukan nama), balasannya menyebut nama, dan usulan HRD lain untuk bagian yang sama hanya diganti dengan `ganti_usulan_orang_lain` (temuan 16).
+- **Pengaman pintu** (`lib/mcp/guard.ts`, dipanggil route SETELAH `authenticateMcp`; identitas tetap hanya di `auth.ts`):
+  saklar darurat `mcp_settings.enabled` (0071; tabel/baris tidak ada = menyala, galat lain = 503), batas
+  `MCP_CALLS_PER_MINUTE` (30) panggilan alat per orang per menit dari `mcp_usage` (gagal hitung = 503, lewat = 429 + `Retry-After`),
+  kiriman bertumpuk (array JSON-RPC) = 400, kiriman > `MCP_MAX_BODY` (256 KB) = 413, tiap alat dibatasi `MCP_TOOL_TIMEOUT_MS` (25 detik,
+  `McpTimeoutError`, dicatat ke log) dan route `maxDuration = 30`. Saklar diubah HRD penuh di Manajemen Akses → Koneksi Claude
+  (`setClaudeSwitch`, Log Akses `access.claude_switch`).
 - **Layar:** kartu Koneksi Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`) dan tab Koneksi Claude di
-  Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus). Mencabut akses berlaku pada panggilan berikutnya.
+  Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus, saklar darurat, daftar "Data pegawai yang dibuka lewat Claude").
+  Mencabut akses berlaku pada panggilan berikutnya.
+- **Log Aktivitas sambungan sendiri** (`lib/mcp/audit.ts` `logClaudeChange`, temuan 14 — bukan Server Action): menyambungkan, memutus, dan
+  nyala/mati izin Tulis (`access.claude_connect|disconnect|write_on|write_off`, ikut Log Akses).
 - **Keluar** (`app/auth/signout`) memakai `scope: 'local'`; bawaan `global` ikut mematikan sambungan Claude dan perangkat lain.
-- **Catatan pemakaian** `mcp_usage`: siapa, alat, waktu, berhasil/tidak. Baris > 90 hari dibuang setiap kali alat dipakai.
+- **Catatan pemakaian** `mcp_usage`: siapa, alat, waktu, berhasil/tidak, dan `subject_id` = pegawai lain yang dibuka (0071, pemilik
+  2026-12-22; alat memanggil `note(id)` dari `answerFor` begitu orangnya ditemukan, juga bila alatnya lalu gagal). Tanpa pertanyaan & isi
+  jawaban. Kolom belum ada → dicatat tanpa itu. Baris > 90 hari dibuang setiap kali alat dipakai.
 - **Token = JWT pengguna biasa**, scope OAuth tidak membatasi REST API. Pagar: kebijakan RESTRICTIVE `no_oauth_token` di semua tabel
   (0067; tabel baru wajib ikut) dan proxy menolak klaim `client_id` yang dipasang sebagai cookie.
 - **Client didaftarkan sendiri** (publik + PKCE); pendaftaran otomatis (DCR) tetap **mati**. Alamat balik hanya milik Claude.
-- **Aktivasi di staging:** (1) jalankan 0067–0070; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
+- **Aktivasi di staging:** (1) jalankan 0067–0071; (2) Authentication → URL Configuration: Site URL = alamat Preview; (3) Authentication →
   OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati; (4) `npx tsx scripts/mcp-staging.ts uji`;
   (5) `npx tsx scripts/mcp-staging.ts daftar`, isi env di Vercel scope Preview, redeploy; (6) di Claude: konektor custom
   `<alamat Preview>/api/mcp` + client ID. Preview harus bisa dibuka tanpa login Vercel (Deployment Protection), karena server
@@ -556,7 +576,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0070
+## 6. Daftar migrasi 0001–0071
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -630,6 +650,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0068 | Koneksi Claude: `mcp_access` (siapa yang boleh) + `mcp_usage` (catatan pemakaian tanpa isi). Hanya service_role, sudah berpagar `no_oauth_token`. Tanpa tabel → alat menjawab 503, tab HRD "belum aktif". **Staging; production sebelum fitur dirilis** |
 | 0069 | Koneksi Claude: kolom `mcp_access.can_write` (izin Tulis, bawaan mati). Tanpa kolom → hanya baca. **Staging; production sebelum fitur dirilis** |
 | 0070 | Koneksi Claude: tabel `summary_proposals` (usulan ringkasan, hanya service_role). Kolom `mcp_access.hrd_access`/`hrd_can_write` **dorman** sejak konektor disatukan (tak dibaca/ditulis). **Staging; production sebelum fitur dirilis** |
+| 0071 | Koneksi Claude, pengaman sebelum production: `mcp_usage.subject_id` + indeks per orang, `mcp_settings` (saklar darurat), `plan_proposals` (usulan rencana). Hanya service_role + `no_oauth_token`. **Staging; production sebelum fitur dirilis** |
 
 ---
 

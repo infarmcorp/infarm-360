@@ -38,7 +38,8 @@ export async function mcpEligibility(userId: string): Promise<McpEligibility> {
   return {
     ok: true,
     actor: {
-      id: userId, name: e.name, dept: e.dept ?? '', role: e.role, row, canWrite: access.data.can_write === true, ...reachOf(row),
+      // Direksi: alat tulis dimatikan sampai rencana Direksi punya tahap persetujuan (audit MCP temuan 17).
+      id: userId, name: e.name, dept: e.dept ?? '', role: e.role, row, canWrite: access.data.can_write === true && canWriteRole(e.role), ...reachOf(row),
     },
   };
 }
@@ -51,17 +52,26 @@ export async function setMcpWrite(userId: string, canWrite: boolean): Promise<bo
   return !!data?.length;
 }
 
+/** Peran yang boleh memakai izin Tulis lewat Claude. Direksi belum (audit MCP temuan 17). */
+export const canWriteRole = (role: string | null | undefined) => role !== 'direksi';
+
 export const USAGE_KEEP_DAYS = 90;
 
-/** Catat pemakaian alat — tanpa pertanyaan & isi jawaban. Best-effort: gagal mencatat tak menggagalkan jawaban. */
-export async function logMcpUsage(employeeId: string, tool: string, ok: boolean): Promise<void> {
+/**
+ * Catat pemakaian alat — tanpa pertanyaan & isi jawaban. `subjectId` = pegawai lain yang datanya dibuka (0071, keputusan
+ * pemilik 2026-12-22); kolom belum ada → dicatat tanpa itu. Best-effort: gagal mencatat tak menggagalkan jawaban.
+ */
+export async function logMcpUsage(employeeId: string, tool: string, ok: boolean, subjectId: string | null = null): Promise<void> {
   try {
     const admin = createAdminClient();
     const cutoff = new Date(Date.now() - USAGE_KEEP_DAYS * 24 * 3600 * 1000).toISOString();
-    const [ins] = await Promise.all([
-      admin.from('mcp_usage').insert({ employee_id: employeeId, tool, ok }),
+    const row = { employee_id: employeeId, tool, ok };
+    const full: typeof row & { subject_id?: string } = subjectId ? { ...row, subject_id: subjectId } : row;
+    let [ins] = await Promise.all([
+      admin.from('mcp_usage').insert(full),
       admin.from('mcp_usage').delete().lt('created_at', cutoff),
     ]);
+    if (ins?.error && subjectId && columnMissing(ins.error)) ins = await admin.from('mcp_usage').insert(row);
     if (ins?.error) console.error('[mcp] gagal mencatat pemakaian', { tool, code: ins.error.code ?? null });
   } catch {
     // Jawaban tetap dikirim; kegagalan dicatat untuk developer, tanpa data pegawai.

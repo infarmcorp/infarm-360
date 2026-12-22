@@ -6,7 +6,7 @@ import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDES, guidesFor } from '@/lib/panduan';
 import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
-import { mcpEligibility, type McpActor } from '@/lib/mcp/access';
+import { canWriteRole, mcpEligibility, type McpActor } from '@/lib/mcp/access';
 import { AkunForm } from './akun-form';
 import { ClaudeCard, type ClaudeConnection } from './claude-card';
 
@@ -97,7 +97,7 @@ async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient
   const { data: grants } = await supabase.auth.oauth.listGrants();
   const ids = mcpClientIds();
   return {
-    reach: { team: actor.team !== null, hrd: actor.hrd }, url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
+    reach: { team: actor.team !== null, hrd: actor.hrd, writable: canWriteRole(actor.role) }, url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
     connected: (grants ?? []).some((g) => ids.includes(g.client.id)), canWrite: actor.canWrite,
   };
 }

@@ -16,7 +16,7 @@ import { canActAsSupervisor, canViewPlan, nextQuarterLabel, planStatusLabel } fr
 import { displayedFinalOf, finalScoreOf, kpiAvgOf, perfLabelOf, playerClassOf, playerLabelOf, roundScore } from '@/lib/scoring';
 import { TREND_META, trendOf } from '@/lib/trend';
 import { fetchAllByIds, fetchAllPaged } from '@/lib/supabase/paginate';
-import { McpUserError } from './answer';
+import { McpUserError, type NoteSubject } from './answer';
 import type { McpActor } from './access';
 import { matchQuarter, planContent, planDeadline, reportAnswer, type Db, type Quarter } from './data';
 import { nameMasker } from './mask';
@@ -195,30 +195,40 @@ async function reportFor(db: Db, actor: McpActor, id: string, p: Period): Promis
   return null;
 }
 
-/** Satu laporan lengkap dengan komentar anonim. Tim: hanya sesudah HRD merilis; HRD: semua status. */
-export async function employeeReport(db: Db, actor: McpActor, who: string, text: string | undefined, origin: string) {
+/** Komentar mentah di koneksi Claude: hanya pemegang izin HRD bagian Laporan (keputusan pemilik 2026-12-22). */
+export const RAW_HRD_ONLY = 'Komentar dan jawaban esai asli tidak dibuka lewat koneksi Claude untuk atasan. Pakai ringkasan HRD di atas; komentar anonimnya bisa dibaca di website lewat link.';
+
+/** Satu laporan. Tim: hanya sesudah HRD merilis, tanpa komentar mentah; HRD bagian Laporan: semua status, komentar anonim. */
+export async function employeeReport(db: Db, actor: McpActor, who: string, text: string | undefined, origin: string, note: NoteSubject = () => {}) {
   const [periods, people] = await Promise.all([allPeriods(db), reportSubjects(db, actor)]);
   const p = pickPeriod(periods, text), emp = findPerson(people, who);
+  note(emp.id);
   const rep = await reportFor(db, actor, emp.id, p);
   if (!rep) throw new McpUserError(`Laporan ${emp.name} untuk ${p.label} belum dirilis HRD.`);
-  // Semua nama pegawai yang dikenal disamarkan di tulisan penilai (audit MCP temuan 4), termasuk penilai eksternal.
-  const mask = nameMasker(await loadPeople(db), emp);
+  const hrd = actor.hrd.includes('laporan');
   // Catatan PDF milik HRD: atasan baru melihatnya setelah Final.
-  const notes = actor.hrd.includes('laporan') || rep.status === 'finalized';
-  return {
+  const notes = hrd || rep.status === 'finalized';
+  const base = {
     pegawai: { nama: emp.name, kode: emp.emp_code, divisi: emp.dept }, status_laporan: reportStatus(rep.status),
     ...(await reportAnswer(db, emp.id, p, notes ? rep : { ...rep, pdfNotes: {} })),
+  };
+  const link = `${origin}/laporan/${emp.id}?period=${p.id}`;
+  if (!hrd) return { ...base, komentar_anonim: RAW_HRD_ONLY, link };
+  // Semua nama pegawai yang dikenal disamarkan di tulisan penilai (audit MCP temuan 4), termasuk penilai eksternal.
+  const mask = nameMasker(await loadPeople(db), emp);
+  return {
+    ...base,
     komentar_anonim: rep.byAspect.map((a) => ({
       aspek: a.name,
       indikator: a.indicators.map((i) => ({ indikator: i.text, masukan: i.entries.map((e) => ({ rating: e.rating, komentar: e.comment && mask(e.comment) })) })),
     })),
     jawaban_esai_anonim: rep.essays.map((e) => ({ pertanyaan: e.question, jawaban: e.answers.map(mask) })),
-    link: `${origin}/laporan/${emp.id}?period=${p.id}`,
+    link,
   };
 }
 
 /** Rencana pengembangan orang lain: aturan lihat sama dengan halamannya (canViewPlan). Tanpa nama = daftar status. */
-export async function teamPlans(db: Db, actor: McpActor, who: string | undefined, text: string | undefined, origin: string) {
+export async function teamPlans(db: Db, actor: McpActor, who: string | undefined, text: string | undefined, origin: string, note: NoteSubject = () => {}) {
   const [people, resolve, periods] = await Promise.all([loadPlanPeople(db), loadSupervisorResolver(db), finalizedPeriods(db)]);
   if (!periods.length) throw new McpUserError('Belum ada laporan yang Final.');
   const me = { id: actor.id, ...actor.row }, hrd = actor.hrd.includes('pengembangan');
@@ -230,6 +240,7 @@ export async function teamPlans(db: Db, actor: McpActor, who: string | undefined
   if (who?.trim()) {
     const ids = new Set(seen.map((e) => e.id));
     const emp = findPerson((await loadPeople(db)).filter((x) => ids.has(x.id)), who);
+    note(emp.id);
     const { missing, plan, items } = await loadPlan(db, emp.id, p.id);
     if (missing) throw new Error('tabel rencana belum ada');
     return {

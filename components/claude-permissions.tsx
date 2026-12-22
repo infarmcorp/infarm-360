@@ -2,7 +2,7 @@ import { Eye, PencilLine, type LucideIcon } from 'lucide-react';
 import type { HrdPart } from '@/lib/mcp/access';
 
 /** Jangkauan orangnya, dari hak akses terkini (lib/mcp/access.ts). */
-export type ClaudeReach = { team: boolean; hrd: HrdPart[] };
+export type ClaudeReach = { team: boolean; hrd: HrdPart[]; writable: boolean };
 
 const HRD_TEXT: Record<HrdPart, string> = {
   dashboard: 'dashboard organisasi', laporan: 'laporan semua pegawai termasuk komentar anonim', progress: 'progress 360°', pengembangan: 'rencana pengembangan semua pegawai',
@@ -12,13 +12,13 @@ const HRD_TEXT: Record<HrdPart, string> = {
 function readLines({ team, hrd }: ClaudeReach): [string, string][] {
   return [
     ['Diri sendiri', 'laporan Final, perbandingan kuartal, rencana pengembangan, link PDF, dan tugas.'],
-    ...(team ? [['Tim', 'dashboard dan tren tim, laporan yang sudah dirilis HRD termasuk komentar anonim, dan rencana pengembangan.'] as [string, string]] : []),
+    ...(team ? [['Tim', `dashboard dan tren tim, laporan yang sudah dirilis HRD${hrd.includes('laporan') ? '' : ' (tanpa komentar asli)'}, dan rencana pengembangan.`] as [string, string]] : []),
     ...(hrd.length ? [['HRD Admin', `${hrd.map((h) => HRD_TEXT[h]).join(', ')}.`] as [string, string]] : []),
   ];
 }
 function writeLines({ hrd }: ClaudeReach): [string, string][] {
   return [
-    ['Diri sendiri', 'mengisi draf rencana pengembangan. Tidak bisa mengirimnya ke atasan.'],
+    ['Diri sendiri', 'menyimpan usulan rencana pengembangan. Baru masuk rencana setelah Anda menekan Pakai Usulan di website.'],
     ...(hrd.includes('laporan') ? [['HRD Admin', 'menyimpan usulan ringkasan. Baru masuk laporan setelah HRD menekan Pakai.'] as [string, string]] : []),
   ];
 }
@@ -30,12 +30,16 @@ export function PermissionPicker({ reach, write, onWrite, disabled }: { reach: C
       <Option icon={Eye} title="Baca" lines={readLines(reach)}>
         <span className="shrink-0 text-xs text-ink-soft">Selalu aktif</span>
       </Option>
-      <label className={`block ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
+      {!reach.writable ? (
+        <Option icon={PencilLine} title="Tulis" lines={[['', 'Belum tersedia untuk Direksi.']]}>
+          <span className="shrink-0 text-xs text-ink-soft">Mati</span>
+        </Option>
+      ) : <label className={`block ${disabled ? 'opacity-60' : 'cursor-pointer'}`}>
         <Option icon={PencilLine} title="Tulis" lines={writeLines(reach)}>
           <input type="checkbox" className="peer sr-only" checked={write} disabled={disabled} onChange={(e) => onWrite(e.target.checked)} />
           <span className="relative h-5 w-9 shrink-0 rounded-full bg-line-strong transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-4 after:w-4 after:rounded-full after:bg-surface after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-4 peer-focus-visible:ring-2 peer-focus-visible:ring-brand-tint" />
         </Option>
-      </label>
+      </label>}
     </div>
   );
 }

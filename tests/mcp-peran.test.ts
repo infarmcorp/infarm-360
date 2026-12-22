@@ -13,7 +13,7 @@ function from(table: string) {
   queries.push(q);
   const rows = () => (tables[table] ?? []).filter((r) => q.tests.every((t) => t(r)));
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'order', 'limit', 'lt', 'range', 'or']) b[m] = () => b;
+  for (const m of ['select', 'order', 'limit', 'lt', 'gte', 'not', 'range', 'or']) b[m] = () => b;
   b.eq = (c: string, v: unknown) => { q.filters.push([c, v]); q.tests.push((r) => !(c in r) || r[c] === v); return b; };
   b.neq = (c: string, v: unknown) => { q.tests.push((r) => r[c] !== v); return b; };
   b.in = (c: string, v: unknown[]) => { q.tests.push((r) => !(c in r) || v.includes(r[c])); return b; };
@@ -109,7 +109,7 @@ describe('satu konektor, alat mengikuti hak akses website', () => {
   });
   it('izin Tulis membuka usulan ringkasan hanya bagi HRD bagian Laporan; alat yang tak terdaftar tak bisa dipanggil', async () => {
     tables.mcp_access = [{ employee_id: 'u1', can_write: true }];
-    expect(await toolNames()).toEqual(expect.arrayContaining(['simpan_draf_rencana', 'simpan_usulan_ringkasan']));
+    expect(await toolNames()).toEqual(expect.arrayContaining(['simpan_usulan_rencana', 'simpan_usulan_ringkasan']));
     as(SPV);
     expect(await toolNames()).not.toContain('simpan_usulan_ringkasan');
     for (const t of ['simpan_usulan_ringkasan', 'dashboard_organisasi', 'progress_360', 'bahan_ringkasan']) {
@@ -140,7 +140,9 @@ describe('laporan pegawai lain', () => {
     teamLoader.mockResolvedValue({ ...REPORT, status: 'in_review', assessors: [], pdfNotes: { Kesimpulan: 'CATATAN-PDF' } });
     const text = (await run('budi')).content[0].text;
     expect(teamLoader).toHaveBeenLastCalledWith('spv', 'u1', 'e2', expect.objectContaining({ id: 'p4' }));
-    expect(text).toContain('sangat jujur');
+    // Komentar mentah lewat Claude hanya untuk HRD bagian Laporan (keputusan pemilik 2026-12-22).
+    expect(text).not.toContain('sangat jujur');
+    expect(text).toContain('tidak dibuka lewat koneksi Claude');
     expect(text).not.toContain('CATATAN-PDF');
     expect(loadReport).not.toHaveBeenCalled();
   });

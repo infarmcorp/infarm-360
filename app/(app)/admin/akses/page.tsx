@@ -7,6 +7,7 @@ import { type AksesLogRow } from './akses-log';
 import { type ClaudeAccessData } from './claude-access';
 import { reachOf } from '@/lib/mcp/access';
 import { mcpEnabled } from '@/lib/mcp/config';
+import { tableMissing } from '@/lib/report-folder';
 import { fetchAllPaged } from '@/lib/supabase/paginate';
 import { CARD, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
@@ -118,19 +119,31 @@ export default async function AdminAksesPage({
   );
 }
 
-/** Pemegang akses koneksi Claude + pemakaian (0068). Tabel belum ada / gagal baca → `ready: false`. */
+/**
+ * Pemegang akses koneksi Claude + pemakaian (0068), saklar darurat & pegawai yang dibuka (0071).
+ * Tabel 0068 belum ada / gagal baca → `ready: false`. Bagian 0071 belum ada → saklar `null`, daftar dibuka kosong.
+ */
 async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Promise<ClaudeAccessData> {
   try {
-    const [access, people, usage] = await Promise.all([
+    const [access, people, usage, sw, opened] = await Promise.all([
       fetchAllPaged((from, to) => admin.from('mcp_access').select('*').order('employee_id').range(from, to)),
       fetchAllPaged((from, to) => admin.from('employees').select('id, name, dept, role, is_active, is_hrd_admin, is_coordinator, hrd_sections').eq('is_external', false).order('name').order('id').range(from, to)),
       fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, created_at').order('id').range(from, to)),
+      admin.from('mcp_settings').select('enabled').eq('id', 1).maybeSingle(),
+      fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, subject_id, tool, ok, created_at').not('subject_id', 'is', null)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).range(from, to)).catch(() => []),
     ]);
+    if (sw.error && !tableMissing(sw.error)) throw new Error('saklar');
+    const nameOf = new Map(people.map((p) => [p.id, p.name]));
     const use = new Map<string, { calls: number; last: string }>();
     for (const u of usage) use.set(u.employee_id, { calls: (use.get(u.employee_id)?.calls ?? 0) + 1, last: u.created_at });
     const granted = new Map(access.map((a) => [a.employee_id, a]));
     return {
       ready: true,
+      switchOn: sw.error ? null : sw.data?.enabled !== false,
+      opened: opened.map((u) => ({
+        at: u.created_at, by: nameOf.get(u.employee_id) ?? '—', tool: u.tool, subject: nameOf.get(u.subject_id ?? '') ?? '—', ok: u.ok,
+      })),
       rows: people.filter((p) => granted.has(p.id)).map((p) => ({
         id: p.id, name: p.name, dept: p.dept ?? '—', canWrite: granted.get(p.id)!.can_write === true,
         reach: reachLabel(p),
@@ -139,7 +152,7 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
       candidates: people.filter((p) => p.is_active && !granted.has(p.id)).map((p) => ({ id: p.id, name: p.name, dept: p.dept ?? '—' })),
     };
   } catch {
-    return { ready: false, rows: [], candidates: [] };
+    return { ready: false, rows: [], candidates: [], switchOn: null, opened: [] };
   }
 }
 

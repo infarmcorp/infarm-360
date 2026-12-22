@@ -44,20 +44,23 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
     title: 'Bahan ringkasan anonim',
     description: 'Khusus menulis ringkasan 360° periode aktif: skor dan komentar anonim satu laporan beserta aturan penulisan HRD. Wajib dipanggil sebelum menulis ringkasan. Kerjakan satu laporan dulu dan minta tanggapan sebelum lanjut. Untuk sekadar membaca laporan, pakai laporan_pegawai.',
     inputSchema: { kode, jenis }, annotations: READ_ONLY,
-  }, (a) => answer('bahan_ringkasan', () => summaryMaterial(db, a.kode, a.jenis), { untrusted: true }));
+  }, (a) => answer('bahan_ringkasan', (note) => summaryMaterial(db, a.kode, a.jenis, note), { untrusted: true }));
 
   if (actor.canWrite) {
     server.registerTool('simpan_usulan_ringkasan', {
       title: 'Simpan usulan ringkasan',
-      description: 'Menyimpan usulan ringkasan untuk ditinjau HRD di website. Tidak mengubah laporan sampai HRD menekan Pakai. Panggil HANYA setelah pengguna melihat isinya dan setuju. Usulan lama dengan kunci yang sama diganti.',
+      description: 'Menyimpan usulan ringkasan untuk ditinjau HRD di website. Tidak mengubah laporan sampai HRD menekan Pakai. Panggil HANYA setelah pengguna melihat isinya dan setuju. Usulan lama dengan kunci yang sama diganti; usulan HRD lain tidak diganti tanpa ganti_usulan_orang_lain. Sebutkan nama pegawai di balasan (kolom pegawai).',
       inputSchema: {
-        kode, jenis,
+        kode: z.string().trim().min(1).max(40).describe('Kode pegawai PERSIS seperti di bahan_ringkasan (bukan nama).'),
+        jenis,
+        ganti_usulan_orang_lain: z.boolean().optional().describe('true hanya bila pengguna sudah setuju usulan HRD lain untuk bagian ini diganti.'),
         usulan: z.array(z.object({
           kunci: z.string().min(1).max(1000).describe('Persis sama dengan kunci di bahan_ringkasan.'),
           ringkasan: z.string().trim().min(1).max(SUMMARY_MAX_LEN),
         })).min(1).max(30),
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-    }, (a) => answer('simpan_usulan_ringkasan', () => proposeSummaries(db, actor, a.kode, a.jenis, a.usulan, origin)));
+    }, (a) => answer('simpan_usulan_ringkasan', (note) =>
+      proposeSummaries(db, actor, a.kode, a.jenis, a.usulan, origin, a.ganti_usulan_orang_lain === true, note)));
   }
 }

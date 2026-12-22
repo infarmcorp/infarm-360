@@ -2,7 +2,8 @@
 
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import { mcpEligibility, setMcpWrite } from '@/lib/mcp/access';
+import { canWriteRole, mcpEligibility, setMcpWrite } from '@/lib/mcp/access';
+import { logClaudeChange } from '@/lib/mcp/audit';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
 
@@ -23,6 +24,7 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
   const request = await readConsent(supabase, user.id, authorizationId);
   if (request.kind !== 'ask') return { ok: false, error: 'Permintaan sudah kedaluwarsa. Ulangi dari Claude.' };
 
+  if (approve && write && !canWriteRole(who.actor.role)) return { ok: false, error: 'Izin Tulis belum tersedia untuk Direksi. Lanjutkan dengan Baca saja.' };
   // Disimpan SEBELUM disetujui: sambungan tak pernah hidup dengan izin yang lebih luas dari pilihan ini.
   if (approve && !(await setMcpWrite(user.id, write))) {
     return { ok: false, error: write ? 'Izin Tulis belum bisa dipakai. Lanjutkan dengan Baca saja.' : 'Gagal menyimpan izin. Coba lagi.' };
@@ -33,5 +35,9 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
     ? await supabase.auth.oauth.approveAuthorization(authorizationId, opts)
     : await supabase.auth.oauth.denyAuthorization(authorizationId, opts);
   if (error || !data || !isClaudeCallback(data.redirect_url)) return { ok: false, error: 'Gagal memproses. Ulangi dari Claude.' };
+  if (approve) {
+    await logClaudeChange(user.id, 'connect', who.actor.name);
+    if (write) await logClaudeChange(user.id, 'write_on', who.actor.name);
+  }
   return { ok: true, url: data.redirect_url };
 }

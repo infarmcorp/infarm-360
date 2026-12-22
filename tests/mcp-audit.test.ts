@@ -19,7 +19,7 @@ function from(table: string) {
     ? { data: null, error: { message: `relation "${table}" rusak`, code: 'XX000' } }
     : { data: (tables[table] ?? []).filter((r) => q.tests.every((t) => t(r))), error: null });
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'order', 'limit', 'lt', 'range', 'or', 'is']) b[m] = () => b;
+  for (const m of ['select', 'order', 'limit', 'lt', 'gte', 'not', 'range', 'or', 'is']) b[m] = () => b;
   b.eq = (c: string, v: unknown) => { q.tests.push((r) => !(c in r) || r[c] === v); return b; };
   b.neq = (c: string, v: unknown) => { q.tests.push((r) => r[c] !== v); return b; };
   b.in = (c: string, v: unknown[]) => { q.tests.push((r) => !(c in r) || v.includes(r[c])); return b; };

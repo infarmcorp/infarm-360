@@ -7,6 +7,7 @@ import { fetchAllByIds } from '@/lib/supabase/paginate';
 import { isFullHrd } from '@/lib/auth/roles';
 import { logHrdAction } from '@/lib/audit/log';
 import { mcpEnabled } from '@/lib/mcp/config';
+import { setMcpSwitch } from '@/lib/mcp/guard';
 
 const Input = z.object({ employeeIds: z.array(z.string().uuid()).min(1).max(500), allow: z.boolean() });
 
@@ -60,4 +61,25 @@ export async function setClaudeAccess(raw: unknown): Promise<{ ok: true; count: 
   });
   revalidatePath('/admin/akses');
   return { ok: true, count: target.length };
+}
+
+/**
+ * Saklar darurat koneksi Claude (0071): mati = semua panggilan Claude ditolak seketika, tanpa deploy. Hanya HRD penuh;
+ * tercatat di Log Aktivitas (Log Akses).
+ */
+export async function setClaudeSwitch(raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
+  const on = z.boolean().safeParse(raw);
+  if (!on.success || !mcpEnabled()) return { ok: false, error: 'Permintaan tidak valid.' };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
+  const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, hrd_sections').eq('id', user.id).maybeSingle();
+  if (!isFullHrd(me)) return { ok: false, error: 'Hanya HRD Admin dengan akses penuh yang dapat mengubah saklar ini.' };
+  if (!(await setMcpSwitch(on.data, user.id))) return { ok: false, error: 'Gagal menyimpan. Hubungi admin aplikasi.' };
+  await logHrdAction({
+    action: 'access.claude_switch', category: 'pegawai',
+    summary: on.data ? 'Menyalakan lagi koneksi Claude untuk semua orang' : 'Mematikan koneksi Claude untuk semua orang (saklar darurat)',
+  });
+  revalidatePath('/admin/akses');
+  return { ok: true };
 }

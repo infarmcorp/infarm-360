@@ -15,6 +15,9 @@ import {
 import { finalizedPeriods, loadPlan, loadSupervisorResolver, loadPlanPeople } from '@/lib/dev-plan-server';
 import { PlanCommentsView, PlanHeader, PlanItemsView, PlanSignatures, RevisionNotice } from './plan-view';
 import { PlanEditor } from './plan-editor';
+import { PlanProposalCard } from './plan-proposal';
+import { loadPlanProposal } from '@/lib/plan-proposals';
+import { mcpEnabled } from '@/lib/mcp/config';
 import { PeriodPicker } from './period-picker';
 import { WithdrawButton } from './withdraw-button';
 import { SessionsSection } from './sessions-section';
@@ -101,6 +104,8 @@ async function MyPlan({ admin, userId, role, name, periodParam, resolve, people,
     : SUPERVISOR_KIND_LABEL[info.kind];
   const plainItems: PlanItem[] = items.map(({ area, target, actions, due_text, companion, success_indicator }) =>
     ({ area, target, actions, due_text, companion, success_indicator }));
+  // Usulan dari Claude (0071) hanya ada bila koneksi Claude aktif. Gagal baca = kartu tidak tampil (rencananya tetap utuh).
+  const proposal = mcpEnabled() ? await loadPlanProposal(admin, { employeeId: userId, periodId: sel.id }).catch(() => null) : null;
 
   return (
     <div className="space-y-4">
@@ -115,8 +120,9 @@ async function MyPlan({ admin, userId, role, name, periodParam, resolve, people,
       )}
       {plan && <RevisionNotice plan={plan} />}
       {plan && !closed && ownerCanWithdraw(status, role) && <WithdrawButton periodId={sel.id} />}
+      {proposal && <PlanProposalCard periodId={sel.id} items={proposal.items} at={proposal.at} editable={editable} currentCount={items.length} />}
       {editable
-        ? <PlanEditor periodId={sel.id} initialItems={plainItems} canSubmit={role !== 'direksi'} />
+        ? <PlanEditor key={items.map((i) => i.id).join(',')} periodId={sel.id} initialItems={plainItems} canSubmit={role !== 'direksi'} />
         : <PlanItemsView items={plainItems} />}
       {plan && <PlanCommentsView plan={plan} />}
       {plan && role !== 'direksi' && <PlanSignatures plan={plan} ownerName={name} />}

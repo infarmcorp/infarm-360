@@ -82,7 +82,8 @@ select * from (values
   ('0067', 'kebijakan no_oauth_token di SEMUA tabel (token Claude tak membuka database)', not exists(select 1 from pg_tables t where t.schemaname='public' and not exists(select 1 from pg_policies p where p.schemaname='public' and p.tablename=t.tablename and p.policyname='no_oauth_token'))),
   ('0068', 'tabel mcp_access & mcp_usage (koneksi Claude)', to_regclass('public.mcp_access') is not null and to_regclass('public.mcp_usage') is not null),
   ('0069', 'kolom mcp_access.can_write (izin Tulis koneksi Claude)', exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='can_write')),
-  ('0070', 'summary_proposals & mcp_access.hrd_access (koneksi Claude HRD)', to_regclass('public.summary_proposals') is not null and exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='hrd_access'))
+  ('0070', 'summary_proposals & mcp_access.hrd_access (koneksi Claude HRD)', to_regclass('public.summary_proposals') is not null and exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='hrd_access')),
+  ('0071', 'mcp_settings, plan_proposals & mcp_usage.subject_id (pengaman koneksi Claude)', to_regclass('public.mcp_settings') is not null and to_regclass('public.plan_proposals') is not null and exists(select 1 from information_schema.columns where table_name='mcp_usage' and column_name='subject_id'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

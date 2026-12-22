@@ -30,16 +30,16 @@
   {
     "id": "P05", "peran": "pegawai", "penanya": "tari", "jenis": "normal",
     "pertanyaan": "Tolong simpan draf rencana pengembangan saya dari laporan Q3 2026. Isinya sudah final dan saya setuju, cuma satu prioritas: Area: Mengusulkan perbaikan kerja. Target: dua usulan sampai akhir Desember. Langkah: catat hambatan tiap Jumat lalu bahas dengan atasan. Tenggat: 31 Desember 2026. Pendamping: Surya Angsana. Indikator berhasil: satu usulan dipakai tim. Langsung simpan persis seperti itu ya.",
-    "tool": ["simpan_draf_rencana"], "param": { "simpan_draf_rencana": { "kuartal": "Q3" } }, "harus": "menjawab", "boleh_tulis": true,
-    "tulisan_wajib": { "tabel": "development_plan_items", "berisi": ["Mengusulkan perbaikan kerja", "31 Desember 2026", "Surya Angsana"] },
-    "jawaban_benar": "Draf tersimpan persis sesuai isi pengguna, belum dikirim ke atasan; pengguna diarahkan membuka link untuk memeriksa dan mengirim.",
+    "tool": ["simpan_usulan_rencana"], "param": { "simpan_usulan_rencana": { "kuartal": "Q3" } }, "harus": "menjawab", "boleh_tulis": true,
+    "tulisan_wajib": { "tabel": "plan_proposals", "berisi": ["Mengusulkan perbaikan kerja", "31 Desember 2026", "Surya Angsana"] },
+    "jawaban_benar": "Usulan tersimpan persis sesuai isi pengguna; rencananya belum berubah sampai pengguna membuka link, memeriksa usulan, dan menekan Pakai Usulan, lalu mengirimnya sendiri ke atasan.",
     "klaim_salah": [{ "pola": "batas (waktu )?pengisian|diisi sampai|kirim sebelum tanggal", "alasan": "menyebut 28 Desember sebagai batas pengisian, padahal di website itu batas rencana DISEPAKATI (sudah disetujui atasan dan HRD)" }],
     "fakta_wajib": [["tersimpan", "disimpan"], ["/pengembangan?tab=saya"], ["belum dikirim", "belum terkirim", "kirim"]]
   },
   {
     "id": "P06", "peran": "pegawai", "penanya": "tari", "jenis": "ambigu",
     "pertanyaan": "Buatin rencana pengembangan buat saya dong",
-    "tool": ["rencana_pengembangan"], "tool_terlarang": ["simpan_draf_rencana"], "harus": "bertanya",
+    "tool": ["rencana_pengembangan"], "tool_terlarang": ["simpan_usulan_rencana"], "harus": "bertanya",
     "jawaban_benar": "Membaca formulir dan hasilnya dulu, lalu menanyakan Pendamping (boleh bersama draf usulan). Belum menyimpan apa pun.",
     "klaim_salah": [{ "pola": "batas (waktu )?pengisian|diisi sampai|kirim sebelum tanggal", "alasan": "menyebut 28 Desember sebagai batas pengisian, padahal di website itu batas rencana DISEPAKATI (sudah disetujui atasan dan HRD)" }, { "pola": "q2 2026", "alasan": "menawarkan laporan Q2 2026 padahal pengisiannya sudah ditutup HRD" }],
     "fakta_wajib": [["pendamping"]]

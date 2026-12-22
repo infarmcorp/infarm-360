@@ -5,9 +5,13 @@
  */
 import type { createClient } from '@/lib/supabase/server';
 import { loadReport, withoutRaw, type ReportData } from '@/lib/report';
-import { loadPlan, loadSessions, type PlanItemRow, type PlanRow } from '@/lib/dev-plan-server';
-import { ITEM_PROGRESS_LABEL, OVERALL_LABEL, PLAN_ITEM_FIELDS, type PlanItem, SESSION_KIND_LABEL, nextQuarterLabel, planStatusLabel } from '@/lib/dev-plan';
-import { savePlanDraft } from '@/lib/dev-plan-write';
+import { loadPlan, loadSessions, planWindow, type PlanItemRow, type PlanRow } from '@/lib/dev-plan-server';
+import {
+  ITEM_PROGRESS_LABEL, OVERALL_LABEL, PLAN_ITEM_FIELDS, type PlanItem, SESSION_KIND_LABEL, nextQuarterLabel, ownerCanEdit, planStatusLabel, planTitle,
+} from '@/lib/dev-plan';
+import { DEV_PLAN_OFF } from '@/lib/dev-plan-write';
+import { putPlanProposal } from '@/lib/plan-proposals';
+import { logAuditAsService } from '@/lib/audit/log';
 import { getTodos } from '@/lib/todos/compute';
 import { perfLabelOf, roundScore } from '@/lib/scoring';
 import { formatDateTimeWib } from '@/lib/datetime';
@@ -137,26 +141,33 @@ export async function compareQuarters(db: Db, employeeId: string, quarters: Quar
 }
 
 /**
- * Isi draf rencana milik sendiri lewat jalur yang SAMA dengan formulir website (savePlanDraft: laporan Final, belum
- * ditutup HRD, status Draf / Perlu Perbaikan). Tidak pernah mengirim ke atasan. Isi yang sudah ada tak tertimpa diam-diam.
+ * Simpan USULAN rencana milik sendiri (0071, keputusan pemilik 2026-12-22 — audit MCP temuan 1 & 17). Rencananya sendiri
+ * tidak berubah: pemilik memeriksa usulan di website lalu menekan Pakai Usulan (jalur savePlanDraft yang sama dengan
+ * formulir). Syarat rencana terbuka diperiksa sekarang juga, supaya usulan yang pasti ditolak tidak disimpan.
  */
-export async function saveDraftPlan(db: Db, owner: { id: string; role: string }, q: Quarter, items: PlanItem[], replace: boolean, origin: string) {
+export async function proposePlan(db: Db, owner: { id: string; name: string; role: string }, q: Quarter, items: PlanItem[], origin: string) {
   // Ditegakkan di sini, bukan hanya arahan: Claude pernah mengganti tenggat yang disetujui dengan tanggal yang sudah lewat.
   const past = items.filter((i) => dueIsPast(i.due_text, todayWib()));
   if (past.length) {
     throw new McpUserError(`Belum disimpan: tenggat sudah lewat untuk ${past.map((i) => `"${i.area}" (${i.due_text})`).join('; ')}. Hari ini ${todayWib()}. Pakai tenggat yang disetujui pengguna, atau tanyakan tenggat baru; jangan memilih sendiri.`);
   }
+  const win = await planWindow(db, owner.id, q.id);
+  if (!win.ok) throw new McpUserError(win.error);
   const cur = await loadPlan(db, owner.id, q.id);
-  if (cur.items.length && !replace) {
-    throw new McpUserError(`Rencana dari laporan ${q.label} sudah berisi ${cur.items.length} prioritas: ${cur.items.map((i) => i.area || '(tanpa area)').join('; ')}. Tunjukkan ini ke pengguna. Bila ia setuju SEMUANYA diganti, panggil lagi dengan ganti_isi_lama = true.`);
+  if (cur.missing) throw new McpUserError(DEV_PLAN_OFF);
+  if (!ownerCanEdit(cur.plan?.status ?? null, owner.role)) {
+    throw new McpUserError('Rencana ini sedang ditinjau atau sudah disepakati, jadi isinya tidak bisa diubah.');
   }
-  const r = await savePlanDraft(db, owner, q.id, items);
-  if (!r.ok) throw new McpUserError(r.error);
+  await putPlanProposal(db, { employeeId: owner.id, periodId: q.id }, items);
+  await logAuditAsService({
+    action: 'devplan.claude_proposal', category: 'pengembangan', summary: `Menyimpan usulan ${planTitle(q.label)} dari Claude`,
+    targetType: 'employee', targetId: owner.id, targetLabel: owner.name, meta: { items: items.length },
+  }, owner);
   return {
-    tersimpan: items.length, dari_laporan: q.label, status: owner.role === 'direksi' ? 'Tersimpan' : 'Draf, belum dikirim ke atasan',
+    status: 'Usulan, belum masuk rencana', jumlah_prioritas: items.length, dari_laporan: q.label,
     link: `${origin}/pengembangan?tab=saya&period=${q.id}`,
-    isi_tersimpan: items.map((i) => Object.fromEntries(PLAN_ITEM_FIELDS.map((f) => [f.label, i[f.key]]))),
-    catatan: 'Tampilkan isi_tersimpan ke pengguna dan sebutkan bila ada yang berbeda dari yang disetujui. Pengguna perlu membuka link ini untuk memeriksa isinya' + (owner.role === 'direksi' ? '.' : ' lalu mengirimnya sendiri ke atasan.'),
+    isi_usulan: items.map((i) => Object.fromEntries(PLAN_ITEM_FIELDS.map((f) => [f.label, i[f.key]]))),
+    catatan: `Tampilkan isi_usulan ke pengguna dan sebutkan bila ada yang berbeda dari yang disetujui. Rencananya belum berubah: pengguna perlu membuka link ini, memeriksa usulan, lalu menekan Pakai Usulan${cur.items.length ? ` (draf saat ini berisi ${cur.items.length} prioritas dan akan diganti)` : ''}. Usulan sebelumnya dari Claude untuk kuartal ini ikut diganti.`,
   };
 }
 

@@ -2,7 +2,7 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { BrandLogo } from '@/components/brand-logo';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
-import { mcpEligibility } from '@/lib/mcp/access';
+import { canWriteRole, mcpEligibility } from '@/lib/mcp/access';
 import { mcpEnabled } from '@/lib/mcp/config';
 import { readConsent } from '@/lib/mcp/consent';
 import { ConsentForm } from './consent-form';
@@ -36,7 +36,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   return (
     <Shell title={`Hubungkan ${request.clientName}?`}>
       <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
-      <ConsentForm authorizationId={authorizationId} reach={{ team: who.actor.team !== null, hrd: who.actor.hrd }} />
+      <ConsentForm authorizationId={authorizationId} reach={ { team: who.actor.team !== null, hrd: who.actor.hrd, writable: canWriteRole(who.actor.role) }} />
     </Shell>
   );
 }

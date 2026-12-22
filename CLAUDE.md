@@ -52,7 +52,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0070` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0071` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -181,13 +181,18 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   yang bisa dibaca = yang bisa dibaca orangnya di website (pegawai = dirinya; SPV/HRD posisi/koordinator + timnya; pemegang izin
   HRD + bagian HRD-nya), dihitung ulang tiap panggilan (`reachOf`, `lib/mcp/access.ts`). Identitas **hanya** dari token; nama pegawai
   boleh menjadi argumen, tetapi hanya dicocokkan di dalam daftar yang boleh dilihat pemanggil (`findPerson`), dan detail laporan tim
-  wajib lewat loader `lib/report.ts`. Raw anonim mengikuti aturan halaman; **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
+  wajib lewat loader `lib/report.ts`. **Komentar/esai mentah lewat Claude hanya untuk HRD bagian Laporan** (anonim, tersamar; pemilik 2026-12-22 —
+  akun Claude pribadi tak bisa dibedakan, jadi SPV/koordinator/HRD tanpa bagian Laporan mendapat skor + ringkasan HRD saja); **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
   bila membawa tulisan orang lain → `answer(..., { untrusted: true })` + komentar/esai lewat `nameMasker`; gagal baca = galat, bukan jawaban kosong.
-  Tulis hanya `simpan_draf_rencana` (lewat `savePlanDraft`) dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan; masuk laporan
-  setelah HRD menekan Pakai), keduanya di balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati). **Tidak pernah** lewat
+  Tulis hanya USULAN (pemilik 2026-12-22): `simpan_usulan_rencana` (`plan_proposals`, 0071; masuk draf setelah pemiliknya menekan Pakai Usulan di website)
+  dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan, kode pegawai persis; masuk laporan setelah HRD menekan Pakai), keduanya di
+  balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati, **Direksi tidak pernah** — `canWriteRole`). Claude **jangan** menulis
+  langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (HRD penuh, Log
+  Akses), batas per menit, tanpa kiriman bertumpuk, batas ukuran & waktu — gagal baca = ditolak. **Tidak pernah** lewat
   Claude: rating 360°, KPI (tulis), persetujuan, rilis, finalisasi, bobot, periode, hak akses, Laporan Pelanggaran; jangan menulis
   `final_reports` dari MCP. Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD penuh. Direksi baru data dirinya (tahap berikutnya).
-  `mcp_usage` tanpa pertanyaan & isi jawaban, dibuang setelah 90 hari — jangan tambah isi.
+  `mcp_usage` = siapa, alat, waktu, hasil, dan pegawai lain yang dibuka (`subject_id`, pemilik 2026-12-22); tanpa pertanyaan & isi jawaban,
+  dibuang setelah 90 hari — jangan tambah isi. Sambung/putus/izin Tulis masuk Log Aktivitas (`lib/mcp/audit.ts`).
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
 - **Cek sesi hemat log** (2026-11-05, TEKNIS.md §5.0): proxy = `getClaims()` (gerbang + refresh); halaman & Server
   Action **tetap** `getUser()` sebelum membaca data — jangan diganti. Tautan menu/tab/daftar baru pakai

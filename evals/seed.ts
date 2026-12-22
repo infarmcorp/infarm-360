@@ -87,7 +87,7 @@ const EMPTY = [
   'culture_aspects', 'indicators', 'qualitative_questions', 'kpi_scores', 'mappings', 'assessments', 'assessment_indicator_scores', 'assessment_qual_answers',
   'result_360', 'final_reports', 'development_plans', 'development_plan_items', 'development_plan_sessions', 'coordinator_team_members',
   'employee_weight_overrides', 'page_grants', 'mcp_usage', 'summary_proposals', 'relation_correction_requests', 'succession_plans', 'hrd_audit_log',
-  'late_penalty_waivers', 'kpi_audit', 'employee_report_folders',
+  'late_penalty_waivers', 'kpi_audit', 'employee_report_folders', 'plan_proposals', 'mcp_settings',
 ];
 
 export function buildSeed(): Tables {

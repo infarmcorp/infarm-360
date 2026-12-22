@@ -10,11 +10,14 @@ import { callAction } from '@/lib/call-action';
 import { colPercents } from '@/lib/table-cols';
 import { formatDateTimeWib } from '@/lib/datetime';
 import { setClaudeAccess } from './claude-actions';
+import { ClaudeOpenedTable, ClaudeSwitch, type ClaudeOpened } from './claude-guard';
 
 export type ClaudeAccessRow = { id: string; name: string; dept: string; canWrite: boolean; reach: string; lastUsed: string | null; calls: number };
 export type ClaudeCandidate = { id: string; name: string; dept: string };
-/** `ready` = tabel 0068 sudah ada. */
-export type ClaudeAccessData = { ready: boolean; rows: ClaudeAccessRow[]; candidates: ClaudeCandidate[] };
+/** `ready` = tabel 0068 sudah ada. `switchOn` null = saklar darurat (0071) belum ada. */
+export type ClaudeAccessData = {
+  ready: boolean; rows: ClaudeAccessRow[]; candidates: ClaudeCandidate[]; switchOn: boolean | null; opened: ClaudeOpened[];
+};
 
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set);
@@ -78,6 +81,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
           dicabut atau orangnya dinonaktifkan, Claude langsung ikut tertutup. Pertanyaan dan jawabannya tidak dicatat di sini.
         </p>
       </div>
+      <ClaudeSwitch on={data.switchOn} />
       {msg && <p className={`text-xs ${msg.ok ? 'text-brand-ink' : 'text-danger-ink'}`}>{msg.text}</p>}
 
       <SectionHeader label="Beri akses" />
@@ -162,6 +166,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
         onConfirm={() => change(dropped, false)} onCancel={() => setAsk(false)}>
         Claude langsung tidak bisa membaca data mereka. Chat yang sudah ada tetap tersimpan di akun Claude masing-masing.
       </ConfirmDialog>
+      <ClaudeOpenedTable rows={data.opened} />
     </div>
   );
 }

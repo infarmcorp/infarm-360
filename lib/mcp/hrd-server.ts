@@ -44,7 +44,7 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
     title: 'Bahan ringkasan anonim',
     description: 'Khusus menulis ringkasan 360° periode aktif: skor dan komentar anonim satu laporan beserta aturan penulisan HRD. Wajib dipanggil sebelum menulis ringkasan. Kerjakan satu laporan dulu dan minta tanggapan sebelum lanjut. Untuk sekadar membaca laporan, pakai laporan_pegawai.',
     inputSchema: { kode, jenis }, annotations: READ_ONLY,
-  }, (a) => answer('bahan_ringkasan', () => summaryMaterial(db, a.kode, a.jenis)));
+  }, (a) => answer('bahan_ringkasan', () => summaryMaterial(db, a.kode, a.jenis), { untrusted: true }));
 
   if (actor.canWrite) {
     server.registerTool('simpan_usulan_ringkasan', {

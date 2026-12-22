@@ -18,7 +18,8 @@ import { TREND_META, trendOf } from '@/lib/trend';
 import { fetchAllByIds, fetchAllPaged } from '@/lib/supabase/paginate';
 import { McpUserError } from './answer';
 import type { McpActor } from './access';
-import { matchQuarter, planContent, reportAnswer, type Db, type Quarter } from './data';
+import { matchQuarter, planContent, planDeadline, reportAnswer, type Db, type Quarter } from './data';
+import { nameMasker } from './mask';
 
 export type Person = {
   id: string; emp_code: string; name: string; nickname: string | null; dept: string; role: string; is_active: boolean; is_external: boolean;
@@ -27,6 +28,13 @@ export type Period = Quarter & { status: string };
 const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau', finalized: 'Final' };
 const reportStatus = (status: string | null | undefined) => (status ? STATUS_LABEL[status] ?? status : 'Belum ada laporan');
 const TREND_MAX = 8;
+export const PROVISIONAL = 'sementara, baru KPI';
+/**
+ * Skor Akhir yang baru berisi KPI karena 360° belum masuk (periode memakai 360°, laporan belum Final). Eval A02: tanpa tanda
+ * ini Claude membandingkan "88,5 hanya KPI" dengan kuartal lengkap dan menyimpulkan anggota tim membaik.
+ */
+export const isProvisional = (has360: boolean, kpi: number | null, s360: number | null, status: string | null | undefined) =>
+  has360 && kpi != null && s360 == null && status !== 'finalized';
 const s = (n: number | null | undefined) => (n == null ? null : roundScore(n));
 const mean = (xs: (number | null)[]) => {
   const v = xs.filter((x): x is number => x != null);
@@ -103,6 +111,7 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
       out: {
         nama: m.name, divisi: m.dept, ...(m.id === actor.id ? { diri_sendiri: true } : {}), ...(m.is_active ? {} : { nonaktif: true }),
         kpi: s(kpi), kpi_per_bulan: months.map(s), skor_360: s(s360), skor_akhir: s(final), kategori: final == null ? null : perfLabelOf(roundScore(final)),
+        ...(isProvisional(p.has_360, kpi, s360, rep?.status) ? { catatan: PROVISIONAL } : {}),
         kelas_4_box: playerLabelOf(playerClassOf(kpi, p.has_360 ? s360 : null)), tren_kpi: trend === 'empty' ? null : TREND_META[trend].label,
         aspek_360: Object.fromEntries([...(aspects?.byEmp.get(m.id) ?? [])].map(([k, v]) => [k, s(v)])),
         status_laporan: reportStatus(rep?.status), laporan_disetujui: !!rep?.spv_acc,
@@ -111,9 +120,11 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
   }).filter((r) => r.active || r.kpiAvg != null || r.s360 != null).sort((a, b) => (b.final ?? -1) - (a.final ?? -1));
   const team = teamAverages(rows);
   const empty = rows.every((r) => r.kpiAvg == null && r.s360 == null);
+  const provisional = rows.filter((r) => 'catatan' in r.out).length;
   return {
     periode: p.label, periode_aktif: p.status === 'active', jumlah_pegawai: rows.length,
-    ...(empty ? { catatan: noScores(p, periods) } : {}),
+    ...(empty ? { catatan: noScores(p, periods) }
+      : provisional ? { catatan: `${provisional} pegawai bertanda "${PROVISIONAL}": skor 360°-nya belum masuk, jadi Skor Akhirnya belum lengkap dan belum bisa dibandingkan dengan kuartal lain.` } : {}),
     rerata: { kpi_tim: s(team.kpi), kpi_perusahaan: s(company.kpi), skor_360_tim: s(team.s360), skor_360_perusahaan: s(company.s360) },
     aspek_360: [...(aspects ? aspectAveragesFrom(aspects) : [])].map(([aspek, v]) => ({ aspek, tim: s(v), organisasi: s(orgAspects?.get(aspek)) })),
     pegawai: rows.map((r) => r.out),
@@ -136,22 +147,31 @@ export async function teamTrend(db: Db, actor: McpActor) {
   const kpi = new Map(h.kpi.map((r) => [`${r.employee_id}|${r.ym}`, r.score]));
   const s360 = new Map(h.r360.map((r) => [`${r.employee_id}|${r.period_id}`, r.score]));
   const report = new Map(h.reports.map((r) => [`${r.employee_id}|${r.period_id}`, r]));
-  type Row = { kuartal: string; kpi: number | null; skor_360: number | null; skor_akhir: number | null };
+  type Row = { kuartal: string; kpi: number | null; skor_360: number | null; skor_akhir: number | null; catatan?: string };
   const rowOf = (id: string, p: Period): Row => {
     const k = kpiAvgOf((months.get(p.id) ?? []).map((ym) => kpi.get(`${id}|${ym}`) ?? null));
     const x = p.has_360 ? s360.get(`${id}|${p.id}`) ?? null : null;
-    return { kuartal: p.label, kpi: k, skor_360: x, skor_akhir: displayedFinalOf(finalScoreOf(k, x, p.has_360), report.get(`${id}|${p.id}`)) };
+    const rep = report.get(`${id}|${p.id}`);
+    return {
+      kuartal: p.label, kpi: k, skor_360: x, skor_akhir: displayedFinalOf(finalScoreOf(k, x, p.has_360), rep),
+      ...(isProvisional(p.has_360, k, x, rep?.status) ? { catatan: PROVISIONAL } : {}),
+    };
   };
   const filled = (r: Row) => r.kpi != null || r.skor_360 != null;
-  const rounded = (r: Row): Row => ({ kuartal: r.kuartal, kpi: s(r.kpi), skor_360: s(r.skor_360), skor_akhir: s(r.skor_akhir) });
+  const rounded = (r: Row): Row => ({ kuartal: r.kuartal, kpi: s(r.kpi), skor_360: s(r.skor_360), skor_akhir: s(r.skor_akhir), ...(r.catatan ? { catatan: r.catatan } : {}) });
+  /** Rerata tim ikut ditandai bila sebagian atau semua anggotanya baru KPI. */
+  const teamNote = (rows: Row[]) => {
+    const n = rows.filter((r) => r.catatan).length, total = rows.filter(filled).length;
+    return !n ? {} : { catatan: n === total ? PROVISIONAL : `${n} dari ${total} anggota ${PROVISIONAL}` };
+  };
   const shown = periods.filter((p) => members.some((m) => filled(rowOf(m.id, p)))).slice(0, TREND_MAX).reverse();
   return {
     rerata_tim: shown.map((p) => {
       const rows = members.map((m) => rowOf(m.id, p));
-      return rounded({ kuartal: p.label, kpi: mean(rows.map((r) => r.kpi)), skor_360: mean(rows.map((r) => r.skor_360)), skor_akhir: mean(rows.map((r) => r.skor_akhir)) });
+      return rounded({ kuartal: p.label, kpi: mean(rows.map((r) => r.kpi)), skor_360: mean(rows.map((r) => r.skor_360)), skor_akhir: mean(rows.map((r) => r.skor_akhir)), ...teamNote(rows) });
     }),
     pegawai: members.map((m) => ({ nama: m.name, kuartal: shown.map((p) => rowOf(m.id, p)).filter(filled).map(rounded) })).filter((m) => m.kuartal.length),
-    catatan: 'Rerata tim bisa berubah karena anggotanya berganti, bukan hanya karena skor orangnya naik atau turun.',
+    catatan: `Rerata tim bisa berubah karena anggotanya berganti, bukan hanya karena skor orangnya naik atau turun. Kuartal bertanda "${PROVISIONAL}" belum punya skor 360°: jangan dibandingkan dengan kuartal lengkap untuk menyimpulkan naik atau turun.`,
   };
 }
 
@@ -181,15 +201,18 @@ export async function employeeReport(db: Db, actor: McpActor, who: string, text:
   const p = pickPeriod(periods, text), emp = findPerson(people, who);
   const rep = await reportFor(db, actor, emp.id, p);
   if (!rep) throw new McpUserError(`Laporan ${emp.name} untuk ${p.label} belum dirilis HRD.`);
+  // Semua nama pegawai yang dikenal disamarkan di tulisan penilai (audit MCP temuan 4), termasuk penilai eksternal.
+  const mask = nameMasker(await loadPeople(db), emp);
   // Catatan PDF milik HRD: atasan baru melihatnya setelah Final.
   const notes = actor.hrd.includes('laporan') || rep.status === 'finalized';
   return {
     pegawai: { nama: emp.name, kode: emp.emp_code, divisi: emp.dept }, status_laporan: reportStatus(rep.status),
     ...(await reportAnswer(db, emp.id, p, notes ? rep : { ...rep, pdfNotes: {} })),
     komentar_anonim: rep.byAspect.map((a) => ({
-      aspek: a.name, indikator: a.indicators.map((i) => ({ indikator: i.text, masukan: i.entries.map((e) => ({ rating: e.rating, komentar: e.comment })) })),
+      aspek: a.name,
+      indikator: a.indicators.map((i) => ({ indikator: i.text, masukan: i.entries.map((e) => ({ rating: e.rating, komentar: e.comment && mask(e.comment) })) })),
     })),
-    jawaban_esai_anonim: rep.essays.map((e) => ({ pertanyaan: e.question, jawaban: e.answers })),
+    jawaban_esai_anonim: rep.essays.map((e) => ({ pertanyaan: e.question, jawaban: e.answers.map(mask) })),
     link: `${origin}/laporan/${emp.id}?period=${p.id}`,
   };
 }
@@ -202,7 +225,7 @@ export async function teamPlans(db: Db, actor: McpActor, who: string | undefined
   const seen = people.filter((e) => e.id !== actor.id && (hrd || canViewPlan(resolve(e), me, e.id, 'spv')));
   const p = text?.trim() ? matchQuarter(periods, text) : periods[0];
   if (!p) throw new McpUserError(`Belum ada laporan Final di periode itu. Yang tersedia: ${periods.map((x) => x.label).join(', ')}.`);
-  const base = { dari_laporan: p.label, dijalankan_di: nextQuarterLabel(p.label), batas_pengisian: p.dev_plan_due, ditutup_hrd: !!p.dev_plan_closed_at };
+  const base = { dari_laporan: p.label, dijalankan_di: nextQuarterLabel(p.label), ...planDeadline(p.dev_plan_due), ditutup_hrd: !!p.dev_plan_closed_at };
 
   if (who?.trim()) {
     const ids = new Set(seen.map((e) => e.id));

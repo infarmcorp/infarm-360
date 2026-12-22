@@ -47,25 +47,43 @@ export type ReportData = {
 };
 
 /**
+ * Hasil query, atau lempar bila gagal. Gagal membaca TIDAK boleh tampak sebagai "tidak ada data" (audit MCP temuan 6):
+ * KPI yang gagal dibaca membuat Skor Akhir tampak sah padahal hanya dari 360°. Pesan umum; rincian database tak ikut.
+ */
+function must<T extends { error: unknown }>(r: T): T {
+  if (r.error) throw new Error('Gagal membaca data laporan');
+  return r;
+}
+
+const byText = (a: string, b: string) => a.localeCompare(b, 'id');
+/**
+ * Urutan komentar anonim TIDAK boleh mengikuti urutan penilai (audit MCP temuan 5): bila sama di tiap indikator, semua
+ * "komentar ke-1" bisa dirangkai menjadi satu orang lalu dikenali dari gaya bahasanya. Diurutkan dari isinya (rating
+ * tertinggi, lalu abjad komentar) — tetap sama saat dimuat ulang, dan tak bisa dibalik ke urutan penilai.
+ */
+export const anonymousOrder = (entries: RawEntry[]): RawEntry[] =>
+  [...entries].sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1) || byText(a.comment ?? '', b.comment ?? ''));
+
+/**
  * Muat data Dokumen Laporan rinci untuk satu pegawai+periode (tunduk RLS pemanggil).
  * Aspek 360° "others" = skor TERBOBOT per kelas penilai (Atasan/Peer/Cross/Bawahan) via
  * weightedScore360 + skema bobot aktif — konsisten dgn Skor 360° headline & dashboard; Self
  * dikecualikan & disimpan terpisah di .self (rata-rata biasa). Komentar mentah per penilai.
  */
 export async function loadReport(supabase: SB, employeeId: string, period: { id: string; label: string; has_360: boolean }): Promise<ReportData | null> {
-  const { data: emp } = await supabase.from('employees').select('id, name, dept').eq('id', employeeId).maybeSingle();
+  const { data: emp } = must(await supabase.from('employees').select('id, name, dept').eq('id', employeeId).maybeSingle());
   if (!emp) return null;
 
   // Skor inti.
-  const { data: months } = await supabase.from('period_months').select('ym').eq('period_id', period.id);
+  const { data: months } = must(await supabase.from('period_months').select('ym').eq('period_id', period.id));
   const yms = (months ?? []).map((m) => m.ym);
   const { data: kpi } = yms.length
-    ? await supabase.from('kpi_scores').select('score').eq('employee_id', employeeId).in('ym', yms) : { data: [] };
+    ? must(await supabase.from('kpi_scores').select('score').eq('employee_id', employeeId).in('ym', yms)) : { data: [] };
   const kpiAvg = kpiAvgOf((kpi ?? []).map((k) => Number(k.score)));
-  const { data: r } = await supabase.from('result_360').select('score, late_penalty').eq('employee_id', employeeId).eq('period_id', period.id).maybeSingle();
+  const { data: r } = must(await supabase.from('result_360').select('score, late_penalty').eq('employee_id', employeeId).eq('period_id', period.id).maybeSingle());
   const s360 = r?.score ?? null;
   const latePenalty360 = Number(r?.late_penalty ?? 0);
-  const { data: fr } = await supabase.from('final_reports').select('status, final_score, content').eq('employee_id', employeeId).eq('period_id', period.id).maybeSingle();
+  const { data: fr } = must(await supabase.from('final_reports').select('status, final_score, content').eq('employee_id', employeeId).eq('period_id', period.id).maybeSingle());
   // Laporan FINAL → angka tersimpan (yang dilihat pegawai); selain itu angka hidup (rumus resmi tunggal).
   const finalScore = displayedFinalOf(finalScoreOf(kpiAvg, s360, period.has_360), fr);
   const frContent = (fr?.content ?? {}) as {
@@ -77,40 +95,40 @@ export async function loadReport(supabase: SB, employeeId: string, period: { id:
   const qualSummaries = frContent.qualSummaries ?? {};
 
   // Aspek & indikator periode.
-  const { data: aspectRows } = await supabase.from('culture_aspects').select('id, name, order_idx').eq('period_id', period.id).order('order_idx');
+  const { data: aspectRows } = must(await supabase.from('culture_aspects').select('id, name, order_idx').eq('period_id', period.id).order('order_idx'));
   const aspectList = aspectRows ?? [];
   const { data: indRows } = aspectList.length
-    ? await supabase.from('indicators').select('id, aspect_id, text, order_idx').in('aspect_id', aspectList.map((a) => a.id)).order('order_idx') : { data: [] };
+    ? must(await supabase.from('indicators').select('id, aspect_id, text, order_idx').in('aspect_id', aspectList.map((a) => a.id)).order('order_idx')) : { data: [] };
   const indById = new Map((indRows ?? []).map((i) => [i.id, i]));
   const indAspect = new Map((indRows ?? []).map((i) => [i.id, i.aspect_id]));
 
   // Penilaian terkirim untuk pegawai ini.
-  const { data: asmts } = await supabase
-    .from('assessments').select('id, assessor_id').eq('target_id', employeeId).eq('period_id', period.id).eq('status', 'submitted');
+  const { data: asmts } = must(await supabase
+    .from('assessments').select('id, assessor_id').eq('target_id', employeeId).eq('period_id', period.id).eq('status', 'submitted'));
   const asmtList = asmts ?? [];
   const asmtIds = asmtList.map((a) => a.id);
 
   const { data: scoreRows } = asmtIds.length
-    ? await supabase.from('assessment_indicator_scores').select('assessment_id, indicator_id, rating, comment').in('assessment_id', asmtIds) : { data: [] };
+    ? must(await supabase.from('assessment_indicator_scores').select('assessment_id, indicator_id, rating, comment').in('assessment_id', asmtIds)) : { data: [] };
   const { data: qaRows } = asmtIds.length
-    ? await supabase.from('assessment_qual_answers').select('assessment_id, question_id, answer').in('assessment_id', asmtIds) : { data: [] };
-  const { data: quals } = await supabase.from('qualitative_questions').select('id, text').eq('period_id', period.id).order('order_idx');
+    ? must(await supabase.from('assessment_qual_answers').select('assessment_id, question_id, answer').in('assessment_id', asmtIds)) : { data: [] };
+  const { data: quals } = must(await supabase.from('qualitative_questions').select('id, text').eq('period_id', period.id).order('order_idx'));
   const qualById = new Map((quals ?? []).map((q) => [q.id, q.text]));
 
   const assessorIds = [...new Set(asmtList.map((a) => a.assessor_id))];
   const { data: assessorEmps } = assessorIds.length
-    ? await supabase.from('employees').select('id, name').in('id', assessorIds) : { data: [] };
+    ? must(await supabase.from('employees').select('id, name').in('id', assessorIds)) : { data: [] };
   const nameById = new Map((assessorEmps ?? []).map((e) => [e.id, e.name]));
-  const { data: maps } = await supabase.from('mappings').select('assessor_id, relation').eq('target_id', employeeId).eq('period_id', period.id);
+  const { data: maps } = must(await supabase.from('mappings').select('assessor_id, relation').eq('target_id', employeeId).eq('period_id', period.id));
   const relById = new Map((maps ?? []).map((m) => [m.assessor_id, m.relation]));
   // Skema bobot aktif (config; dibaca via service_role agar andal untuk semua pemanggil —
   // pegawai/SPV/Direksi belum tentu punya RLS baca weight_schemes).
   const cfg = createAdminClient();
   const [{ data: ws }, { data: ovr }, { data: pmeta }] = await Promise.all([
-    cfg.from('weight_schemes').select('model, weights').eq('period_id', period.id).eq('is_active', true).maybeSingle(),
+    cfg.from('weight_schemes').select('model, weights').eq('period_id', period.id).eq('is_active', true).maybeSingle().then(must),
     // Bobot KHUSUS pegawai ini (migrasi 0031) — sama dengan computeResult360 (audit 2026-09-29).
-    cfg.from('employee_weight_overrides').select('model, weights').eq('period_id', period.id).eq('employee_id', employeeId).maybeSingle(),
-    cfg.from('periods').select('start_date').eq('id', period.id).maybeSingle(),
+    cfg.from('employee_weight_overrides').select('model, weights').eq('period_id', period.id).eq('employee_id', employeeId).maybeSingle().then(must),
+    cfg.from('periods').select('start_date').eq('id', period.id).maybeSingle().then(must),
   ]);
   const scheme = ovr ?? ws;
   // Bobot khusus dipakai apa adanya; skema periode 2 kelas Q3 dst. → bobot otomatis BR-10.
@@ -169,10 +187,10 @@ export async function loadReport(supabase: SB, employeeId: string, period: { id:
     const indicators: IndicatorRaw[] = inds.map((ind) => {
       qnum += 1;
       const rows = (scoreRows ?? []).filter((s) => s.indicator_id === ind.id && !isSelfAsmt(s.assessment_id));
-      const ratings = rows.filter((s) => s.rating != null).map((s) => s.rating as number);
-      const entries: RawEntry[] = rows
+      const ratings = rows.filter((s) => s.rating != null).map((s) => s.rating as number).sort((a, b) => b - a);
+      const entries: RawEntry[] = anonymousOrder(rows
         .map((s) => ({ rating: s.rating, comment: s.comment?.trim() || null }))
-        .filter((e) => e.rating != null || e.comment != null);
+        .filter((e) => e.rating != null || e.comment != null));
       return { num: qnum, text: ind.text, ratings, entries };
     });
     return { name: asp.name, indicators };
@@ -183,7 +201,8 @@ export async function loadReport(supabase: SB, employeeId: string, period: { id:
     question: q.text,
     answers: (qaRows ?? [])
       .filter((a) => a.question_id === q.id && !isSelfAsmt(a.assessment_id) && a.answer && a.answer.trim())
-      .map((a) => a.answer!.trim()),
+      .map((a) => a.answer!.trim())
+      .sort(byText),
   })).filter((g) => g.answers.length > 0);
 
   // Komentar per penilai.

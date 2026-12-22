@@ -224,7 +224,8 @@ describe('alat', () => {
   it('tugas HRD: Mode SPV dan Mode Admin dipisah', async () => {
     employee = { data: { ...EMP, role: 'hrd' }, error: null };
     expect((await answer('tugas_saya')).tugas).toEqual(['Nilai 3 rekan']);
-    expect(getTodos.mock.calls.map((c) => c.slice(1))).toEqual([['u1', 'hrd', 'spv'], ['u1', 'hrd', 'admin']]);
+    // strict: tugas yang gagal dibaca menggagalkan jawaban, bukan menjadi "tidak ada tugas".
+    expect(getTodos.mock.calls.map((c) => c.slice(1))).toEqual([['u1', 'hrd', 'spv', { strict: true }], ['u1', 'hrd', 'admin', { strict: true }]]);
   });
   it('galat database tak bocor ke Claude; pemakaian dicatat tanpa isi', async () => {
     await runTool('hasil_kuartal', { kuartal: 'Q3 2026' });

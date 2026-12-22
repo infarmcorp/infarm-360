@@ -53,28 +53,39 @@ export type PlanPeriod = { id: string; label: string; dev_plan_closed_at: string
  * Gerbang "rencana terbuka" untuk (pegawai, periode laporan): laporan pegawai di periode itu FINAL dan HRD belum
  * menutup rencana periode itu. Periode aktif/terkunci TIDAK berpengaruh (1-on-1 berjalan di kuartal berikutnya).
  */
+/** Pesan umum bila data rencana gagal dibaca; rincian database tidak ditampilkan. */
+export const READ_FAILED = 'Gagal membaca data rencana. Coba lagi nanti.';
+
 export async function planWindow(
   admin: SB, employeeId: string, periodId: string,
 ): Promise<{ ok: true; period: PlanPeriod } | { ok: false; error: string }> {
-  const [{ data: period }, { data: fr }] = await Promise.all([
+  const [{ data: period, error: e1 }, { data: fr, error: e2 }] = await Promise.all([
     admin.from('periods').select('id, label, dev_plan_closed_at, dev_plan_due').eq('id', periodId).maybeSingle(),
     admin.from('final_reports').select('status').eq('employee_id', employeeId).eq('period_id', periodId).maybeSingle(),
   ]);
+  if (e1 || e2) return { ok: false, error: READ_FAILED };
   if (!period) return { ok: false, error: 'Periode tidak ditemukan' };
   if (fr?.status !== 'finalized') return { ok: false, error: 'Laporan periode ini belum Final — rencana belum bisa diisi' };
   if (period.dev_plan_closed_at) return { ok: false, error: 'Rencana Pengembangan periode ini sudah ditutup HRD' };
   return { ok: true, period };
 }
 
-/** Rencana + prioritas (urut). `missing` = tabel belum ada (migrasi 0055 belum dijalankan). */
+/**
+ * Rencana + prioritas (urut). `missing` = tabel belum ada (migrasi 0055 belum dijalankan). Gagal baca lain = lempar, bukan
+ * "belum ada rencana": kalau tidak, isi lama bisa tertimpa tanpa peringatan (audit MCP temuan 6).
+ */
 export async function loadPlan(
   admin: SB, employeeId: string, periodId: string,
 ): Promise<{ missing: boolean; plan: PlanRow | null; items: PlanItemRow[] }> {
   const { data: plan, error } = await admin.from('development_plans').select('*')
     .eq('employee_id', employeeId).eq('source_period_id', periodId).maybeSingle();
-  if (error) return { missing: tableMissing(error), plan: null, items: [] };
+  if (error) {
+    if (tableMissing(error)) return { missing: true, plan: null, items: [] };
+    throw new Error(READ_FAILED);
+  }
   if (!plan) return { missing: false, plan: null, items: [] };
-  const { data: items } = await admin.from('development_plan_items').select('*').eq('plan_id', plan.id).order('order_idx');
+  const { data: items, error: itemsErr } = await admin.from('development_plan_items').select('*').eq('plan_id', plan.id).order('order_idx');
+  if (itemsErr) throw new Error(READ_FAILED);
   return { missing: false, plan: plan as PlanRow, items: (items ?? []) as PlanItemRow[] };
 }
 
@@ -87,8 +98,9 @@ export async function finalizedPeriods(admin: SB, employeeId?: string): Promise<
   });
   const ids = [...new Set(rows.map((r) => r.period_id))];
   if (!ids.length) return [];
-  const { data } = await admin.from('periods').select('id, label, start_date, dev_plan_closed_at, dev_plan_due')
+  const { data, error } = await admin.from('periods').select('id, label, start_date, dev_plan_closed_at, dev_plan_due')
     .in('id', ids).order('start_date', { ascending: false });
+  if (error) throw new Error(READ_FAILED);
   return (data ?? []).map((p) => ({ id: p.id, label: p.label, dev_plan_closed_at: p.dev_plan_closed_at ?? null, dev_plan_due: p.dev_plan_due ?? null }));
 }
 
@@ -108,6 +120,9 @@ export type SessionRow = Database['public']['Tables']['development_plan_sessions
 export async function loadSessions(admin: SB, planId: string): Promise<{ missing: boolean; sessions: SessionRow[] }> {
   const { data, error } = await admin.from('development_plan_sessions').select('*').eq('plan_id', planId)
     .order('session_date', { ascending: false }).order('created_at', { ascending: false });
-  if (error) return { missing: tableMissing(error), sessions: [] };
+  if (error) {
+    if (tableMissing(error)) return { missing: true, sessions: [] };
+    throw new Error(READ_FAILED);
+  }
   return { missing: false, sessions: (data ?? []) as SessionRow[] };
 }

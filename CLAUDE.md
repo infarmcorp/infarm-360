@@ -181,7 +181,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   yang bisa dibaca = yang bisa dibaca orangnya di website (pegawai = dirinya; SPV/HRD posisi/koordinator + timnya; pemegang izin
   HRD + bagian HRD-nya), dihitung ulang tiap panggilan (`reachOf`, `lib/mcp/access.ts`). Identitas **hanya** dari token; nama pegawai
   boleh menjadi argumen, tetapi hanya dicocokkan di dalam daftar yang boleh dilihat pemanggil (`findPerson`), dan detail laporan tim
-  wajib lewat loader `lib/report.ts`. Raw anonim mengikuti aturan halaman; **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah.
+  wajib lewat loader `lib/report.ts`. Raw anonim mengikuti aturan halaman; **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
+  bila membawa tulisan orang lain → `answer(..., { untrusted: true })` + komentar/esai lewat `nameMasker`; gagal baca = galat, bukan jawaban kosong.
   Tulis hanya `simpan_draf_rencana` (lewat `savePlanDraft`) dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan; masuk laporan
   setelah HRD menekan Pakai), keduanya di balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati). **Tidak pernah** lewat
   Claude: rating 360°, KPI (tulis), persetujuan, rilis, finalisasi, bobot, periode, hak akses, Laporan Pelanggaran; jangan menulis

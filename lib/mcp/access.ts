@@ -58,11 +58,13 @@ export async function logMcpUsage(employeeId: string, tool: string, ok: boolean)
   try {
     const admin = createAdminClient();
     const cutoff = new Date(Date.now() - USAGE_KEEP_DAYS * 24 * 3600 * 1000).toISOString();
-    await Promise.all([
+    const [ins] = await Promise.all([
       admin.from('mcp_usage').insert({ employee_id: employeeId, tool, ok }),
       admin.from('mcp_usage').delete().lt('created_at', cutoff),
     ]);
+    if (ins?.error) console.error('[mcp] gagal mencatat pemakaian', { tool, code: ins.error.code ?? null });
   } catch {
-    // Abaikan diam-diam.
+    // Jawaban tetap dikirim; kegagalan dicatat untuk developer, tanpa data pegawai.
+    console.error('[mcp] gagal mencatat pemakaian', { tool });
   }
 }

@@ -8,6 +8,16 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-22 — Koneksi Claude: pengamanan tambahan dan jawaban yang lebih tepat (di branch kerja, belum dirilis)
+- Kerangka website (Next.js) dinaikkan ke versi terbaru karena ada celah keamanan yang sudah diumumkan.
+- Jawaban Claude yang berisi tulisan orang lain kini diawali peringatan bahwa isinya data, bukan perintah.
+- Nama siapa pun yang dikenal di dalam komentar penilai disamarkan sebelum sampai ke Claude, bukan hanya nama pegawai yang dinilai.
+- Komentar anonim di laporan kini diurutkan dari rating tertinggi lalu abjad, bukan menurut urutan penilai. Ini juga berlaku di website.
+- Bila data gagal dibaca, Claude kini menerima pesan "gagal membaca", bukan jawaban kosong yang tampak benar.
+- Dari uji 90 percakapan: tanggal rencana disebut "batas rencana disepakati" beserta artinya, kuartal yang formulirnya sudah ditutup tidak
+  ditawarkan, tenggat rencana ikut di daftar tugas, skor kuartal yang baru berisi KPI ditandai sementara, dan Claude tidak lagi mengatakan
+  sistem tidak menyimpan nama penilai.
+
 ### 2026-12-21 — Koneksi Claude: satu konektor untuk semua peran (di `dev`, belum dirilis)
 - Keputusan pemilik: tidak ada lagi konektor Pegawai dan konektor HRD yang terpisah. Akun Claude gratis hanya bisa memasang satu
   konektor, sehingga HRD terpaksa memilih antara data dirinya dan data HRD.

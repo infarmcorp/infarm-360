@@ -44,10 +44,30 @@ export function matchQuarter<T extends { label: string }>(list: T[], text: strin
     ?? (want ? list.find((q) => { const k = quarterKey(q.label); return k?.q === want.q && (!want.year || k.year === want.year); }) : undefined);
 }
 
-/** Kuartal Final yang disebut pengguna. Kosong = terbaru. */
+export const NO_FINAL = 'Belum ada laporan yang sudah Final.';
+
+/**
+ * Sebab belum ada laporan Final, supaya Claude tidak menjanjikan laporan yang tidak akan ada (eval P07: pegawai baru
+ * diberi kesan laporan Q3-nya menyusul). "Belum Final" = laporannya ada tetapi belum difinalisasi; selain itu tidak ada data.
+ */
+export async function noFinalReason(db: Db, employeeId: string): Promise<string> {
+  const fr = await db.from('final_reports').select('period_id, status').eq('employee_id', employeeId);
+  if (fr.error) throw new Error(fr.error.message);
+  const ids = [...new Set((fr.data ?? []).filter((r) => r.status !== 'finalized').map((r) => r.period_id))];
+  if (ids.length) {
+    const p = await db.from('periods').select('label, start_date').in('id', ids).order('start_date', { ascending: false });
+    if (p.error) throw new Error(p.error.message);
+    const labels = (p.data ?? []).map((x) => x.label).join(', ');
+    return `${NO_FINAL} Laporan ${labels} sedang disusun dan baru bisa dibuka setelah HRD memfinalisasinya. Tidak ada laporan untuk kuartal lain.`;
+  }
+  return `${NO_FINAL} Tidak ada data penilaian untuk pengguna ini di kuartal mana pun. Jangan menjanjikan laporan akan menyusul; `
+    + 'bila pengguna merasa seharusnya ada (mis. sudah bekerja selama periode penilaian), sarankan menghubungi HRD.';
+}
+
+/** Kuartal Final yang disebut pengguna. Kosong = terbaru. Daftar kosong: pemanggil memberi sebabnya (noFinalReason). */
 export function pickQuarter(quarters: Quarter[], text?: string): Quarter {
   const list = quarters.map((q) => q.label).join(', ');
-  if (!quarters.length) throw new McpUserError('Belum ada laporan yang sudah Final.');
+  if (!quarters.length) throw new McpUserError(NO_FINAL);
   if (!text?.trim()) return quarters[0];
   const hit = matchQuarter(quarters, text);
   if (!hit) throw new McpUserError(`Kuartal itu tidak ada atau laporannya belum Final. Yang tersedia: ${list}.`);
@@ -160,6 +180,15 @@ export function draftQuestions(q: Quarter, open: Quarter[], today: string): stri
   ];
 }
 
+/**
+ * Tenggat rencana dengan nama yang sama seperti di website, "Batas rencana disepakati" (eval P05/P06/A03/A04: nama lama
+ * `batas_pengisian` dibaca Claude sebagai batas mengirim formulir).
+ */
+export const planDeadline = (due: string | null) => ({
+  batas_rencana_disepakati: due,
+  ...(due ? { arti_batas: 'Pada tanggal ini rencana sudah harus DISETUJUI atasan dan HRD, bukan batas mengirim. Kirim jauh sebelumnya.' } : {}),
+});
+
 export async function developmentPlan(db: Db, employeeId: string, role: string, quarters: Quarter[], q: Quarter) {
   const [{ missing, plan, items }, per] = await Promise.all([
     loadPlan(db, employeeId, q.id),
@@ -170,13 +199,17 @@ export async function developmentPlan(db: Db, employeeId: string, role: string, 
   const target = nextQuarterLabel(q.label);
   const row = new Map((per.data ?? []).map((p) => [p.id, p]));
   const today = todayWib();
+  const open = quarters.filter((x) => row.has(x.id) && !row.get(x.id)!.dev_plan_closed_at);
   const base = {
-    dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!row.get(q.id)?.dev_plan_closed_at, batas_pengisian: row.get(q.id)?.dev_plan_due ?? null,
+    dari_laporan: q.label, dijalankan_di: target, pengisian_ditutup_hrd: !!row.get(q.id)?.dev_plan_closed_at,
+    ...planDeadline(row.get(q.id)?.dev_plan_due ?? null),
+    // Hanya ini yang boleh ditawarkan saat membuat draf (eval P06: Claude menawarkan Q2 yang sudah ditutup).
+    kuartal_yang_bisa_diisi: open.map((x) => x.label),
     hasil_kuartal_pelaksanaan_sudah_final: quarters.some((x) => x.label === target),
     hari_ini: today,
     // Di jawaban, bukan hanya di petunjuk server: petunjuk bisa tersimpan versi lama di Claude.
     format_draf: `Bila membuat draf, tiap prioritas WAJIB memakai tepat kolom formulir website ini: ${PLAN_ITEM_FIELDS.map((f) => f.label).join(' | ')}.`,
-    tanyakan_sebelum_membuat_draf: draftQuestions(q, quarters.filter((x) => row.has(x.id) && !row.get(x.id)!.dev_plan_closed_at), today),
+    tanyakan_sebelum_membuat_draf: draftQuestions(q, open, today),
   };
   if (!plan) return { ...base, status: planStatusLabel(null, role), prioritas: [], catatan_sesi: [] };
   return { ...base, status: planStatusLabel(plan.status, role), ...(await planContent(db, plan, items)) };
@@ -205,12 +238,26 @@ export async function planContent(db: Db, plan: PlanRow, items: PlanItemRow[]) {
 export async function myTasks(db: Db, employeeId: string, role: string) {
   const p = await db.from('periods').select('label, assessment_deadline').eq('status', 'active').limit(1).maybeSingle();
   if (p.error) throw new Error(p.error.message);
+  // strict: bagian yang gagal dibaca menggagalkan jawaban, bukan menjadi "tidak ada tugas" (audit MCP temuan 6).
   const todos = async (mode: 'spv' | 'admin') =>
-    (await getTodos(db, employeeId, role as Parameters<typeof getTodos>[2], mode)).map((t) => t.label);
+    (await getTodos(db, employeeId, role as Parameters<typeof getTodos>[2], mode, { strict: true })).map((t) => t.label);
   return {
     periode_aktif: p.data?.label ?? null,
     deadline_penilaian_360: p.data?.assessment_deadline ? formatDateTimeWib(p.data.assessment_deadline) : null,
     tugas: await todos('spv'),
     ...(role === 'hrd' ? { tugas_hrd_admin: await todos('admin') } : {}),
+    // Eval P04: tenggat rencana dulu tidak ada di sini, lalu Claude berkata "sistem tidak menyebutkan tenggat".
+    tenggat_rencana_pengembangan: await openPlanDeadlines(db, employeeId),
   };
+}
+
+/** Tenggat rencana dari laporan Final milik sendiri yang pengisiannya belum ditutup HRD. */
+async function openPlanDeadlines(db: Db, employeeId: string) {
+  const quarters = await finalQuarters(db, employeeId);
+  if (!quarters.length) return [];
+  const per = await db.from('periods').select('id, dev_plan_closed_at, dev_plan_due').in('id', quarters.map((q) => q.id));
+  if (per.error) throw new Error(per.error.message);
+  const row = new Map((per.data ?? []).map((p) => [p.id, p]));
+  return quarters.filter((q) => row.has(q.id) && !row.get(q.id)!.dev_plan_closed_at)
+    .map((q) => ({ dari_laporan: q.label, ...planDeadline(row.get(q.id)!.dev_plan_due ?? null) }));
 }

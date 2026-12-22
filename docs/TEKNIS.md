@@ -518,9 +518,23 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
     `laporan_pegawai` (lingkup & gerbang rilis loader `lib/report.ts`, raw anonim, L3 dibuang), `rencana_pegawai` (`canViewPlan`).
   - *Pemegang izin HRD* (`hrd-server.ts`, `hrd-data.ts`) per bagian: Dashboard → `dashboard_organisasi`; Progress → `progress_360`; Laporan →
     `laporan_pegawai` semua pegawai/kuartal/status, `daftar_belum_diringkas`, `bahan_ringkasan` (periode aktif & belum Final, prompt sama dengan Ringkas
-    otomatis, `maskName`); Rencana → `rencana_pegawai` semua pegawai.
+    otomatis); Rencana → `rencana_pegawai` semua pegawai.
   - Belum ada alat: Direksi (tahap berikutnya), pemegang grant halaman, catatan sesi 1-on-1.
 - **Nama sebagai argumen:** `findPerson` mencocokkan di dalam daftar yang boleh dilihat; di luar lingkup = pesan yang sama dengan nama yang tidak ada.
+- **Tulisan orang lain** (audit MCP 2026-12-22): alat yang membawa komentar, esai, ringkasan, rencana, atau catatan orang lain
+  (`hasil_kuartal`, `rencana_pengembangan`, `laporan_pegawai`, `rencana_pegawai`, `bahan_ringkasan`) memanggil `answer(..., { untrusted: true })`:
+  jawabannya diawali kunci `PERINGATAN` (`UNTRUSTED_NOTE`, `lib/mcp/answer.ts`). Alat baru sejenis wajib ikut. Komentar & esai di
+  `laporan_pegawai`/`bahan_ringkasan` lewat `nameMasker` (`lib/mcp/mask.ts`): semua pegawai yang dikenal (nama lengkap, tiap kata ≥ 3 huruf,
+  panggilan) → `[nama]`, pegawai yang dinilai → `[pegawai]`; sengaja kelebihan menyamarkan. Urutan komentar per indikator & jawaban esai =
+  `anonymousOrder`/abjad di `loadReport` (rating tertinggi, lalu abjad), bukan urutan penilai — berlaku juga di website.
+- **Gagal baca ≠ kosong:** `loadReport` (`must`), `loadPlan`/`loadSessions`/`finalizedPeriods` (`READ_FAILED`) melempar; `planWindow` menolak.
+  `getTodos(..., { strict: true })` (dipakai `tugas_saya`) melempar bila satu bagian gagal; tanpa `strict` (menu samping) tiap bagian tetap
+  best-effort sendiri-sendiri. `savePlanDraft` tidak lagi meneruskan pesan database (kode galat ke log `[dev-plan]`).
+- **Log developer:** galat selain `McpUserError` → `console.error('[mcp] alat gagal', { tool, galat: errorKind(e) })` (ID & email dibuang);
+  gagal mencatat `mcp_usage` juga dicatat. Pesan untuk pengguna tidak dicatat (bisa memuat nama).
+- **Teks jawaban yang diuji eval** (`evals/`, data rekaan): `batas_rencana_disepakati` + `arti_batas` (bukan `batas_pengisian`),
+  `kuartal_yang_bisa_diisi`, `tenggat_rencana_pengembangan` di `tugas_saya`, tanda `catatan: 'sementara, baru KPI'` (`isProvisional`) di
+  `dashboard_tim`/`tren_tim`, `noFinalReason` membedakan "belum Final" dari "tidak ada data". Ubah nama kolom = jalankan ulang eval.
 - **Izin Tulis** (`mcp_access.can_write`, 0069): dipilih pegawai di halaman persetujuan atau Akun Saya, bawaan mati, dibaca ulang tiap
   permintaan. Supabase melewati halaman persetujuan bila sudah pernah disetujui, karena itu ada saklar di Akun Saya. Membuka
   `simpan_usulan_ringkasan` (HRD bagian Laporan) dan `simpan_draf_rencana` → `savePlanDraft` (`lib/dev-plan-write.ts`, jalur yang sama dengan formulir). Tak pernah mengirim ke atasan; isi lama

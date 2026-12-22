@@ -31,7 +31,7 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
       title: 'Laporan satu pegawai',
       description: `Laporan lengkap satu pegawai: skor, KPI per bulan, aspek 360°, ringkasan HRD, serta komentar dan jawaban esai anonim. ${actor.hrd.includes('laporan') ? 'Semua pegawai dan semua kuartal.' : 'Hanya pegawai dalam lingkup pengguna, setelah laporannya dirilis HRD.'}`,
       inputSchema: { pegawai, kuartal }, annotations: READ_ONLY,
-    }, (a) => answer('laporan_pegawai', () => employeeReport(db, actor, a.pegawai, a.kuartal, origin)));
+    }, (a) => answer('laporan_pegawai', () => employeeReport(db, actor, a.pegawai, a.kuartal, origin), { untrusted: true }));
   }
 
   if (actor.team || actor.hrd.includes('pengembangan')) {
@@ -40,6 +40,6 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
       description: 'Rencana pengembangan pegawai lain. Tanpa nama: daftar status rencananya. Dengan nama: isi rencana, komentar atasan, dan catatan sesi 1-on-1.',
       inputSchema: { pegawai: pegawai.optional(), kuartal: kuartal.describe('Kuartal LAPORAN asal rencana. Kosongkan untuk yang terbaru.') },
       annotations: READ_ONLY,
-    }, (a) => answer('rencana_pegawai', () => teamPlans(db, actor, a.pegawai, a.kuartal, origin)));
+    }, (a) => answer('rencana_pegawai', () => teamPlans(db, actor, a.pegawai, a.kuartal, origin), { untrusted: true }));
   }
 }

@@ -384,15 +384,22 @@ describe('persetujuan', () => {
     expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: false, error: 'Login ulang dulu, lalu ulangi dari Claude.' });
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
     expect((await decideConsent({ authorizationId: 'a1', approve: false, write: false })).ok).toBe(true);
+    loginAgo = 0;
+    oauth.getAuthorizationDetails.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=lama` }, error: null });
+    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: true, url: `${CALLBACK}?code=lama` });
+    oauth.getAuthorizationDetails.mockResolvedValue({ data: { redirect_url: 'https://jahat.com/cb' }, error: null });
+    expect((await decideConsent({ authorizationId: 'a1', approve: true, write: false })).ok).toBe(false);
     const now = 1_000_000;
     expect(isFreshLogin([{ method: 'password', timestamp: now - 60 }], now)).toBe(true);
     expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method: 'otp', timestamp: now - 30 }], now)).toBe(true);
     for (const amr of [[{ method: 'password', timestamp: now - FRESH_LOGIN_SEC - 1 }], [], ['password'], undefined, null, [{ timestamp: now + 3600 }]]) {
       expect(isFreshLogin(amr, now), JSON.stringify(amr)).toBe(false);
     }
-    const page = readFileSync('app/oauth/consent/page.tsx', 'utf8');
-    expect(page.indexOf('isFreshLogin(')).toBeGreaterThan(-1);
-    expect(page.indexOf('isFreshLogin(')).toBeLessThan(page.indexOf('readConsent('));
+    // Halaman tidak membaca permintaan (Supabase menguncinya ke pembaca pertama → Ganti akun merusaknya); tombol membaca SESUDAH cek login.
+    expect(readFileSync('app/oauth/consent/page.tsx', 'utf8')).toContain('isFreshLogin(');
+    expect(readFileSync('app/oauth/consent/page.tsx', 'utf8')).not.toContain('readConsent(');
+    const act = readFileSync('app/oauth/consent/actions.ts', 'utf8');
+    expect(act.indexOf('isFreshLogin(')).toBeLessThan(act.indexOf('readConsent(supabase'));
   });
   const details = (o: object = {}) => ({ data: { authorization_id: 'a1', redirect_uri: CALLBACK, client: { id: 'claude-1', name: 'Claude' }, user: { id: 'u1' }, scope: 'email', ...o }, error: null });
   it('alamat balik harus persis milik Claude', () => {

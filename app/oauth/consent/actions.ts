@@ -27,8 +27,10 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
   const who = await mcpEligibility(user.id);
   if (!who.ok) return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };
 
+  // Dibaca baru di sini (bukan saat halaman tampil), jadi permintaan terkunci ke akun yang menekan tombol, bukan akun sebelum "Ganti akun".
   const request = await readConsent(supabase, user.id, authorizationId);
-  if (request.kind !== 'ask') return { ok: false, error: 'Permintaan sudah kedaluwarsa. Ulangi dari Claude.' };
+  if (request.kind === 'redirect') return { ok: true, url: request.url }; // sudah pernah disetujui akun ini
+  if (request.kind !== 'ask') return { ok: false, error: 'Permintaan sudah kedaluwarsa. Tutup halaman ini, lalu tekan Connect lagi di Claude.' };
 
   if (approve && write && !canWriteRole(who.actor.role)) return { ok: false, error: 'Izin Tulis belum tersedia untuk Direksi. Lanjutkan dengan Baca saja.' };
   // Disimpan SEBELUM disetujui: sambungan tak pernah hidup dengan izin yang lebih luas dari pilihan ini.

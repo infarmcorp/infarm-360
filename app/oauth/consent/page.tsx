@@ -4,7 +4,6 @@ import { BrandLogo } from '@/components/brand-logo';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { canWriteRole, mcpEligibility } from '@/lib/mcp/access';
 import { mcpEnabled } from '@/lib/mcp/config';
-import { readConsent } from '@/lib/mcp/consent';
 import { isFreshLogin } from '@/lib/mcp/fresh-login';
 import { ConsentForm } from './consent-form';
 
@@ -41,19 +40,21 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     );
   }
 
-  const request = authorizationId ? await readConsent(supabase, user.id, authorizationId) : { kind: 'invalid' as const };
-  if (request.kind === 'redirect') redirect(request.url);
-  if (request.kind === 'invalid') {
-    return <Shell title="Permintaan Tidak Berlaku"><Text>Permintaan koneksi ini tidak dikenal atau sudah kedaluwarsa. Ulangi dari Claude.</Text></Shell>;
+  // Permintaan SENGAJA tidak dibaca di sini: Supabase mengunci permintaan ke akun pertama yang membacanya, sehingga "Ganti akun"
+  // sesudahnya membuat permintaan tak berlaku. Dibaca & diperiksa (client, alamat balik, pemilik) saat tombol ditekan (actions.ts).
+  if (!authorizationId) {
+    return <Shell title="Permintaan Tidak Berlaku"><Text>{EXPIRED}</Text></Shell>;
   }
   return (
-    <Shell title={`Hubungkan ${request.clientName}?`}>
+    <Shell title="Hubungkan Claude?">
       <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
       <SwitchAccount back={back} label="Bukan Anda? Ganti akun" />
       <ConsentForm authorizationId={authorizationId} reach={ { team: who.actor.team !== null, hrd: who.actor.hrd, writable: canWriteRole(who.actor.role) }} />
     </Shell>
   );
 }
+
+const EXPIRED = 'Permintaan koneksi ini tidak dikenal atau sudah kedaluwarsa. Tutup halaman ini, lalu tekan Connect lagi di Claude.';
 
 /** Keluar dari website lalu login lagi, kembali ke persetujuan yang sama (POST /auth/signout, `next` lewat safeNext). */
 function SwitchAccount({ back, label, primary = false }: { back: string; label: string; primary?: boolean }) {

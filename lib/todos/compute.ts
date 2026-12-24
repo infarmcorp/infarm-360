@@ -2,7 +2,8 @@ import { createAdminClient, type createClient } from '@/lib/supabase/server';
 import { finalScoreOf, kpiAvgOf, hasScoreDrift } from '@/lib/scoring';
 import { fetchAllPaged, fetchAllByIds } from '@/lib/supabase/paginate';
 import { canActAsSupervisor, canHrdSign, planTitle } from '@/lib/dev-plan';
-import { caresForOrphans, loadManagedOrphans } from '@/lib/orphan-team';
+import { loadManagedOrphans } from '@/lib/orphan-team';
+import { direksiReach, kpiHandled, managerReach } from '@/lib/team-reach';
 import { loadSupervisorResolver } from '@/lib/dev-plan-server';
 
 /**
@@ -15,7 +16,7 @@ export type TodoTone = 'amber' | 'emerald' | 'indigo' | 'rose' | 'blue';
 export type TodoItem = { id: string; label: string; href: string; tone: TodoTone };
 
 type SB = Awaited<ReturnType<typeof createClient>>;
-type Role = 'employee' | 'spv' | 'hrd' | 'direksi';
+type Role = 'employee' | 'spv' | 'manager' | 'hrd' | 'direksi';
 
 /** Hasil query, atau lempar bila gagal — gagal baca tak boleh terhitung "0 tugas". */
 function must<T extends { error: unknown }>(res: T): T {
@@ -43,8 +44,8 @@ export async function getTodos(
     const [assessPending, requestNews, reportReady, kpiMissing, hrdTodos, direksiTodos] = await Promise.all([
       assesses && ap.has_360 && ap.form_open ? part(countAssessPending(supabase, ap.id, userId), 0) : Promise.resolve(0),
       assesses && ap.has_360 ? part(myRequestNews(supabase, ap.id, userId), { ajuanToDo: 0, decided: 0 }) : Promise.resolve({ ajuanToDo: 0, decided: 0 }),
-      (role === 'employee' || role === 'spv') ? part(countReportReady(supabase, ap.id, userId), 0) : Promise.resolve(0),
-      isSpvLike || role === 'direksi' ? part(countKpiMissing(supabase, ap.id, userId, role), null) : Promise.resolve(null),
+      (role === 'employee' || role === 'spv' || role === 'manager') ? part(countReportReady(supabase, ap.id, userId), 0) : Promise.resolve(0),
+      isSpvLike || role === 'manager' || role === 'direksi' ? part(countKpiMissing(supabase, ap.id, userId, role), null) : Promise.resolve(null),
       role === 'hrd' && hrdMode === 'admin' ? part(hrdAdminTodos(supabase, ap.id, ap.has_360, strict), []) : Promise.resolve([] as TodoItem[]),
       role === 'direksi' ? part(direksiSuksesi(supabase), []) : Promise.resolve([] as TodoItem[]),
     ]);
@@ -116,10 +117,15 @@ async function countReportReady(supabase: SB, periodId: string, userId: string):
 
 /** Anggota tim SPV yang belum punya skor KPI di bulan TERAKHIR periode aktif. */
 async function countKpiMissing(supabase: SB, periodId: string, userId: string, role: Role): Promise<{ missing: number; ym: string } | null> {
-  const { data: team } = must(await supabase.from('spv_team_members').select('employee_id').eq('spv_id', userId));
-  // HRD Mode SPV & Direksi: + anak buah SPV yang keluar.
-  const orphans = caresForOrphans(role) ? (await loadManagedOrphans()).filter((o) => o.isActive && o.id !== userId).map((o) => o.id) : [];
-  const ids = [...new Set([...(team ?? []).map((t) => t.employee_id), ...orphans])];
+  let ids: string[];
+  if (role === 'manager' || role === 'direksi') {
+    ids = kpiHandled(role === 'manager' ? await managerReach(userId) : await direksiReach()).filter((p) => p.isActive).map((p) => p.id);
+  } else {
+    const { data: team } = must(await supabase.from('spv_team_members').select('employee_id').eq('spv_id', userId));
+    // HRD Mode SPV: + anak buah SPV yang keluar.
+    const orphans = role === 'hrd' ? (await loadManagedOrphans()).filter((o) => o.isActive && o.id !== userId).map((o) => o.id) : [];
+    ids = [...new Set([...(team ?? []).map((t) => t.employee_id), ...orphans])];
+  }
   if (!ids.length) return null;
   const { data: months } = must(await supabase.from('period_months').select('ym').eq('period_id', periodId).order('ym', { ascending: false }).limit(1));
   const ym = months?.[0]?.ym;
@@ -232,7 +238,7 @@ async function direksiSuksesi(supabase: SB): Promise<TodoItem[]> {
  * Rencana Pengembangan (0055) — dibaca service_role (atasan tak punya RLS baca rencana tim). Hanya periode laporan
  * yang rencananya belum ditutup HRD. Tabel belum ada / gagal → tanpa item (best-effort).
  *   Pemilik (mode base, bukan Direksi): rencana periode Final terbaru belum dikirim / perlu perbaikan.
- *   Atasan (mode base): rencana tim Menunggu Atasan. HRD posisi (Mode Admin): Menunggu HRD + atasan cadangan HRD.
+ *   Atasan (mode base): rencana tim Menunggu Atasan. HRD posisi (Mode Admin): Menunggu HRD.
  */
 async function devPlanTodos(userId: string, hrdMode: 'admin' | 'spv', strict: boolean): Promise<TodoItem[]> {
   try {
@@ -275,9 +281,7 @@ async function devPlanTodos(userId: string, hrdMode: 'admin' | 'spv', strict: bo
       for (const w of waiting) {
         if (!roleBy.has(w.employee_id)) continue;
         const info = resolve({ id: w.employee_id, role: roleBy.get(w.employee_id) ?? null });
-        if (w.status === 'waiting_supervisor' && canActAsSupervisor(info, actor, w.employee_id, hrdMode)) {
-          if (info.kind === 'hrd') asHrd++; else if (hrdMode !== 'admin') asSup++;
-        }
+        if (w.status === 'waiting_supervisor' && canActAsSupervisor(info, actor, w.employee_id, hrdMode) && hrdMode !== 'admin') asSup++;
         if (w.status === 'waiting_hrd' && canHrdSign(actor, hrdMode)) asHrd++;
       }
       if (asSup > 0) out.push({ id: 'devplan-sup', tone: 'indigo', href: '/pengembangan?tab=tim', label: `${asSup} rencana pengembangan tim menunggu komentar Anda` });

@@ -129,7 +129,7 @@ export async function setPageGrantForRole(roleTarget: unknown, section: unknown,
   let q = admin.from('employees').select('id').eq('is_external', false);
   if (rt === 'koordinator') q = q.eq('is_coordinator', true);
   else if (rt === 'pegawai') q = q.eq('role', 'employee');
-  else if (rt === 'spv') q = q.eq('role', 'spv');
+  else if (rt === 'spv' || rt === 'manager') q = q.eq('role', rt);
   else q = q.eq('role', 'direksi');
   const { data: members, error: mErr } = await q;
   if (mErr) return { ok: false, error: 'Gagal membaca anggota peran: ' + mErr.message };

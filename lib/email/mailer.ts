@@ -142,7 +142,7 @@ function htmlToText(html: string): string {
 }
 
 const ROLE_LABEL_ID: Record<string, string> = {
-  employee: 'Pegawai', spv: 'Supervisor', hrd: 'HRD Admin', direksi: 'Direksi',
+  employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direksi',
 };
 
 /** Panduan ringkas per peran untuk email onboarding (3–5 langkah inti). */
@@ -157,6 +157,11 @@ function roleGuide(role: string, isHrdAdmin: boolean): string[] {
     'Isi KPI anggota setiap bulan, termasuk KPI Anda sendiri.',
     'Isi Daftar Penilaian Saya (penilaian 360°) seperti pegawai lain.',
     'Pantau tim di Monitor Kinerja & Laporan Kinerja Tim, lalu setujui laporan.',
+  ];
+  if (role === 'manager') return [
+    'Isi KPI Anda sendiri dan staf yang langsung di bawah Anda setiap bulan.',
+    'Isi Daftar Penilaian Saya (penilaian 360°) seperti pegawai lain.',
+    'Setujui laporan SPV di Laporan Kinerja Tim, dan pantau timnya di Monitor Kinerja.',
   ];
   if (role === 'direksi') return [
     'Lihat Dashboard eksekutif untuk ringkasan kinerja organisasi.',

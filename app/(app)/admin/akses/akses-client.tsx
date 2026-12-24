@@ -31,7 +31,7 @@ export type AksesEmployee = {
 type PageOpt = { key: string; label: string; kind: string }; // kind: 'pemantauan' | 'administrator'
 type ScopeOpt = { key: string; label: string };
 
-const ROLE_LABEL: Record<string, string> = { employee: 'Pegawai', spv: 'SPV', hrd: 'HRD', direksi: 'Direksi' };
+const ROLE_LABEL: Record<string, string> = { employee: 'Pegawai', spv: 'SPV', manager: 'Manager', hrd: 'HRD', direksi: 'Direksi' };
 const NEW_WINDOW_DAYS = 30; // jendela "Pegawai Baru": joined_on ≤ N hari & belum ditinjau
 
 // Kelas tampilan Design System Infarm (skala rapat): tombol utama/sekunder/destruktif, label bagian, pemilih.
@@ -53,7 +53,7 @@ type Recipient = 'employee' | 'role' | 'page';
  */
 function holderRoleTags(e: AksesEmployee): string[] {
   const t: string[] = [];
-  if (e.role === 'spv') t.push('spv');
+  if (e.role === 'spv' || e.role === 'manager') t.push(e.role);
   else if (e.role === 'direksi') t.push('direksi');
   else if (e.role === 'employee') t.push('pegawai');
   if (e.isCoordinator) t.push('koordinator');
@@ -65,6 +65,7 @@ function inheritedAccess(e: AksesEmployee): string[] {
   const out: string[] = [];
   if (e.role === 'hrd' || e.isHrdAdmin) out.push('Menu Administrator HRD (sesuai “Atur Akses”).');
   if (e.role === 'spv') out.push('Input KPI, Laporan Kinerja Tim, & Monitor Kinerja — untuk anggota timnya.');
+  if (e.role === 'manager') out.push('Input KPI, Laporan Kinerja Tim, & Monitor Kinerja — untuk SPV dan staf di bawahnya (tim SPV-nya hanya lihat).');
   if (e.isCoordinator) out.push('Input KPI & Laporan Kinerja Tim — untuk tim naungannya (Koordinator).');
   if (e.role === 'direksi') out.push('Dashboard eksekutif, persetujuan promosi/suksesi, & Tinjauan Hasil Akhir (agregat).');
   out.push('Mengisi 360° Feedback & melihat Laporan Hasil miliknya sendiri.');
@@ -192,7 +193,7 @@ export function AksesClient({
     return rows.filter((r) => !r.isExternal && (
       roleTarget === 'koordinator' ? r.isCoordinator :
       roleTarget === 'pegawai' ? r.role === 'employee' :
-      roleTarget === 'spv' ? r.role === 'spv' :
+      roleTarget === 'spv' || roleTarget === 'manager' ? r.role === roleTarget :
       roleTarget === 'direksi' ? r.role === 'direksi' : false));
   }
   /** Penerima hibah massal per peran = anggota peran KECUALI pelaku sendiri (server mengecualikannya). */
@@ -782,7 +783,7 @@ export function AksesClient({
             const term = coordDlg.q.trim().toLowerCase();
             // Hanya pegawai SEDIVISI dgn koordinator (ditegakkan juga di server). Anggota lama beda
             // divisi tetap ditampilkan (ditandai) agar bisa dilepas — simpan ditolak selama masih tercentang.
-            const cands = rows.filter((r) => r.id !== coordDlg.r.id && !r.isExternal && r.role !== 'direksi'
+            const cands = rows.filter((r) => r.id !== coordDlg.r.id && !r.isExternal && r.role !== 'direksi' && r.role !== 'manager'
               && (r.dept === coordDlg.r.dept || coordDlg.selected.has(r.id))
               && (!term || `${r.name} ${r.dept}`.toLowerCase().includes(term)));
             if (cands.length === 0) return <p className="text-xs text-ink-soft italic p-3">Tidak ada pegawai cocok.</p>;

@@ -2,7 +2,9 @@ import { redirect } from 'next/navigation';
 import { ClipboardCheck } from 'lucide-react';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { playerClassOf, finalScoreOf, displayedFinalOf } from '@/lib/scoring';
-import { deptOrIds, loadManagedOrphans, loadOrphanIds } from '@/lib/orphan-team';
+import { belowManager } from '@/lib/auth/roles';
+import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
+import { direksiReach, managerReach } from '@/lib/team-reach';
 import { trendOf } from '@/lib/trend';
 import { scoreMaps, companyAverages, teamAverages } from '@/lib/team-metrics';
 import { TeamTable, type TeamRow } from './team-table';
@@ -35,7 +37,7 @@ async function resolvePeriod(
  * Lingkup anggota mengikuti kebijakan Input KPI (lihat kpi/page.tsx):
  *  - SPV          → anggota tim formal (spv_team_members), TANPA dirinya sendiri.
  *  - HRD mode-SPV → pegawai di DIVISINYA SENDIRI (kecuali Direksi & dirinya sendiri).
- *  - Direksi      → SUBJEK SPV (eskalasi Pegawai→SPV, SPV→Direksi) — lihat DireksiTeamReport.
+ *  - Manager & Direksi → sesuai urutan atasan (lib/team-reach.ts) — lihat UpperTeamReport.
  * Laporan DIRI SENDIRI tak muncul di sini (ditinjau atasannya/Direksi + dilihat lewat
  * "Laporan Hasil Saya"). SPV bisa baca laporan draf-nya lewat migrasi 0009; HRD lewat is_hrd.
  *
@@ -56,9 +58,9 @@ export default async function LaporanTimPage({
   const { data: me } = await supabase.from('employees')
     .select('role, name, dept, is_coordinator').eq('id', user.id).maybeSingle();
 
-  // Direksi: eskalasi laporan SPV (Pegawai→SPV, SPV→Direksi). Halaman "Laporan Kinerja Tim"
-  // Direksi = daftar SUBJEK SPV yang bisa ditinjau (agregat L2) & di-ACC setelah HRD rilis.
-  if (me?.role === 'direksi') return <DireksiTeamReport periodParam={periodParam} />;
+  if (me?.role === 'direksi' || me?.role === 'manager') {
+    return <UpperTeamReport managerId={me.role === 'manager' ? user.id : null} periodParam={periodParam} />;
+  }
 
   if (me?.role !== 'spv' && me?.role !== 'hrd') {
     // Koordinator (grant is_coordinator): lihat-saja Laporan Kinerja Tim untuk daftar
@@ -79,8 +81,8 @@ export default async function LaporanTimPage({
   if (me.role === 'hrd') {
     // HRD mode-SPV: pegawai sedivisinya sendiri + anak buah SPV yang keluar (kecuali Direksi & diri sendiri).
     const { data } = await supabase.from('employees')
-      .select('id, name, dept, is_active').or(deptOrIds(me.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').neq('id', user.id).eq('is_external', false);
-    members = data ?? [];
+      .select('id, name, dept, role, is_active').or(deptOrIds(me.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').neq('id', user.id).eq('is_external', false);
+    members = belowManager(data ?? []);
   } else {
     const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', user.id);
     const memberIds = (team ?? []).map((t) => t.employee_id);
@@ -184,31 +186,22 @@ export default async function LaporanTimPage({
 }
 
 /**
- * Laporan Kinerja Tim untuk DIREKSI: daftar subjek SPV + status + ACC.
- * Lingkup sengaja HANYA SPV (cermin hierarki: Direksi menaungi SPV). Data dibaca via
- * service_role (Direksi read-only di RLS); detail tetap agregat L2 (lihat detail page +
- * loadSpvReportForDireksi). Detail & ACC terbuka hanya setelah HRD "Rilis" (in_review/finalized).
+ * Laporan Kinerja Tim untuk MANAGER (`managerId` terisi) dan DIREKSI (null): lib/team-reach.ts. `handle` = disetujui di sini,
+ * `view` = lihat saja karena ditangani atasan yang lebih dekat. Dibaca via service_role; detail lewat loadReportForUpper.
+ * Detail & persetujuan terbuka hanya setelah HRD "Rilis" (in_review/finalized).
  */
-async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
+async function UpperTeamReport({ managerId, periodParam }: { managerId: string | null; periodParam?: string }) {
   const supabase = await createClient();
   const { list: periods, sel: ap } = await resolvePeriod(supabase, periodParam);
   if (!ap) return <Shell><p className="text-[13px] text-ink-soft">Belum ada periode penilaian.</p></Shell>;
   const periodActive = ap.status === 'active';
 
   const admin = createAdminClient();
-  // Subjek yang ditinjau Direksi = role='spv' ATAU pemimpin tim (spv_id di spv_team_members),
-  // KECUALI Direksi & eksternal. Mencakup "HRD-posisi yang bertindak sebagai SPV" (mis. Ulfa).
-  const [{ data: cands }, { data: tm }] = await Promise.all([
-    admin.from('employees').select('id, name, dept, is_active, role').eq('is_external', false).neq('role', 'direksi'),
-    admin.from('spv_team_members').select('spv_id'),
-  ]);
-  const leaderIds = new Set((tm ?? []).map((t) => t.spv_id));
-  // + anak buah SPV yang keluar; yang berkoordinator hanya dilihat (persetujuan tetap di koordinatornya).
-  const [orphans, managed] = await Promise.all([loadOrphanIds(), loadManagedOrphans()]);
-  const orphanSet = new Set(orphans);
-  const managedSet = new Set(managed.map((o) => o.id));
-  const isLeader = (e: { id: string; role: string }) => e.role === 'spv' || leaderIds.has(e.id);
-  const list = (cands ?? []).filter((e) => isLeader(e) || orphanSet.has(e.id));
+  const reach = managerId ? await managerReach(managerId) : await direksiReach();
+  const handled = new Set(reach.handle.map((p) => p.id));
+  const inScope = new Set([...handled, ...reach.view.map((p) => p.id)]);
+  const { data: cands } = await admin.from('employees').select('id, name, dept, is_active').eq('is_external', false).neq('role', 'direksi');
+  const list = (cands ?? []).filter((e) => inScope.has(e.id));
   const ids = list.map((e) => e.id);
   const { data: reports } = ids.length
     ? await admin.from('final_reports').select('employee_id, status, spv_acc, final_score')
@@ -226,7 +219,7 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
     const kpiAvg = kpiBy.get(e.id) ?? null;
     const s360 = s360By.get(e.id) ?? null;
     const kpiMonths = (monthlyBy.get(e.id) ?? []).slice(0, 3);
-    const mayAcc = isLeader(e) || managedSet.has(e.id);
+    const mayAcc = handled.has(e.id);
     return {
       id: e.id, name: e.name, dept: e.dept,
       kpiAvg, s360,
@@ -242,7 +235,8 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
     };
   })
     .filter((r) => activeIds.has(r.id) || r.hasReport)
-    .sort((a, b) => a.name.localeCompare(b.name));
+    // Yang menunggu persetujuan di sini lebih dulu, baru yang hanya dilihat.
+    .sort((a, b) => Number(!!a.accReadonly) - Number(!!b.accReadonly) || a.name.localeCompare(b.name));
 
   const tAvg = teamAverages(rows);
   const cAvg = await companyAverages(ap.id);
@@ -251,13 +245,15 @@ async function DireksiTeamReport({ periodParam }: { periodParam?: string }) {
     <Shell>
       <PageTitle title="Laporan Kinerja Tim">
         {periodActive
-          ? <>Periode aktif: <span className="font-semibold text-ink">{ap.label}</span> · tinjau &amp; beri ACC laporan hasil akhir para Supervisor (SPV){list.some((e) => !isLeader(e)) && ' dan pegawai yang SPV-nya sudah keluar'}.</>
+          ? <>Periode aktif: <span className="font-semibold text-ink">{ap.label}</span> · {managerId
+              ? 'tinjau & setujui laporan SPV dan staf yang langsung di bawah Anda. Laporan tim SPV disetujui SPV atau koordinatornya; Anda hanya melihat.'
+              : 'tinjau & setujui laporan manager, SPV tanpa manager, dan pegawai tanpa atasan. Laporan SPV yang punya manager disetujui managernya; Anda melihat statusnya.'}</>
           : <>Meninjau periode lampau: <span className="font-semibold text-ink">{ap.label}</span> · lihat-saja.</>}
       </PageTitle>
       <div className="mb-4"><PeriodFilter periods={periods} current={ap.id} basePath="/laporan-tim" /></div>
       <PastPeriodNote active={periodActive} />
       {rows.length === 0 ? (
-        <p className="text-[13px] text-ink-soft">Belum ada laporan SPV untuk ditinjau.</p>
+        <p className="text-[13px] text-ink-soft">Belum ada laporan untuk ditinjau.</p>
       ) : (
         <>
           <TeamScorecards total={rows.length} teamKpi={tAvg.kpi} companyKpi={cAvg.kpi}

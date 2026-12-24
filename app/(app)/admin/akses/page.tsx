@@ -160,6 +160,7 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
 function roleLabel(p: { role: string; is_coordinator: boolean | null; is_hrd_admin: boolean | null }): string {
   if (p.role === 'direksi') return 'Direksi';
   if (p.role === 'hrd') return 'HRD';
+  if (p.role === 'manager') return 'Manager';
   if (p.role === 'spv') return 'SPV';
   if (p.is_coordinator) return 'Koordinator';
   return p.is_hrd_admin ? 'Pegawai berizin HRD' : 'Pegawai';
@@ -176,7 +177,7 @@ function Header() {
   return (
     <div className="max-w-3xl">
       <PageTitle title="Manajemen Akses">
-        Berikan akses halaman tertentu kepada SPV, Koordinator, Direksi, atau pegawai, dengan
+        Berikan akses halaman tertentu kepada Manager, SPV, Koordinator, Direksi, atau pegawai, dengan
         <span className="font-semibold text-ink"> lingkup data</span>: seluruh pegawai, divisinya saja,
         atau selain divisinya. Akses bawaan peran tidak berubah.
       </PageTitle>

@@ -14,14 +14,14 @@ import { BrandLogo } from '@/components/brand-logo';
 import { ActionGuard } from '@/components/action-guard';
 import type { TodoItem, TodoTone } from '@/lib/todos/compute';
 
-export type Role = 'employee' | 'spv' | 'hrd' | 'direksi';
+export type Role = 'employee' | 'spv' | 'manager' | 'hrd' | 'direksi';
 export type HrdMode = 'admin' | 'spv';
 
 type Item = { href: string; label: string; icon: React.ElementType };
 type Section = { title?: string; items: Item[] };
 
 const ROLE_LABEL: Record<Role, string> = {
-  employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
+  employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direktur',
 };
 
 type AdminItem = Item & { section?: string };
@@ -50,7 +50,7 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
   // Koordinator (grant is_coordinator) — grup TERPISAH "Tim Koordinasi" (paritas dgn Menu Supervisor):
   // Input KPI + Laporan Kinerja Tim (tinjau & ACC) + Monitor untuk anggota naungannya. Hanya di mode
   // base & bila BUKAN SPV/HRD (mereka sudah punya Menu Supervisor).
-  if (!adminView && isCoordinator && role !== 'spv' && role !== 'hrd') {
+  if (!adminView && isCoordinator && role === 'employee') {
     sections.push({
       title: 'Menu Koordinator',
       items: [
@@ -73,6 +73,19 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
         { href: '/laporan-tim', label: 'Laporan Kinerja Tim', icon: Users },
         { href: '/monitor', label: 'Monitor Kinerja', icon: TrendingUp },
         // Laporan tentang anggota timnya (0074) — ditangani atasan langsung, bukan HRD.
+        { href: '/admin/pelanggaran', label: 'Laporan Pelanggaran Tim', icon: Flag },
+      ],
+    });
+  }
+
+  // Manager: SPV di bawahnya + staf tanpa SPV; tim SPV-nya hanya lihat (lib/team-reach.ts).
+  if (!adminView && role === 'manager') {
+    sections.push({
+      title: 'Menu Manager',
+      items: [
+        { href: '/kpi', label: 'Input KPI Anggota', icon: Target },
+        { href: '/laporan-tim', label: 'Laporan Kinerja Tim', icon: Users },
+        { href: '/monitor', label: 'Monitor Kinerja', icon: TrendingUp },
         { href: '/admin/pelanggaran', label: 'Laporan Pelanggaran Tim', icon: Flag },
       ],
     });
@@ -131,7 +144,7 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
       title: 'Menu Direksi',
       items: [
         { href: '/admin/dashboard', label: 'Dashboard Organisasi', icon: LayoutDashboard },
-        // Anak buah SPV yang keluar (lib/orphan-team.ts) — hanya selama ada.
+        // Pegawai tanpa koordinator/SPV/manager (lib/team-reach.ts) — hanya selama ada.
         ...(direksiKpi ? [{ href: '/kpi', label: 'Input KPI Anggota', icon: Target }] : []),
         { href: '/laporan-tim', label: 'Laporan Kinerja Tim', icon: Users },
         { href: '/review-hasil', label: 'Tinjauan Hasil Akhir', icon: ClipboardCheck },
@@ -275,7 +288,7 @@ export function AppShell({
         <div className="px-3.5 py-3">
           {modeSwitch(false)}
           <p className="text-[10px] text-ink-soft text-center mt-1.5">
-            {hrdMode === 'spv' ? (role === 'employee' ? 'Bertindak sebagai Pegawai' : 'Bertindak sebagai Supervisor') : 'Mengelola seluruh sistem'}
+            {hrdMode === 'spv' ? (role === 'employee' ? 'Bertindak sebagai Pegawai' : role === 'manager' ? 'Bertindak sebagai Manager' : 'Bertindak sebagai Supervisor') : 'Mengelola seluruh sistem'}
           </p>
         </div>
       )}

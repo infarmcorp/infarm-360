@@ -24,9 +24,10 @@ import {
   violationCategoryLabel, loadMyViolationReports, saveViolationFollowUp,
 } from '@/lib/outside-notes';
 import {
-  loadTeamReportForSpv, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadSpvReportForDireksi,
+  loadTeamReportForSpv, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadReportForUpper,
   loadReportForDireksiReview, loadReport, reportForGrantViewer, type ReportData,
 } from '@/lib/report';
+vi.mock('@/lib/team-reach', () => ({ inReach: () => true, managerReach: vi.fn(), direksiReach: vi.fn() }));
 import { RawFeedback } from '@/app/(app)/laporan/raw-feedback';
 
 const mockAdmin = vi.mocked(createAdminClient);
@@ -92,7 +93,7 @@ describe('loader laporan tak pernah memuat laporan pelanggaran', () => {
     ['SPV (loadTeamReportForSpv)', () => loadTeamReportForSpv(ACTOR, EMP, PERIOD)],
     ['Koordinator (loadTeamReportForCoordinator)', () => loadTeamReportForCoordinator(ACTOR, EMP, PERIOD)],
     ['HRD Mode-SPV (loadTeamReportForHrdSpv)', () => loadTeamReportForHrdSpv(ACTOR, EMP, PERIOD)],
-    ['Direksi (loadSpvReportForDireksi)', () => loadSpvReportForDireksi(ACTOR, EMP, PERIOD)],
+    ['Manager & Direksi (loadReportForUpper)', () => loadReportForUpper(ACTOR, EMP, PERIOD)],
     ['Tinjauan Hasil Akhir (loadReportForDireksiReview)', () => loadReportForDireksiReview(ACTOR, EMP, PERIOD)],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ['grant Review (loadReport → reportForGrantViewer)', async () => { const d = await loadReport(createAdminClient() as any, EMP, PERIOD); return d && reportForGrantViewer(d, { isSelf: false, isDireksi: false }); }],

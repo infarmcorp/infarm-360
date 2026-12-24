@@ -99,10 +99,10 @@ export const GRANTABLE_PAGE_LABELS: Record<GrantablePage, string> = {
  * grant `is_coordinator`; 'pegawai' = role 'employee'. Pemberian ke peran = MATERIALISASI ke anggota
  * SAAT INI (Pendekatan B; pegawai baru TIDAK otomatis ikut). Dipakai server (validasi) & klien (UI).
  */
-export const GRANT_ROLE_TARGETS = ['spv', 'koordinator', 'pegawai', 'direksi'] as const;
+export const GRANT_ROLE_TARGETS = ['manager', 'spv', 'koordinator', 'pegawai', 'direksi'] as const;
 export type GrantRoleTarget = (typeof GRANT_ROLE_TARGETS)[number];
 export const GRANT_ROLE_TARGET_LABELS: Record<GrantRoleTarget, string> = {
-  spv: 'SPV', koordinator: 'Koordinator', pegawai: 'Pegawai', direksi: 'Direksi',
+  manager: 'Manager', spv: 'SPV', koordinator: 'Koordinator', pegawai: 'Pegawai', direksi: 'Direksi',
 };
 
 /**
@@ -302,6 +302,14 @@ export function canCoordinate(m: ActorRow | null | undefined): boolean {
 }
 
 /**
+ * Buang Manager dari daftar SEDIVISI milik HRD Mode SPV (paritas SPV): manager di atas SPV, jadi bukan anak buahnya. Disaring
+ * di kode, bukan di kueri, karena nilai peran 'manager' ditolak database sebelum migrasi 0075 dijalankan.
+ */
+export function belowManager<T extends { role: string | null }>(rows: T[]): T[] {
+  return rows.filter((r) => r.role !== 'manager');
+}
+
+/**
  * Apakah `dept` termasuk DIVISI HRD? Grant sensitif "HRD Admin" & "Peninjau Lintas Divisi"
  * hanya boleh diaktifkan untuk pegawai divisi HRD (kebijakan 2026-07-15) — bukan seluruh
  * pegawai. Pengenal: `dept` diawali "HRD" (mis. "HRD-GA"); tak ada divisi lain berawalan HRD.
@@ -316,25 +324,27 @@ export function isHrdDept(dept: string | null | undefined): boolean {
  * halaman (yang pertama cocok menang):
  *   denied      bukan HRD/SPV/Direksi/Koordinator & tanpa grant Review
  *   grant       pemegang grant Review yang BUKAN HRD penuh di Mode Admin (berlingkup, L3 dibuang)
- *   direksi     Direksi (laporan SPV saja; selain itu ditolak di halaman)
+ *   direksi     Direksi (jangkauan lib/team-reach.ts; selain itu ditolak di halaman)
+ *   manager     Manager di luar Mode Admin (semua pegawai di bawahnya; hak setuju diatur terpisah)
  *   coordinator Koordinator yang tak sedang bertindak sebagai HRD Admin / SPV
  *   spv         SPV, atau HRD-posisi di mode posisi-asli (paritas SPV ↔ HRD Mode-SPV)
  *   need-admin  pemegang izin HRD di mode posisi-asli tanpa jalur lain (Gelombang 3, sisa temuan no. 11)
  *   hrd         pemegang izin HRD di Mode Admin → tampilan HRD penuh
  * `hrdMode` = cookie `hrd_mode` ('admin' hanya bila persis 'admin'; selain itu posisi-asli).
  */
-export type ReportDetailRoute = 'denied' | 'grant' | 'direksi' | 'coordinator' | 'spv' | 'need-admin' | 'hrd';
+export type ReportDetailRoute = 'denied' | 'grant' | 'direksi' | 'manager' | 'coordinator' | 'spv' | 'need-admin' | 'hrd';
 export function reportDetailRoute(m: ActorRow | null | undefined, hrdMode: 'admin' | 'spv', hasReviewGrant: boolean): ReportDetailRoute {
   const role = m?.role;
   const isAdmin = canAdmin(m);
   const adminMode = hrdMode === 'admin';
   const isHrdFull = canSection(m, 'laporan') && adminMode;
   const reviewGrant = !isHrdFull && hasReviewGrant; // grant hanya dibaca bila bukan HRD penuh
-  if (!isAdmin && role !== 'direksi' && role !== 'spv' && !canCoordinate(m) && !reviewGrant) return 'denied';
+  if (!isAdmin && role !== 'direksi' && role !== 'spv' && role !== 'manager' && !canCoordinate(m) && !reviewGrant) return 'denied';
   if (reviewGrant) return 'grant';
   if (role === 'direksi') return 'direksi';
   const asSpv = role === 'spv' || (role === 'hrd' && !adminMode);
   const actsAsAdmin = isAdmin && adminMode;
+  if (role === 'manager' && !actsAsAdmin) return 'manager';
   if (canCoordinate(m) && !actsAsAdmin && !asSpv) return 'coordinator';
   if (asSpv) return 'spv';
   if (!actsAsAdmin) return 'need-admin';
@@ -350,6 +360,6 @@ export function roleGrantRecipients<T extends RoleMemberRow>(rows: T[], roleTarg
   return rows.filter((r) => !r.isExternal && r.id !== actorId && (
     roleTarget === 'koordinator' ? r.isCoordinator :
     roleTarget === 'pegawai' ? r.role === 'employee' :
-    roleTarget === 'spv' ? r.role === 'spv' :
+    roleTarget === 'spv' || roleTarget === 'manager' ? r.role === roleTarget :
     roleTarget === 'direksi' ? r.role === 'direksi' : false));
 }

@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0074](#6-daftar-migrasi-00010074)
+6. [Daftar migrasi 0001–0075](#6-daftar-migrasi-00010075)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -366,6 +366,15 @@ akses bawaan peran tetap; grant hanya menambah atau mencabut. Katalog **tetap** 
 | Koordinator | `employees.is_coordinator` + `coordinator_team_members` | grant non-RLS; baca/tulis via `service_role` berlingkup tim; anggota tim **wajib sedivisi** (`setCoordinatorTeam`). Bidang Koordinator `employees.coordinator_area` (0065) = keterangan saja, tulis `setCoordinatorArea` (HRD penuh) |
 | Grant halaman berlingkup | `page_grants` | 1 grant = orang + halaman + lingkup + izin |
 
+**Urutan atasan (pemilik 2026-12-24, 0075):** Pegawai → Koordinator → SPV → Manager → Direksi; tingkat yang tidak ada/nonaktif dilewati.
+Tanpa tabel baru: `spv_team_members.spv_id` = atasan langsung apa pun perannya. Penentu tunggal `resolveSupervisor` + `loadTeamGraph`:
+`ids` = penanggung jawab, `viewerIds` = hanya baca. Jangkauan Manager & Direksi untuk KPI/ACC/laporan = `lib/team-reach.ts`
+(`managerReach`, `direksiReach`, `kpiHandled`), dibaca service_role. RLS `is_my_member` **tidak** diperluas ke manager.
+- Nilai `'manager'` jangan dipakai di filter kueri (ditolak database sebelum 0075) → saring di JS (`belowManager`).
+- Atasan manager hanya Direksi (`managerBossError`), manager tak boleh menjadi koordinator atau anggota tim koordinator.
+- HRD Mode SPV tetap mencakup pegawai sedivisinya (kecuali Manager), jadi di divisi HRD persetujuannya bisa tumpang tindih dengan
+  Manager/Direksi: siapa pun yang lebih dulu menyetujui, sah.
+
 Mengubah izin (HRD Admin, bagian HRD, Koordinator + tim) & akun HRD/Direksi (ubah, nonaktifkan, reset sandi)
 hanya HRD berakses penuh; tak ada yang bisa mengubah izin dirinya sendiri (trigger `employees_guard_privileges`).
 
@@ -453,7 +462,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
   pengirim **hanya** untuk validasi: tak ditulis ke tabel, `hrd_audit_log`, `console`, pesan error, atau notifikasi.
 - **Baca & tindak lanjut (0074, pemilik 2026-12-24 — menggantikan HRD Mode Admin):** aturan tunggal di `lib/violation-access.ts`,
   satu-satunya pemanggil `loadViolationReports`. Penanggung jawab = `resolveSupervisor` (tim terkini): koordinator (SPV-nya `view`)
-  → SPV / HRD Mode SPV → Direksi untuk SPV/pemimpin tim, pegawai tanpa atasan aktif, atau atasan yang tak bisa membuka
+  → SPV / HRD Mode SPV (manager-nya `view`) → Manager untuk SPV/pemimpin tim & staf tanpa SPV → Direksi untuk manager, pegawai tanpa atasan aktif, atau atasan yang tak bisa membuka
   halamannya (`canLead`). Direksi membaca semua (`handle` hanya bila ia penanggung jawab). Terlapor tak melihat laporannya, kecuali Direksi (tak ada
   atasannya: dibaca & ditindaklanjuti sendiri; formulir memberi tahu pelapor saat Direksi dipilih).
   HRD Mode Admin ditolak di halaman & aksi. `for_leader=false` (sebelum 0074; pelapor dijanjikan "hanya HRD") → hanya
@@ -499,9 +508,9 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 - **Melekat ke periode LAPORAN**: terbuka bila `final_reports` pegawai di periode itu `finalized` dan
   `dev_plan_closed_at` kosong (`planWindow`, `lib/dev-plan-server.ts`). Periode aktif / terkunci tak berpengaruh.
   Judul = kuartal sesudahnya (`planTitle`: laporan Q3 → "Rencana Pengembangan Q4").
-- **Atasan** (`resolveSupervisor`, `lib/dev-plan.ts`): Direksi → tanpa atasan (tanpa alur, label "Tersimpan") · SPV /
-  pemimpin tim `spv_team_members` → Direksi · anggota `coordinator_team_members` → koordinator (SPV-nya
-  `viewerIds`, lihat saja) · anggota `spv_team_members` → SPV (termasuk HRD Mode SPV) · semua SPV-nya nonaktif → `caretaker` (Direksi atau HRD posisi di luar Mode Admin; `lib/orphan-team.ts`) · lainnya → HRD. Dihitung ulang
+- **Atasan** (`resolveSupervisor`, `lib/dev-plan.ts`): Direksi → tanpa atasan (tanpa alur, label "Tersimpan") · Manager → Direksi · SPV /
+  pemimpin tim `spv_team_members` → manager-nya, tanpa manager → Direksi · anggota `coordinator_team_members` → koordinator (SPV-nya
+  `viewerIds`, lihat saja) · anggota `spv_team_members` → SPV (termasuk HRD Mode SPV; manager `viewerIds`) · tanpa koordinator & SPV aktif → manager · semua SPV-nya nonaktif tanpa manager → `caretaker` (Direksi atau HRD posisi di luar Mode Admin; `lib/orphan-team.ts`) · lainnya → Direksi. Dihitung ulang
   saat dibuka. Tak ada yang bertindak atas rencananya sendiri sebagai atasan.
 - **Tulis** hanya `app/(app)/pengembangan/actions.ts` (Zod + service_role; tabel tanpa policy tulis): `saveMyPlan`
   (isi hanya di draft/revision; sisip baru dulu lalu hapus lama), `submitMyPlan` (= persetujuan pegawai; semua
@@ -619,7 +628,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0074
+## 6. Daftar migrasi 0001–0075
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -697,6 +706,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0072 | Keterangan "TIDAK DIPAKAI" pada kolom dorman `mcp_access.hrd_access`/`hrd_can_write` (hanya komentar kolom, tak menghapus). **Staging; production bersama 0067–0071** |
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). **Belum diterapkan** — staging lalu production, sebelum Google diaktifkan |
 | 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). **Belum diterapkan** — staging lalu production, **sebelum** kodenya dirilis |
+| 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). **Belum diterapkan** — staging lalu production, **sebelum** kodenya dirilis dan sebelum HRD memilih peran Manager |
 
 ---
 

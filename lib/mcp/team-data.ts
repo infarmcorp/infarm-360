@@ -5,9 +5,11 @@
  * yang memeriksa ulang lingkup dan status rilis. Nama penilai (L3) selalu dibuang.
  */
 import {
-  loadReport, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadTeamReportForSpv, withoutNamedFeedback, type ReportData,
+  loadReport, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadTeamReportForSpv, loadReportForUpper, withoutNamedFeedback, type ReportData,
 } from '@/lib/report';
 import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
+import { managerReach } from '@/lib/team-reach';
+import { belowManager } from '@/lib/auth/roles';
 import { companyAverages, scoreMaps, teamAverages } from '@/lib/team-metrics';
 import { aspectAveragesFrom, aspectScoresByEmployee, orgAspectAverages } from '@/lib/aspect360';
 import { loadMonitorHistory } from '@/lib/monitor/history';
@@ -74,12 +76,18 @@ export function findPerson(list: Person[], text: string): Person {
   return hits[0];
 }
 
-/** Anggota tim di Monitor Kinerja: SPV = tim + dirinya; HRD posisi = divisinya + anak buah SPV yang keluar; koordinator = naungannya. */
+/** Anggota tim di Monitor Kinerja: SPV = tim + dirinya; HRD posisi = divisinya + anak buah SPV yang keluar; koordinator = naungannya;
+ *  manager = dirinya + semua pegawai di bawahnya. */
 async function teamMembers(db: Db, actor: McpActor): Promise<Person[]> {
   if (actor.team === 'hrd') {
     const filter = deptOrIds(actor.dept || '__none__', await loadOrphanIds());
-    return fetchAllPaged<Person>((from, to) =>
-      db.from('employees').select(PERSON).or(filter).neq('role', 'direksi').eq('is_external', false).order('id').range(from, to));
+    return belowManager(await fetchAllPaged<Person>((from, to) =>
+      db.from('employees').select(PERSON).or(filter).neq('role', 'direksi').eq('is_external', false).order('id').range(from, to)));
+  }
+  if (actor.team === 'manager') {
+    const reach = await managerReach(actor.id);
+    const ids = [actor.id, ...reach.handle.map((p) => p.id), ...reach.view.map((p) => p.id)];
+    return fetchAllByIds<Person>(ids, (chunk, from, to) => db.from('employees').select(PERSON).in('id', chunk).order('id').range(from, to));
   }
   const links = actor.team === 'spv'
     ? await db.from('spv_team_members').select('employee_id').eq('spv_id', actor.id)
@@ -179,11 +187,11 @@ export async function teamTrend(db: Db, actor: McpActor) {
 
 /** Laporan yang boleh dibuka pemanggil: HRD bagian Laporan = semua pegawai; tim = lingkup halaman detail laporan. */
 async function reportSubjects(db: Db, actor: McpActor): Promise<Person[]> {
-  if (actor.team === 'coordinator' && !actor.hrd.includes('laporan')) return teamMembers(db, actor);
+  if ((actor.team === 'coordinator' || actor.team === 'manager') && !actor.hrd.includes('laporan')) return teamMembers(db, actor);
   const people = (await loadPeople(db)).filter((p) => !p.is_external);
   if (actor.hrd.includes('laporan')) return people;
   const orphans = new Set(actor.team === 'hrd' ? await loadOrphanIds() : []);
-  return people.filter((p) => p.id === actor.id || (p.role !== 'direksi' && ((!!actor.dept && p.dept === actor.dept) || orphans.has(p.id))));
+  return people.filter((p) => p.id === actor.id || (p.role !== 'direksi' && p.role !== 'manager' && ((!!actor.dept && p.dept === actor.dept) || orphans.has(p.id))));
 }
 
 async function reportFor(db: Db, actor: McpActor, id: string, p: Period): Promise<ReportData | null> {
@@ -193,6 +201,7 @@ async function reportFor(db: Db, actor: McpActor, id: string, p: Period): Promis
   }
   if (actor.team === 'spv') return loadTeamReportForSpv(actor.id, id, p);
   if (actor.team === 'hrd') return loadTeamReportForHrdSpv(actor.id, id, p);
+  if (actor.team === 'manager') return loadReportForUpper(actor.id, id, p);
   if (actor.team === 'coordinator') return loadTeamReportForCoordinator(actor.id, id, p);
   return null;
 }

@@ -44,8 +44,10 @@ const FINAL = { data: { status: 'finalized' } };
 const plan = (over: Record<string, unknown> = {}) => ({ data: { id: PLAN, employee_id: EMP, source_period_id: P, status: 'draft', ...over } });
 const TEAM = { spv_team_members: [{ data: [{ spv_id: SPV, employee_id: EMP }, { spv_id: SPV, employee_id: COORD }] }],
   coordinator_team_members: [{ data: [{ coordinator_id: COORD, employee_id: EMP }] }] };
-/** Daftar pegawai AKTIF yang dibaca penentu atasan (atasan nonaktif dilewati). */
-const ACTIVE = { data: [{ id: EMP }, { id: COORD }, { id: SPV }, { id: HRD }] };
+/** Daftar pegawai yang dibaca penentu atasan (atasan nonaktif dilewati). */
+const people = (inactive: string[] = []) => ({ data: [[EMP, 'employee'], [COORD, 'employee'], [SPV, 'spv'], [HRD, 'hrd']]
+  .map(([id, role]) => ({ id, role, is_active: !inactive.includes(id), is_external: false })) });
+const ACTIVE = people();
 const updates = (c: MockClient) => c.calls.filter((x) => x.table === 'development_plans' && x.op === 'update');
 
 beforeEach(() => { vi.clearAllMocks(); mode = 'spv'; });
@@ -172,7 +174,7 @@ describe('decideAsSupervisor', () => {
     asUser(SPV, { role: 'spv', name: 'SPV A' });
     const a = adminWith({ ...base(), employees: [
       { data: { id: EMP, role: 'employee', name: 'Pegawai', is_active: true } },
-      { data: [{ id: EMP }, { id: SPV }, { id: HRD }] }, // COORD sudah nonaktif
+      people([COORD]), // COORD sudah nonaktif
     ] });
     expect(await decideAsSupervisor(PLAN, 'approve', C, '')).toEqual({ ok: true });
     expect(updates(a)[0].payload).toMatchObject({ status: 'waiting_hrd', supervisor_id: SPV });

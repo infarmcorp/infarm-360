@@ -10,10 +10,12 @@ klasifikasi talenta → laporan bertahap). **Bukan e-commerce** — tak ada pemb
 Peran (`employees.role`, logika di `lib/auth/roles.ts`):
 - **Employee** — mengisi 360°, melihat laporan sendiri saat Final.
 - **SPV** — input KPI tim + diri, ACC laporan tim, monitor tim.
+- **Manager** (0075, pemilik 2026-12-24) — di antara SPV dan Direksi: ACC laporan & rencana SPV-nya, tim SPV-nya hanya baca, menangani staf tanpa
+  koordinator/SPV. Dinilai seperti pegawai lain.
 - **HRD Admin** — **izin** (`is_hrd_admin`), bukan posisi. Cek via `canAdmin()`/`canSection()` atau RLS
   `is_hrd()` (= `role='hrd' OR is_hrd_admin`), **jangan** `role === 'hrd'` mentah. Mode ganda: cookie
   `hrd_mode` = `admin` | `spv` (base); **default login = base**.
-- **Direksi** — Dashboard Organisasi, ACC suksesi, ACC laporan **SPV** dan anak buah SPV yang keluar (laporan lain ditolak),
+- **Direksi** — Dashboard Organisasi, ACC suksesi, ACC laporan **Manager**, SPV tanpa manager, dan pegawai tanpa atasan (laporan lain ditolak),
   Tinjauan Hasil Akhir (read-only).
 - Tambahan sebagai **izin**, bukan peran baru: **Koordinator** (`is_coordinator` + `coordinator_team_members`)
   dan **grant halaman berlingkup** (`page_grants`).
@@ -35,7 +37,7 @@ Acuan fungsional: `PANDUAN Infarm 360 Portal.pdf` dan [docs/PANDUAN.md](docs/PAN
 Selalu perbarui RENCANA/CHANGELOG saat status fitur bergeser, dan file ini hanya bila aturan berubah.
 
 **Notion ikut diperbarui** (pemilik, 2026-11-12): panduan pengguna yang dibaca pegawai ada di Notion "Infarm Performance
-Appraisal — Docs" (panduan per peran 2A–2F, Bab 1–11, Peta Aplikasi). Tiap perubahan yang mengubah PANDUAN.md
+Appraisal — Docs" (panduan per peran 2A–2G, Bab 1–11, Peta Aplikasi). Tiap perubahan yang mengubah PANDUAN.md
 (perilaku, tombol, menu, teks yang terlihat pengguna) → di sesi yang sama perbarui halaman Notion terkait (bahasa awam,
 susunan Notion — jangan salin PANDUAN.md mentah) dan tambah entri di database **Daily Report** (di bawah "Catatan Teknis
 (internal)"). Bila tampilan berubah, tandai gambar layar yang usang di entri Daily Report (diambil ulang terpisah). Panduan
@@ -52,7 +54,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0074` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0075` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -135,7 +137,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
     Kode laporan per laporan **ditolak** (merepotkan) — diganti Laporan Saya.
   - **Ditangani atasan, bukan HRD** (0074, pemilik 2026-12-24): aturan tunggal `lib/violation-access.ts` (satu-satunya pemanggil
     `loadViolationReports`, urutan atasan = `resolveSupervisor`): koordinator menangani, SPV-nya **hanya baca** · tanpa koordinator → SPV
-    (= HRD Mode SPV) · SPV/pemimpin tim & pegawai tanpa atasan aktif → Direksi · Direksi membaca semua. **HRD Mode Admin tidak punya
+    (= HRD Mode SPV), manager-nya hanya baca · SPV/pemimpin tim & staf tanpa SPV → Manager · manager & pegawai tanpa atasan aktif → Direksi · Direksi membaca semua. **HRD Mode Admin tidak punya
     akses** (halaman, aksi, ekspor) — jangan dibuka lagi tanpa permintaan. Terlapor tak melihat laporannya, **kecuali Direksi**
     (boleh dilaporkan, dibuka Direksi sendiri — keputusan pemilik; teks pop-up memberi tahu pelapor, jangan dihilangkan). Laporan sebelum
     0074 (`for_leader=false`, pelapornya dijanjikan "hanya HRD") hanya Direksi — jangan dibuka ke atasan.
@@ -151,8 +153,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
     Kategori = **nama** aspek budaya (`category`, dari periode terbaru yang punya aspek — aspek sama antarperiode,
     hanya indikator berganti), bukan FK aspek periode aktif.
 - **Rencana Pengembangan** (0055, TEKNIS.md §5.5): melekat ke periode **laporan** (terbuka bila laporan Final & HRD
-  belum menutup; periode aktif tak berpengaruh). Atasan = `resolveSupervisor` (koordinator → SPV → Direksi untuk SPV/
-  pemimpin tim → `caretaker` = Direksi/HRD posisi di luar Mode Admin bila semua SPV-nya nonaktif → HRD cadangan; atasan **nonaktif** dilewati di `loadSupervisorResolver`); SPV dari pegawai
+  belum menutup; periode aktif tak berpengaruh). Atasan = `resolveSupervisor` (koordinator → SPV → Manager → Direksi; `caretaker` =
+  Direksi/HRD posisi di luar Mode Admin bila semua SPV-nya nonaktif dan tanpa manager; tak ada lagi HRD cadangan; atasan **nonaktif** dilewati di `loadSupervisorResolver`); SPV dari pegawai
   berkoordinator hanya melihat. Rencana milik pegawai nonaktif = lihat saja (`planById` menolak semua aksi tulis). Persetujuan HRD hanya
   **posisi** `role='hrd'` di Mode Admin (`canHrdSign`, pengecualian sadar dari aturan `is_hrd()`); boleh atas rencana
   sendiri setelah atasan. **Tak ada Buka Kembali** (pemilik 2026-11-03): pemilik hanya bisa Tarik Kembali selama
@@ -164,7 +166,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Pengaman DB 0057: prioritas hanya berubah di Draf/Perlu Perbaikan (trigger, juga untuk service_role), simpan lewat
   `dev_plan_replace_items` (atomik), kolom `periods.dev_plan_*` hanya diubah server — jangan tulis langsung dari app.
 - **KPI hanya lewat Server Action** (`kpi_write` RLS dicabut): lingkup `assertKpiScope` (HRD = divisinya sendiri
-  + diri + anak buah SPV yang keluar, apa pun modenya · Direksi = anak buah SPV yang keluar saja · SPV tim+diri · Koordinator tim;
+  + diri + anak buah SPV yang keluar, apa pun modenya, bukan Manager · Direksi = pegawai tanpa atasan + anak buah SPV yang keluar · Manager = diri + staf tanpa SPV/koordinator · SPV tim+diri · Koordinator tim;
   pegawai berkoordinator hanya oleh koordinatornya, **juga menolak HRD**, gagal baca = ditolak), tulis atomik `kpi_save_with_audit`/`kpi_delete_with_audit`. Audit KPI tak boleh
   diubah/dihapus dari client.
 - Periode terkunci & form tertutup ditolak server (`assessment_writable`, trigger). Kirim ulang hanya sampai
@@ -206,13 +208,17 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   `app-shell.tsx` (menu base), `kpi/` (`riwayat-view`/`rekap-view`/`InputTab`), `monitor/`, `laporan-tim/`,
   `laporan/[employeeId]` (jalur `asSpv` + `loadTeamReportForHrdSpv`). Jangan tinggalkan cabang `role==='hrd'`.
   Paritas yang sama berlaku ke jalur grant halaman.
+- **Urutan atasan = SATU sumber** (pemilik 2026-12-24): Pegawai → Koordinator → SPV → Manager → Direksi, tingkat yang tidak ada dilewati. Penentunya
+  hanya `resolveSupervisor` + `loadTeamGraph`; `spv_team_members.spv_id` = atasan langsung apa pun perannya (jangan buat tabel tim manager). Jangkauan
+  Manager/Direksi untuk KPI, ACC, laporan, Monitor = `lib/team-reach.ts` (`handle` bertindak, `view` hanya baca) — jangan hitung ulang di halaman. ACC cukup
+  **satu tahap**. Atasan manager hanya Direksi. Jangan pakai `'manager'` di filter kueri (saring di JS, `belowManager`).
 - Pegawai berkoordinator: ACC & input KPI oleh **koordinator**; SPV/HRD Mode-SPV hanya lihat status.
   Koordinator dinonaktifkan → baris `coordinator_team_members`-nya dihapus (anggota kembali ke SPV; pemilik 2026-11-09).
-- **SPV nonaktif → anak buahnya (termasuk koordinator) diurus HRD posisi Mode SPV & Direksi** (pemilik 2026-12-07,
+- **SPV nonaktif → anak buahnya (termasuk koordinator) diurus manager-nya; tanpa manager: HRD posisi Mode SPV & Direksi** (pemilik 2026-12-07,
   `lib/orphan-team.ts`): KPI, ACC, detail laporan, Rencana Pengembangan (`caretaker`). Diturunkan dari data — jangan hapus
   `spv_team_members` saat SPV dinonaktifkan. Pegawai berkoordinator tetap wewenang koordinatornya,
   tetapi **tetap tampil lihat-saja** di Laporan Kinerja Tim HRD/Direksi (pemilik 2026-12-07). Direksi punya Input KPI
-  hanya selama ada pegawai seperti ini (menu `direksiKpi`).
+  hanya selama ada pegawai seperti ini atau pegawai tanpa atasan (menu `direksiKpi`).
 - Aktif/nonaktif pegawai (`setEmployeeActive`) hanya mengubah pemetaan periode yang **belum berakhir** per tanggal aksi;
   aktif kembali tidak menghidupkan pasangan hasil permohonan hapus yang disetujui (`lib/employee-activation.ts`).
 - **ACC (`setSpvAcc`) lingkupnya ditegakkan server** lalu ditulis via service_role (RLS tak cukup: `hrd_can('laporan')`
@@ -349,7 +355,7 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1300 tes / 79 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+  disentuh (±1460 tes / 87 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
 - `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),

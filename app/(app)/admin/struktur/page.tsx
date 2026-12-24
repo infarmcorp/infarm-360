@@ -9,7 +9,7 @@ import type { OrgNode } from './org-chart';
 
 /**
  * Struktur Organisasi (read-only, HRD): pandangan menyeluruh atas struktur saat ini —
- * lini pelaporan (SPV → tim), lapisan Koordinasi, pegawai tanpa atasan, & ringkasan per
+ * lini pelaporan (Manager → SPV → tim), lapisan Koordinasi, pegawai tanpa atasan, & ringkasan per
  * divisi. Murni MEMBACA data yang sudah ada (employees + spv_team_members +
  * coordinator_team_members) — tak mengubah apa pun. Tunduk RLS pemanggil (HRD).
  */
@@ -69,7 +69,7 @@ export default async function StrukturPage() {
   });
   (coordRows ?? []).forEach((r) => memberOf.add(r.employee_id)); // dikoordinasi = tetap punya atasan
   const leaderIds = new Set<string>([...membersBySpv.keys()]);
-  employees.forEach((e) => { if (e.role === 'spv') leaderIds.add(e.id); });
+  employees.forEach((e) => { if (e.role === 'spv' || e.role === 'manager') leaderIds.add(e.id); });
   const spvNodes: SpvNode[] = [...leaderIds]
     .map((id) => byId.get(id)).filter((p): p is Person => !!p)
     .map((spv) => ({ spv, members: (membersBySpv.get(spv.id) ?? []).sort((a, b) => a.name.localeCompare(b.name)) }))
@@ -120,7 +120,7 @@ export default async function StrukturPage() {
     .filter((e) => e.is_active && (() => { const par = parentOf.get(e.id); return !par || !activeIds.has(par); })())
     .map((e) => buildNode(e.id, new Set([e.id])))
     // Akar tunggal tanpa anak (mis. pegawai lepas) disembunyikan dari bagan agar tak berantakan.
-    .filter((n) => n.children.length > 0 || n.role === 'direksi' || n.role === 'spv')
+    .filter((n) => n.children.length > 0 || n.role === 'direksi' || n.role === 'manager' || n.role === 'spv')
     .sort((a, b) => (b.children.length > 0 ? 1 : 0) - (a.children.length > 0 ? 1 : 0) || a.name.localeCompare(b.name));
 
   const direksi = employees.filter((e) => e.role === 'direksi').map(toPerson);
@@ -143,7 +143,8 @@ export default async function StrukturPage() {
   const stats = {
     active: employees.filter((e) => e.is_active).length,
     depts: deptMap.size,
-    spv: spvNodes.length,
+    manager: employees.filter((e) => e.is_active && e.role === 'manager').length,
+    spv: spvNodes.filter((n) => n.spv.role !== 'manager' && n.spv.role !== 'direksi').length,
     coord: coordNodes.length,
     hrd: employees.filter((e) => e.is_hrd_admin).length,
   };

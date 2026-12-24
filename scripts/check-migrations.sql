@@ -86,7 +86,8 @@ select * from (values
   ('0071', 'mcp_settings, plan_proposals & mcp_usage.subject_id (pengaman koneksi Claude)', to_regclass('public.mcp_settings') is not null and to_regclass('public.plan_proposals') is not null and exists(select 1 from information_schema.columns where table_name='mcp_usage' and column_name='subject_id')),
   ('0072', 'keterangan TIDAK DIPAKAI pada mcp_access.hrd_access & hrd_can_write', coalesce(col_description('public.mcp_access'::regclass, (select attnum from pg_attribute where attrelid='public.mcp_access'::regclass and attname='hrd_access')), '') like 'TIDAK DIPAKAI%'),
   ('0073', 'fungsi unlink_google_login (login Google)', exists(select 1 from pg_proc where proname='unlink_google_login')),
-  ('0074', 'kolom outside_mapping_notes.for_leader (laporan pelanggaran ke atasan)', exists(select 1 from information_schema.columns where table_name='outside_mapping_notes' and column_name='for_leader'))
+  ('0074', 'kolom outside_mapping_notes.for_leader (laporan pelanggaran ke atasan)', exists(select 1 from information_schema.columns where table_name='outside_mapping_notes' and column_name='for_leader')),
+  ('0075', 'peran manager (user_role)', exists(select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname='user_role' and e.enumlabel='manager'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

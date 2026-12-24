@@ -8,6 +8,18 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-24 — Peran Manager (di `dev`, belum dirilis)
+- Keputusan pemilik: ada tingkat Manager di antara SPV dan Direksi. Urutannya Pegawai → Koordinator → SPV → Manager → Direksi, dan
+  tingkat yang tidak ada dilewati.
+- Laporan dan Rencana Pengembangan SPV yang punya manager disetujui manager saja. Direksi melihat statusnya tanpa menyetujui lagi.
+- Manager melihat tim SPV-nya hanya baca, dan menangani sendiri staf yang tidak punya koordinator atau SPV. Satu manager boleh
+  membawahi SPV dari beberapa divisi.
+- Pegawai yang tidak punya koordinator, SPV, maupun manager kini langsung ke Direksi (sebelumnya rencananya diurus HRD).
+- Bila SPV keluar dan punya manager, timnya diurus manager itu. Tanpa manager, tetap SPV HRD dan Direksi.
+- Laporan pelanggaran mengikuti urutan yang sama. Teks kerahasiaan di formulir kini menyebut manager.
+- HRD memasangkan manager di Kelola Pegawai lewat kolom Atasan/SPV. Berlaku sejak dipasangkan, termasuk untuk laporan yang belum disetujui.
+- Rumus dan bobot nilai tidak berubah.
+
 ### 2026-12-24 — Direksi bisa dilaporkan
 - Keputusan pemilik: Direksi bisa dipilih di Laporkan Pelanggaran, dan laporannya dibaca serta ditindaklanjuti Direksi sendiri.
 - Saat pelapor memilih Direksi, teks kerahasiaan di formulir memberi tahu hal itu sebelum laporan dikirim.

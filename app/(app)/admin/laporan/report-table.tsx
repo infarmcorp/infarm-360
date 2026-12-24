@@ -22,7 +22,7 @@ export type ReportRow = {
   storedFinal: number | null;  // Skor Akhir TERSIMPAN (snapshot final_reports) — yang dilihat pegawai
   status: ReportStatus | null; spvAcc: boolean;
   accInfo?: string | null;     // tooltip ACC: "ACC oleh … · tanggal jam WIB" (riwayat laporan, migrasi 0052)
-  isSpvSubject: boolean;       // subjek berperan SPV → ACC oleh Direksi (bukan SPV)
+  approver: 'Manager' | 'Direksi' | null; // disetujui di atas SPV; null = koordinator/SPV-nya
   ratedDone: number; ratedTotal: number; // penilai WAJIB yang sudah submit / total
   hasSubs?: boolean;           // ada ≥1 penilaian 360° terkirim (Wajib/Opsional) — memunculkan Tinjau walau skor belum ada
 };
@@ -233,14 +233,14 @@ export function ReportTable({ rows, depts, has360, hrefBase = '/laporan', readOn
                     {r.spvAcc
                       ? <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-tint text-brand-ink" title={r.accInfo ?? undefined}><Check className="w-3 h-3" aria-hidden />ACC</span>
                       : <span className="text-[11px] text-ink-faint">belum</span>}
-                    {r.isSpvSubject && <span className="text-[10px] text-ink-soft" title="Laporan SPV disetujui oleh Direksi">oleh Direksi</span>}
+                    {r.approver && <span className="text-[10px] text-ink-soft" title={`Laporan ini disetujui oleh ${r.approver}`}>oleh {r.approver}</span>}
                   </div>
                 </td>
                 <td className="py-3 px-3 text-center">
                   {r.status === 'finalized'
                     ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-tint text-brand-ink">Final</span>
                     : r.status === 'in_review'
-                    ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-neutral-tint text-ink-soft">{r.isSpvSubject ? "Ditinjau Direksi" : "Ditinjau"}</span>
+                    ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-neutral-tint text-ink-soft">{r.approver ? `Ditinjau ${r.approver}` : 'Ditinjau'}</span>
                     : r.status === 'draft'
                     ? <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-warn-tint text-warn-ink">Draf</span>
                     : <span className="text-[11px] text-ink-faint">—</span>}

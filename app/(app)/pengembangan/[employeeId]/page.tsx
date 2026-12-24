@@ -20,8 +20,8 @@ type SB = Awaited<ReturnType<typeof createClient>>;
 
 /**
  * Detail Rencana Pengembangan satu pegawai — untuk atasan (komentar + Setujui / Minta Perbaikan), SPV-pengamat
- * (lihat), HRD Mode Admin (lihat; posisi HRD: Setujui (HRD) & Buka Kembali; juga atasan cadangan), Direksi (lihat;
- * atasan SPV). Pemilik diarahkan ke tab Rencana Saya. Baca via service_role SETELAH canViewPlan.
+ * (lihat), HRD Mode Admin (lihat; posisi HRD: Setujui (HRD)), Manager, Direksi (lihat;
+ * atasan manager/SPV). Pemilik diarahkan ke tab Rencana Saya. Baca via service_role SETELAH canViewPlan.
  */
 export default async function PlanDetailPage({ params, searchParams }: {
   params: Promise<{ employeeId: string }>;

@@ -1,20 +1,20 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { ShieldCheck, Users, Search, ChevronDown, ChevronRight, Building2, Crown, Network, List, UserCheck, AlertTriangle, LayoutGrid } from 'lucide-react';
+import { ShieldCheck, Users, Search, ChevronDown, ChevronRight, Building2, Crown, Briefcase, Network, List, UserCheck, AlertTriangle, LayoutGrid } from 'lucide-react';
 import { OrgChart, type OrgNode } from './org-chart';
 import { CARD, CardTitle, Note, StatCards, FIELD, TABLE_HEAD } from '@/components/infarm-ui';
 import { TabBar, TabButton, TabPanel } from '@/components/tab-nav';
 
 export type Person = {
-  id: string; empCode: string; name: string; dept: string; role: 'employee' | 'spv' | 'hrd' | 'direksi';
+  id: string; empCode: string; name: string; dept: string; role: 'employee' | 'spv' | 'manager' | 'hrd' | 'direksi';
   active: boolean; isHrdAdmin: boolean; isCoordinator: boolean;
 };
 export type SpvNode = { spv: Person; members: Person[] };
 export type CoordNode = { coord: Person; members: Person[] };
 export type DeptStat = { dept: string; total: number; active: number };
 
-const ROLE_LABEL: Record<Person['role'], string> = { employee: 'Pegawai', spv: 'Supervisor', hrd: 'HRD Admin', direksi: 'Direksi' };
+const ROLE_LABEL: Record<Person['role'], string> = { employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direksi' };
 const CHIP = 'inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full';
 
 /** Baris/kartu pegawai dengan badge peran & grant. Ringkas untuk pohon struktur. */
@@ -41,7 +41,7 @@ export function StrukturView({
   direksi, spvNodes, coordNodes, orphans, deptStats, stats, treeRoots,
 }: {
   direksi: Person[]; spvNodes: SpvNode[]; coordNodes: CoordNode[]; orphans: Person[];
-  deptStats: DeptStat[]; stats: { active: number; depts: number; spv: number; coord: number; hrd: number };
+  deptStats: DeptStat[]; stats: { active: number; depts: number; manager: number; spv: number; coord: number; hrd: number };
   treeRoots: OrgNode[];
 }) {
   const [view, setView] = useState<'bagan' | 'daftar'>('bagan');
@@ -71,6 +71,7 @@ export function StrukturView({
         lead={{ icon: Users, value: String(stats.active), label: 'Pegawai aktif' }}
         items={[
           { icon: Building2, value: String(stats.depts), label: 'Divisi' },
+          { icon: Briefcase, value: String(stats.manager), label: 'Manager' },
           { icon: UserCheck, value: String(stats.spv), label: 'Supervisor' },
           { icon: Users, tone: 'soil', value: String(stats.coord), label: 'Koordinator' },
           { icon: ShieldCheck, value: String(stats.hrd), label: 'Izin HRD' },
@@ -116,7 +117,7 @@ export function StrukturView({
 
       {/* Lini pelaporan: SPV → tim */}
       <section className={CARD}>
-        <CardTitle icon={Building2} className="mb-3">Lini Pelaporan (Supervisor → Tim)</CardTitle>
+        <CardTitle icon={Building2} className="mb-3">Lini Pelaporan (Atasan → Tim)</CardTitle>
         {shownSpv.length === 0 ? <p className="text-[13px] text-ink-soft italic">Tak ada yang cocok.</p> : (
           <div className="space-y-2">
             {shownSpv.map(({ spv, members }) => {
@@ -171,7 +172,7 @@ export function StrukturView({
         <section className={CARD}>
           <CardTitle icon={AlertTriangle} className="mb-3">Pegawai tanpa atasan langsung (<span className="font-mono">{shownOrphans.length}</span>)</CardTitle>
           <div className="mb-3">
-            <Note tone="warn">Aktif, tetapi belum punya atasan. Periksa di Kelola Pegawai bila tidak disengaja.</Note>
+            <Note tone="warn">Aktif, tetapi belum punya atasan, jadi laporannya langsung ke Direksi. Periksa di Kelola Pegawai bila tidak disengaja.</Note>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {shownOrphans.map((p) => <div key={p.id} className="border border-warn-tint bg-warn-tint/40 rounded-control px-3 py-2.5"><PersonChip p={p} sub={p.dept} /></div>)}

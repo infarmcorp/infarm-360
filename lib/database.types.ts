@@ -6,7 +6,7 @@
  * Bentuk di bawah sengaja mengikuti GenericSchema supabase-js (ada Views/Functions/
  * Enums/CompositeTypes + Relationships per tabel) agar `.from()` ter-tipe, bukan `never`.
  */
-export type UserRole = 'employee' | 'spv' | 'hrd' | 'direksi';
+export type UserRole = 'employee' | 'spv' | 'manager' | 'hrd' | 'direksi';
 export type RelationKind = 'Atasan' | 'Peer' | 'Cross' | 'Self' | 'Bawahan';
 /** 'invalidated' (migrasi 0046) = penilaian terkirim yang DIBATALKAN validitasnya oleh HRD — arsip, keluar dari skor. */
 export type AssessmentStatus = 'draft' | 'submitted' | 'invalidated';

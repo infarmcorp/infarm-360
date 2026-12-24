@@ -5,8 +5,9 @@ import { canCoordinate, canSection, type ActorRow } from '@/lib/auth/roles';
 /** Bagian HRD yang punya alat di koneksi Claude. */
 const HRD_PARTS = ['laporan', 'progress', 'dashboard', 'pengembangan'] as const;
 export type HrdPart = (typeof HRD_PARTS)[number];
-/** Lingkup tim, sama dengan menu Supervisor: SPV = timnya, HRD posisi = divisinya (paritas), koordinator = naungannya. */
-export type TeamKind = 'spv' | 'hrd' | 'coordinator';
+/** Lingkup tim, sama dengan menu Supervisor: SPV = timnya, HRD posisi = divisinya (paritas), koordinator = naungannya,
+ *  manager = SPV & tim di bawahnya. */
+export type TeamKind = 'spv' | 'hrd' | 'manager' | 'coordinator';
 
 export type McpActor = {
   id: string; name: string; dept: string; role: string; row: ActorRow; canWrite: boolean; team: TeamKind | null; hrd: HrdPart[];
@@ -14,7 +15,7 @@ export type McpActor = {
 export type McpEligibility = { ok: true; actor: McpActor } | { ok: false; reason: 'inactive' | 'no_access' | 'error' };
 
 const teamKind = (m: ActorRow): TeamKind | null =>
-  (m.role === 'spv' || m.role === 'hrd' ? m.role : m.role === 'employee' && canCoordinate(m) ? 'coordinator' : null);
+  (m.role === 'spv' || m.role === 'hrd' || m.role === 'manager' ? m.role : m.role === 'employee' && canCoordinate(m) ? 'coordinator' : null);
 
 /** Jangkauan seseorang di koneksi Claude, diturunkan dari hak aksesnya di website. */
 export const reachOf = (m: ActorRow): Pick<McpActor, 'team' | 'hrd'> => ({ team: teamKind(m), hrd: HRD_PARTS.filter((p) => canSection(m, p)) });

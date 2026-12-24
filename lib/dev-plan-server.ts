@@ -13,38 +13,56 @@ export type PlanItemRow = Database['public']['Tables']['development_plan_items']
  * SETELAH pemanggil lolos cek peran/atasan (lib/dev-plan.ts). Tim & koordinator ~100 baris → dibaca utuh, berpaginasi.
  */
 
+type SupervisorOf = (emp: { id: string; role: string | null }) => SupervisorInfo;
+export type GraphPerson = { id: string; role: string | null; is_active: boolean; is_external: boolean | null };
+
 /**
- * Pemeta atasan untuk banyak pegawai sekaligus (satu kali baca tabel tim). Atasan (SPV/koordinator) yang sudah
- * NONAKTIF dilewati → rencana jatuh ke tingkat berikutnya (koordinator → SPV → SPV HRD/Direksi), agar tak tertahan di
- * "Menunggu Atasan" pada orang yang tak bisa login lagi. Keanggotaan tim sengaja tak dihapus saat SPV dinonaktifkan.
+ * Susunan atasan seluruh pegawai (satu kali baca tabel tim). `spv_team_members.spv_id` = ATASAN LANGSUNG apa pun perannya
+ * (SPV, HRD posisi, Manager, Direksi). Atasan yang sudah NONAKTIF dilewati → jatuh ke tingkat berikutnya
+ * (`resolveSupervisor`), agar tak tertahan pada orang yang tak bisa login lagi. Keanggotaan tim sengaja tak dihapus saat
+ * SPV/manager dinonaktifkan.
  */
-export async function loadSupervisorResolver(admin: SB): Promise<(emp: { id: string; role: string | null }) => SupervisorInfo> {
-  const [spvRows, coordRows, activeRows] = await Promise.all([
+export async function loadTeamGraph(admin: SB): Promise<{ people: GraphPerson[]; leads: Set<string>; resolve: SupervisorOf }> {
+  const [spvRows, coordRows, people] = await Promise.all([
     fetchAllPaged<{ spv_id: string; employee_id: string }>((from, to) =>
       admin.from('spv_team_members').select('spv_id, employee_id').order('spv_id').order('employee_id').range(from, to)),
     fetchAllPaged<{ coordinator_id: string; employee_id: string }>((from, to) =>
       admin.from('coordinator_team_members').select('coordinator_id, employee_id').order('coordinator_id').order('employee_id').range(from, to)),
-    fetchAllPaged<{ id: string }>((from, to) =>
-      admin.from('employees').select('id').eq('is_active', true).order('id').range(from, to)),
+    fetchAllPaged<GraphPerson>((from, to) =>
+      admin.from('employees').select('id, role, is_active, is_external').order('id').range(from, to)),
   ]);
-  const active = new Set(activeRows.map((r) => r.id));
+  const active = new Set(people.filter((p) => p.is_active).map((p) => p.id));
+  const roleOf = new Map(people.map((p) => [p.id, p.role]));
   const leads = new Set(spvRows.map((r) => r.spv_id));
-  const spvBy = new Map<string, string[]>();
-  const hadSpv = new Set(spvRows.filter((r) => r.spv_id !== r.employee_id).map((r) => r.employee_id));
+  const bossBy = new Map<string, string[]>(); // atasan langsung, termasuk yang sudah nonaktif
   for (const r of spvRows) {
-    if (!active.has(r.spv_id)) continue;
-    spvBy.set(r.employee_id, [...(spvBy.get(r.employee_id) ?? []), r.spv_id]);
+    if (r.spv_id !== r.employee_id) bossBy.set(r.employee_id, [...(bossBy.get(r.employee_id) ?? []), r.spv_id]);
   }
+  const bosses = (id: string) => bossBy.get(id) ?? [];
+  // Manager & Direksi punya tingkatnya sendiri; atasan langsung selebihnya (SPV, HRD posisi) = tingkat SPV.
+  const isSpvLevel = (id: string) => roleOf.get(id) !== 'manager' && roleOf.get(id) !== 'direksi';
   const coordBy = new Map<string, string[]>();
   for (const r of coordRows) {
     if (!active.has(r.coordinator_id)) continue;
     coordBy.set(r.employee_id, [...(coordBy.get(r.employee_id) ?? []), r.coordinator_id]);
   }
-  return (emp) => resolveSupervisor({
-    employeeId: emp.id, role: emp.role, leadsTeam: leads.has(emp.id),
-    coordinatorIds: coordBy.get(emp.id) ?? [], spvIds: spvBy.get(emp.id) ?? [],
-    spvLeft: hadSpv.has(emp.id), // hanya dipakai bila tak ada SPV aktif
-  });
+  const resolve: SupervisorOf = (emp) => {
+    const own = bosses(emp.id), coords = coordBy.get(emp.id) ?? [];
+    // Manager dicari sampai satu tingkat di atas atasan langsung, juga bila SPV di tengahnya sudah keluar.
+    const near = [...own, ...coords.flatMap(bosses)];
+    const managers = [...near, ...near.flatMap(bosses)].filter((id) => active.has(id) && roleOf.get(id) === 'manager');
+    const spvs = own.filter(isSpvLevel);
+    return resolveSupervisor({
+      employeeId: emp.id, role: emp.role, leadsTeam: leads.has(emp.id),
+      coordinatorIds: coords, spvIds: spvs.filter((id) => active.has(id)), managerIds: managers,
+      spvLeft: spvs.length > 0, // hanya dipakai bila tak ada SPV aktif
+    });
+  };
+  return { people, leads, resolve };
+}
+
+export async function loadSupervisorResolver(admin: SB): Promise<SupervisorOf> {
+  return (await loadTeamGraph(admin)).resolve;
 }
 
 export type PlanPeriod = { id: string; label: string; dev_plan_closed_at: string | null; dev_plan_due: string | null };

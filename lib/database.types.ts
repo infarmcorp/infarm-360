@@ -254,6 +254,8 @@ export interface Database {
         Args: { p_actor: string; p_employee: string; p_ym: string; p_note: string };
         Returns: number | null;
       };
+      // 0073: lepas akun Google lama + sesi login saat HRD mengganti email (service_role saja).
+      unlink_google_login: { Args: { p_user: string }; Returns: number };
       // 0057: ganti seluruh prioritas Rencana Pengembangan dalam satu transaksi (service_role saja).
       dev_plan_replace_items: {
         Args: { p_plan: string; p_items: { area: string; target: string; actions: string; due_text: string; companion: string; success_indicator: string }[] };

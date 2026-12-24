@@ -52,7 +52,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0065` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0065` + `0073` (0066–0072 baru di `dev`; 0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY`) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -171,6 +171,9 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
 - Periode terkunci & form tertutup ditolak server (`assessment_writable`, trigger). Kirim ulang hanya sampai
   deadline (`assessment_locked_after_deadline`).
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
+- **Login Google** (transisi, pemilik 2026-12-24; TEKNIS.md §3.6): pintu kedua, login sandi tetap ada; **tanpa saklar aplikasi** — tombol mengikuti
+  pengaturan Supabase (`googleLoginReady`: Google aktif **dan** pendaftaran akun baru mati). Jalur baru yang mengganti email akun wajib melepas
+  Gmail lama (`unlink_google_login`, 0073). Isi `/privasi` (publik, statis) harus tetap sesuai kenyataan bila data Google dipakai untuk hal lain.
 - **Cek sesi hemat log** (2026-11-05, TEKNIS.md §5.0): proxy = `getClaims()` (gerbang + refresh); halaman & Server
   Action **tetap** `getUser()` sebelum membaca data — jangan diganti. Tautan menu/tab/daftar baru pakai
   `prefetch={false}` (tiap prefetch = 1 cek sesi). Route publik baru hanya lewat `isPublicPath` + tes.

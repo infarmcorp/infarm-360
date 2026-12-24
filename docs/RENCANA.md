@@ -47,6 +47,12 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑🔄 **Masuk dengan Google** (2026-12-24): sudah diuji di staging. Urutan di production ([TEKNIS.md](TEKNIS.md) §3.6):
+  - 🔑 backup, lalu jalankan perubahan database **0073**;
+  - 🔑 setelah kodenya tayang: isi alamat Kebijakan Privasi di Google Cloud Console, publikasikan, baru nyalakan Google di Supabase;
+  - 🔑 pastikan email tiap pegawai di Kelola Pegawai sama dengan Gmail yang dipakainya;
+  - perbarui halaman Notion per peran (bagian cara masuk, ambil ulang gambar halaman login), lalu umumkan ke pegawai;
+  - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login.
 - 🔑⬜ **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): jalankan perubahan database **0065** di staging
   lalu production. Tanpa itu Manajemen Akses tetap jalan, hanya isian Bidang yang "belum aktif". Setelah aktif, HRD
   boleh mengisi bidang tiap koordinator (keterangan saja).

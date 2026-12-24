@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0065](#6-daftar-migrasi-00010065)
+6. [Daftar migrasi 0001–0073](#6-daftar-migrasi-00010073)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -221,6 +221,39 @@ mendukung cron per menit). Route menolak tanpa `Authorization: Bearer $CRON_SECR
 Tanpa langkah 2–4 HRD tetap bisa membuat jadwal, tetapi email tidak terkirim (jadwal tetap "Terjadwal"). Uji di
 staging tanpa GitHub: jalankan lokal (`npm run dev`, `.env.local` staging + `CRON_SECRET`), buat jadwal 5 menit
 ke depan, lalu panggil `curl -H "Authorization: Bearer <kode>" http://localhost:3000/api/cron/release-email`.
+
+### 3.6 Login Google (masa transisi, migrasi 0073)
+Pintu kedua ke akun yang sama; login sandi tidak berubah. **Tanpa env/saklar aplikasi:** `googleLoginReady`
+(`lib/auth/google-login.ts`) membaca pengaturan publik Supabase Auth (cache 5 menit), dan tombol tampil hanya bila Google aktif
+**dan** pendaftaran akun baru dimatikan. Mematikan = nonaktifkan Google di Supabase.
+
+Alur: `app/login/google-button.tsx` → Google → Supabase → `/auth/google` (`app/auth/google/route.ts`): tukar kode, pastikan pegawai
+aktif dan email Google = email akun; gagal = sesi ditutup. Supabase menyambungkan ke akun lama lewat email yang sama, jadi
+`employees.id` tetap. Supabase mengenali login berikutnya dari **ID akun Google, bukan email** → saat HRD mengganti email,
+`updateEmployee` melepas Gmail lama lewat 0073 (cek di route saja tidak cukup: API Auth bisa dipanggil langsung).
+Diuji `tests/google-login.test.ts`.
+
+**Aktivasi (sekali per lingkungan; staging dulu, urutannya penting):**
+1. SQL Editor → jalankan `0073_unlink_google_login.sql`; cek `scripts/check-migrations.sql`.
+2. Supabase → Authentication → Sign In / Providers → **matikan "Allow new users to sign up"**. Kelola Pegawai tetap bisa
+   menambah akun (service_role). Biarkan **"Allow manual linking" mati**.
+3. Google Cloud Console → Google Auth Platform → Clients → Create client → Web application. Authorized redirect URI:
+   `https://<ref-project>.supabase.co/auth/v1/callback`. Pakai client berbeda untuk staging dan production.
+4. Audience: staging boleh **Testing** (Gmail penguji didaftarkan di Test users); production wajib **In production**, kalau
+   tidak pegawai di luar Test users ditolak Google. Tombol Publish butuh Branding lengkap, termasuk
+   Privacy policy link = `https://<domain>/privasi` (`app/privasi/page.tsx`).
+5. Supabase → Authentication → URL Configuration → Redirect URLs: tambah `https://<domain>/auth/google`
+   (staging: alamat Preview `dev`, dan `http://localhost:3000/auth/google` bila perlu).
+6. Supabase → Sign In / Providers → **Google** → isi Client ID & secret → Save. Tombol tampil dalam ±5 menit.
+
+**Uji:** Gmail terdaftar masuk ke akunnya · Gmail asing ditolak dan tidak menambah baris di Authentication → Users · pegawai
+nonaktif ditolak · login sandi tetap jalan · ganti email pegawai uji → Gmail lama ditolak, Gmail baru bisa.
+
+Siapa yang sudah pernah masuk lewat Google (penentu kapan sandi ditutup):
+```sql
+select e.name, e.dept, exists (select 1 from auth.identities i where i.user_id = e.id and i.provider = 'google') as sudah_google
+from employees e where e.is_active order by sudah_google, e.name;
+```
 
 ---
 
@@ -503,7 +536,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 
 ---
 
-## 6. Daftar migrasi 0001–0065
+## 6. Daftar migrasi 0001–0073
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -572,6 +605,8 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0063 | PDF Pegawai: kolom `periods.pa_pdf` (jsonb `{reportDate, tenggat[4]}`) — tanggal laporan & tenggat tindak lanjut per periode. Ditulis hanya `savePaPdfSettings` (HRD Mode Admin, service_role). Tanpa kolom → bawaan dari `end_date` (`lib/pa-pdf.ts`), simpan "belum aktif". **Staging lalu production** |
 | 0064 | **Eksperimen dev** — kolom `ai_settings.rules_prompt` (aturan umum Prompt PA v2.0, ditempel di depan semua prompt via `composePrompt`) & `notes_prompt` (Kesimpulan + Masukan Lain, `kind: notes`). Null = bawaan `lib/ai/summary-prompt.ts`. Tanpa kolom → `promptsReady=false`, keduanya bawaan & read-only. Cukup di staging; production saat fitur dirilis |
 | 0065 | Bidang Koordinator: kolom `employees.coordinator_area` (teks 1–60, null = tanpa bidang) — keterangan di Manajemen Akses (§5). Ditulis hanya `setCoordinatorArea` (HRD penuh). Tanpa kolom → bidang "belum aktif". **Staging lalu production** |
+| 0066–0072 | Baru di `dev`, belum ikut rilis ini |
+| 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). Sudah di staging; **production sebelum Google diaktifkan** |
 
 ---
 

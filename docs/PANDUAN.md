@@ -29,6 +29,11 @@ Hampir semua aksi yang mengubah data hanya bisa dilakukan saat ada **periode akt
    bisa memilih Peran dulu untuk menyaring nama.
 3. Masukkan **Sandi**, lalu klik **Masuk**.
 
+**Atau masuk dengan Google:** klik **Masuk dengan Google**, lalu pilih Gmail yang terdaftar sebagai email Anda di aplikasi.
+Akun dan datanya sama dengan yang lewat sandi, jadi Anda bebas memilih salah satu. Di halaman Google, alamat yang tertulis
+bisa berakhiran `supabase.co`; itu layanan login aplikasi ini. Bila muncul "Akun Google ini tidak bisa dipakai", pilih
+akun lain atau minta HRD memeriksa email Anda.
+
 Kolom nama selalu tampil sejak halaman dibuka. Pegawai baru otomatis muncul di daftar. Ada juga cadangan
 **Masuk dengan email manual**. Ikon mata di samping kolom sandi menampilkan atau menyembunyikan ketikan.
 
@@ -36,6 +41,7 @@ Kolom nama selalu tampil sejak halaman dibuka. Pegawai baru otomatis muncul di d
 |---|---|---|---|
 | **Masuk** | Masuk ke aplikasi. Selalu dimulai di mode posisi asli. | Nonaktif saat memproses; ditolak bila nama/email kosong | — |
 | **Masuk dengan email manual** / **← Pilih dari daftar** | Ganti cara masuk: ketik email atau pilih nama | Selalu | — |
+| **Masuk dengan Google** | Masuk memakai Gmail yang terdaftar, tanpa mengetik sandi | Bila login Google sedang diaktifkan | — |
 | **Lupa sandi?** | Ke halaman reset sandi lewat email | Hanya bila fitur reset sudah diaktifkan. Bila belum, tertulis "Hubungi HRD" | — |
 
 Bila fitur reset aktif: halaman **Lupa Sandi** punya tombol **Kirim Tautan Sandi Baru** dan **← Kembali ke Masuk**.
@@ -476,6 +482,8 @@ Mengelola akun dan data pegawai. Pemberian izin dan akses **tidak** di sini, tet
   Tim, Review & Finalisasi) pegawai nonaktif yang punya data periode **tetap tampil** dengan penanda "nonaktif",
   agar hasilnya tidak hilang dan masih bisa difinalisasi. Di halaman siklus (Kepatuhan, Progress, Penilaian,
   Suksesi) mereka disembunyikan, dan tidak menerima undangan/pengingat.
+- **Mengganti email** pegawai yang pernah masuk dengan Google: Gmail lama langsung tidak berlaku dan pegawai itu keluar dari
+  semua perangkat. Ia masuk lagi dengan Gmail baru atau sandinya.
 - **Atur Ulang Sandi**: akun HRD/Direksi hanya bisa diatur ulang HRD berakses penuh.
 - **Impor dari Excel**: kolom `nama`, `kode`, `divisi`, `peran` (employee/spv/hrd/direksi), opsional `email`
   (kosong → dari nama), `sandi` (kosong → **Sandi Default**), `atasan` (kode pegawai). Ada **Unduh template**
@@ -1401,6 +1409,7 @@ Hanya **Atur ulang sandi** dan **Undangan** yang mengubah sandi. **Kirim Penging
 | Awal periode pertama, semua pegawai | **Kirim Undangan Massal** (sekali) | ✅ semua |
 | Menagih yang belum mengisi | **Kirim Pengingat** | ❌ |
 | Pegawai mau ganti sendiri | **Akun Saya** | ✅ oleh pegawai |
+| Pegawai ditolak saat masuk dengan Google | Samakan **Email** di **Kelola Pegawai** dengan Gmail yang dipakainya, pastikan akunnya **Aktif** | ❌ |
 
 Sampaikan sandi lewat jalur aman dan minta pegawai segera menggantinya. Sandi tidak pernah dicatat sistem.
 **Lupa sandi?** mandiri lewat email sudah dibangun tetapi **belum aktif**; diaktifkan hanya bila Atur ulang sandi oleh

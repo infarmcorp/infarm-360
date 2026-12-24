@@ -19,8 +19,8 @@ import { isPublicPath, updateSession } from '@/lib/supabase/middleware';
  */
 describe('isPublicPath', () => {
   it('route publik yang disengaja', () => {
-    for (const p of ['/', '/login', '/auth/callback', '/auth/signout',
-      '/api/cron/release-email', '/api/version']) {
+    for (const p of ['/', '/login', '/auth/callback', '/auth/google', '/auth/signout',
+      '/api/cron/release-email', '/api/version', '/privasi']) {
       expect(isPublicPath(p), p).toBe(true);
     }
     // PDF panduan lama sudah dihapus (2026-11-06): awalannya tidak boleh publik lagi.
@@ -28,7 +28,7 @@ describe('isPublicPath', () => {
   });
 
   it('/api/version dicocokkan persis, bukan awalan', () => {
-    for (const p of ['/api/version/x', '/api/versions', '/api/version-data']) expect(isPublicPath(p), p).toBe(false);
+    for (const p of ['/api/version/x', '/api/versions', '/api/version-data', '/privasi/x', '/privasi-data']) expect(isPublicPath(p), p).toBe(false);
   });
 
   it('halaman & API lain tetap wajib sesi', () => {

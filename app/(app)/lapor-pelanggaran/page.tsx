@@ -18,7 +18,7 @@ import { OutsideNoteButton } from './report-form';
 /**
  * LAPORKAN PELANGGARAN (pegawai) — halaman sendiri sejak 0061 (pemilik 2026-11-16), dua tab:
  *  - Tulis Laporan: bisa dipakai selama HRD membuka saklarnya pada periode aktif, terlepas dari 360°/formulir.
- *    Kandidat = pegawai aktif selain diri, Direksi, dan eksternal — TERMASUK rekan di daftar penilaian pelapor
+ *    Kandidat = pegawai aktif selain diri dan eksternal, termasuk Direksi (pemilik 2026-12-24) — TERMASUK rekan di daftar penilaian pelapor
  *    (pemilik 2026-11-16: penilaian kinerja ≠ laporan kejadian); server menegakkan aturan yang sama.
  *  - Laporan Saya (0062): laporan milik pelapor, dicari lewat penanda tersembunyi `reporterRef(user.id)` di server,
  *    lengkap dengan status & tanggapan. Selalu tersedia (tak bergantung saklar/periode). Penanda tak pernah
@@ -86,12 +86,12 @@ async function WriteTab({ userId, period }: { userId: string; period: Awaited<Re
   }
   const supabase = await createClient();
   const [{ data: emps }, categories] = await Promise.all([
-    supabase.from('employees').select('id, name, dept').neq('role', 'direksi').eq('is_external', false).eq('is_active', true),
+    supabase.from('employees').select('id, name, dept, role').eq('is_external', false).eq('is_active', true),
     loadViolationCategories(supabase),
   ]);
   const candidates = (emps ?? [])
     .filter((e) => e.id !== userId)
-    .map((e) => ({ id: e.id, name: e.name, dept: e.dept }))
+    .map((e) => ({ id: e.id, name: e.name, dept: e.dept, isDireksi: e.role === 'direksi' }))
     .sort((a, b) => a.name.localeCompare(b.name, 'id'));
   return (
     <>

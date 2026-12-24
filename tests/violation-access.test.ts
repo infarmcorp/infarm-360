@@ -54,6 +54,11 @@ describe('loadVisibleViolations — hanya laporan yang menjadi haknya', () => {
       [KOOR]: 'view', [STAF]: 'view', [STAF2]: 'view', [HRD_STAF]: 'view',
     });
   });
+  it('laporan tentang Direksi: hanya Direksi, ditangani sendiri', async () => {
+    expect(await seen({ id: DIR, role: 'direksi' }, {}, [row(DIR)])).toEqual({ [DIR]: 'handle' });
+    expect(await seen({ id: SPV, role: 'spv' }, {}, [row(DIR)])).toEqual({});
+    expect(await seen({ id: HRD_POS, role: 'hrd' }, {}, [row(DIR)])).toEqual({});
+  });
   it('SPV yang sudah keluar tidak melihat apa pun', async () => {
     expect(await seen({ id: SPV_KELUAR, role: 'spv' })).toEqual({});
   });

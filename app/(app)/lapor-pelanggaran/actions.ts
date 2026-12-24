@@ -79,12 +79,11 @@ export async function submitOutsideNote(
   const { data: me } = await supabase.from('employees').select('is_external').eq('id', user.id).maybeSingle();
   if (!me || me.is_external) return { ok: false, error: 'Fitur ini belum tersedia untuk akun Anda' };
 
-  // Kandidat: aturan sama dengan dropdown Ajukan Penilaian (bukan Direksi/eksternal/nonaktif).
+  // Sasaran: bukan eksternal/nonaktif. Direksi boleh (pemilik 2026-12-24); laporannya dibaca Direksi sendiri.
   const { data: target } = await supabase.from('employees')
-    .select('id, role, is_external, is_active').eq('id', targetId).maybeSingle();
+    .select('id, is_external, is_active').eq('id', targetId).maybeSingle();
   if (!target) return { ok: false, error: 'Pegawai tidak ditemukan' };
   if (!target.is_active) return { ok: false, error: 'Pegawai ini sudah nonaktif' };
-  if (target.role === 'direksi') return { ok: false, error: 'Direksi tidak dapat dipilih' };
   if (target.is_external) return { ok: false, error: 'Pegawai eksternal tidak dapat dipilih' };
 
   // Rekan di daftar penilaian pelapor SENGAJA boleh dilaporkan (pemilik 2026-11-16, membalik keputusan 2026-11-10):

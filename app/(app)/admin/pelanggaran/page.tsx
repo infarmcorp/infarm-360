@@ -109,7 +109,7 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
           Laporan tidak memengaruhi skor. Status dan tanggapan dibaca pelapor di menu Laporkan Pelanggaran → Laporan Saya;
           tulis seperlunya karena pelapor bisa menunjukkannya ke orang lain.
           {isDireksi
-            ? ' Laporan tentang SPV, pegawai tanpa atasan aktif, dan laporan yang masuk sebelum perubahan alur ditindaklanjuti Direksi.'
+            ? ' Laporan tentang Direksi, SPV, pegawai tanpa atasan aktif, dan laporan yang masuk sebelum perubahan alur ditindaklanjuti Direksi.'
             : ' Jaga kerahasiaan isi laporan dan jangan mencari tahu siapa pelapornya. Direksi melihat semua laporan beserta statusnya.'}
         </Note>
       </div>

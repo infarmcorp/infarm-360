@@ -26,8 +26,8 @@ type SB = Awaited<ReturnType<typeof createClient>>;
  * Rencana Pengembangan (migrasi 0055, Tahap 1). Dua tab (`?tab=saya|tim`):
  *   Rencana Saya — isi rencana per periode LAPORAN Final (laporan Q3 → Rencana Q4), kirim ke atasan, lihat komentar
  *                  & persetujuan.
- *   Tim Saya     — rencana anggota yang Anda bimbing (Koordinator/SPV/HRD Mode SPV/Direksi) atau hanya Anda lihat
- *                  (SPV dari pegawai berkoordinator). Tab tampil bila ada anggota.
+ *   Tim Saya     — rencana anggota yang Anda bimbing (Koordinator/SPV/HRD Mode SPV/Manager/Direksi) atau hanya Anda lihat
+ *                  (SPV dari pegawai berkoordinator, manager dari tim SPV). Tab tampil bila ada anggota.
  * Semua baca via service_role SETELAH cek pemilik/atasan (lib/dev-plan.ts); tulis lewat ./actions.ts.
  * Tampilan: Design System Infarm (CLAUDE.md §8).
  */
@@ -55,7 +55,7 @@ export default async function PengembanganPage({ searchParams }: { searchParams:
     .filter((p) => p.id !== user.id && p.is_active) // anggota yang sudah keluar: dilihat HRD lewat Pantauan saja
     .map((p) => {
       const info = resolve(p);
-      const act = canActAsSupervisor(info, actor, p.id, mode) && info.kind !== 'hrd'; // fallback HRD → halaman pantauan
+      const act = canActAsSupervisor(info, actor, p.id, mode);
       return { ...p, info, act, view: info.viewerIds.includes(user.id) };
     })
     .filter((p) => p.act || p.view);

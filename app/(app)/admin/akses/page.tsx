@@ -117,7 +117,7 @@ function Header() {
   return (
     <div className="max-w-3xl">
       <PageTitle title="Manajemen Akses">
-        Berikan akses halaman tertentu kepada SPV, Koordinator, Direksi, atau pegawai, dengan
+        Berikan akses halaman tertentu kepada Manager, SPV, Koordinator, Direksi, atau pegawai, dengan
         <span className="font-semibold text-ink"> lingkup data</span>: seluruh pegawai, divisinya saja,
         atau selain divisinya. Akses bawaan peran tidak berubah.
       </PageTitle>

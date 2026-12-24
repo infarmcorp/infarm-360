@@ -7,7 +7,6 @@ import { makeClient, type MockClient, type QResult } from './helpers/mock-supaba
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 vi.mock('@/lib/orphan-team', () => ({ loadManagedOrphans: vi.fn(async () => []) }));
-vi.mock('@/lib/report', () => ({ isDireksiReviewSubject: vi.fn(async () => true) }));
 vi.mock('@/lib/audit/log', () => ({ logAuditAsService: vi.fn(async () => {}) }));
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';
@@ -18,7 +17,7 @@ const UID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const EMP = '11111111-1111-1111-1111-111111111111';
 const AP = { data: { id: 'p1' } };
 const SELF_MSG = 'Anda tidak dapat menyetujui laporan Anda sendiri.';
-const HRD_SCOPE_MSG = 'HRD (Mode SPV) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi dan pegawai eksternal.';
+const HRD_SCOPE_MSG = 'HRD (Mode SPV) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi, Manager, dan pegawai eksternal.';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const use = (me: unknown) => vi.mocked(createClient).mockResolvedValue(makeClient({ user: { id: UID }, tables: { employees: [{ data: me }], periods: [AP] } }) as any);
@@ -83,6 +82,12 @@ describe('setSpvAcc — ditolak', () => {
     expect(accUpdates(admin)).toHaveLength(0);
   });
 
+  it('HRD + target Manager sedivisi → ditolak (manager di atas SPV)', async () => {
+    use(HRD);
+    useAdmin({ employees: [{ data: { dept: 'HRD-GA', role: 'manager', is_external: false } }] });
+    expect(await setSpvAcc(EMP, true)).toEqual({ ok: false, error: HRD_SCOPE_MSG });
+  });
+
   it('HRD + target Direksi / eksternal (walau sedivisi) → ditolak', async () => {
     use(HRD);
     useAdmin({ employees: [{ data: { dept: 'HRD-GA', role: 'direksi', is_external: false } }] });
@@ -102,6 +107,6 @@ describe('setSpvAcc — ditolak', () => {
   it('pegawai ber-izin HRD tanpa posisi SPV/HRD → ditolak (tak punya Menu Supervisor)', async () => {
     use({ role: 'employee', is_coordinator: false, is_hrd_admin: true, hrd_sections: null, dept: 'HRD-GA', name: 'Rina' });
     useAdmin({});
-    expect(await setSpvAcc(EMP, true)).toEqual({ ok: false, error: 'Hanya SPV, Koordinator, Direksi, atau HRD (Mode SPV) yang dapat memberi persetujuan.' });
+    expect(await setSpvAcc(EMP, true)).toEqual({ ok: false, error: 'Hanya SPV, Manager, Koordinator, Direksi, atau HRD (Mode SPV) yang dapat memberi persetujuan.' });
   });
 });

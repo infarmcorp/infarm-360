@@ -16,7 +16,7 @@
  */
 import { canAdmin, canCoordinate, isFullHrd, type ActorRow } from '@/lib/auth/roles';
 
-export type GuideKey = '2A' | '2B' | '2C' | '2D' | '2E' | '2F';
+export type GuideKey = '2A' | '2B' | '2C' | '2D' | '2E' | '2F' | '2G';
 
 export const GUIDES: Record<GuideKey, { title: string; desc: string; url: string }> = {
   '2A': { title: 'Panduan Pegawai', desc: 'Menilai rekan, membaca laporan, dan mengisi Rencana Pengembangan.', url: 'https://www.notion.so/3eb357aaede581d89775d6dbb7e1ec12' },
@@ -24,6 +24,7 @@ export const GUIDES: Record<GuideKey, { title: string; desc: string; url: string
   '2C': { title: 'Panduan Koordinator', desc: 'Isi KPI, setujui laporan, dan susun rencana pegawai binaan — termasuk tugas Anda sebagai penilai.', url: 'https://www.notion.so/3eb357aaede581b6bef5d8bd18d1d14a' },
   '2D': { title: 'Panduan HRD Admin', desc: 'Siklus penilaian dari persiapan sampai laporan Final, serta tugas di Mode SPV/Pegawai.', url: 'https://www.notion.so/3eb357aaede58157a483ebf9ce2f914d' },
   '2E': { title: 'Panduan Direksi', desc: 'Dashboard, persetujuan laporan SPV, serta Promosi & Suksesi, termasuk tugas Anda sebagai penilai.', url: 'https://www.notion.so/3eb357aaede581c091b3dedaeaa891e1' },
+  '2G': { title: 'Panduan Manager', desc: 'Setujui laporan dan rencana SPV, pantau semua tim di bawah Anda, dan isi KPI staf langsung — termasuk tugas Anda sebagai penilai.', url: 'https://www.notion.so/440357aaede5818aad50f3427b0ed1e9' },
   '2F': { title: 'Akses Khusus dari HRD', desc: 'Hal yang dapat Anda lakukan dengan akses halaman atau izin terbatas dari HRD.', url: 'https://www.notion.so/3eb357aaede58130a96cfc66d9c1536e' },
 };
 
@@ -37,7 +38,9 @@ export function guidesFor(m: ActorRow | null | undefined, hasPageGrants: boolean
   if (canAdmin(m)) {
     out.push('2D');
     if (role === 'spv') out.push('2B');
+    if (role === 'manager') out.push('2G');
   } else if (role === 'spv') out.push('2B');
+  else if (role === 'manager') out.push('2G');
   else if (role === 'direksi') out.push('2E');
   // Koordinator hanya berlaku untuk posisi Pegawai (sama dengan gerbang menu Koordinator).
   if (role === 'employee' && canCoordinate(m)) out.push('2C');

@@ -21,7 +21,7 @@ import { callAction } from '@/lib/call-action';
  */
 export function ReportActions({
   employeeId, status, finalScore, liveFinal, canCompute, totalMonths, missingMonths, stale360,
-  subjectIsSpv = false, pdfHref,
+  reviewer = 'SPV', pdfHref,
 }: {
   employeeId: string;
   status: string | null;
@@ -31,11 +31,9 @@ export function ReportActions({
   totalMonths: number;         // jumlah bulan periode
   missingMonths: string[];     // bulan KPI yang belum terisi
   stale360: boolean;           // Skor 360° perlu dihitung ulang (penilaian/koreksi berubah)
-  subjectIsSpv?: boolean;      // subjek laporan berperan SPV → peninjau/ACC = DIREKSI (bukan SPV)
+  reviewer?: 'SPV' | 'Manager' | 'Direksi'; // penyetuju laporan ini (lib/team-reach.ts upperApprovers)
   pdfHref?: string;            // halaman PDF Pegawai (format templat, tanpa komentar mentah)
 }) {
-  // Eskalasi: laporan pegawai ditinjau SPV; laporan SPV ditinjau DIREKSI. Ubah label agar jelas.
-  const reviewer = subjectIsSpv ? 'Direksi' : 'SPV';
   const router = useRouter();
   const [busy, setBusy] = useState<'draft' | 'final' | 'release' | 'revert' | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -145,7 +143,7 @@ export function ReportActions({
           <span className="flex items-center gap-1.5 text-xs font-semibold text-warn-ink mr-auto">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
-              Laporan ini <strong>sudah final</strong>. Persetujuan SPV/Direksi akan dihapus dan perlu diberikan ulang, dan
+              Laporan ini <strong>sudah final</strong>. Persetujuan atasan akan dihapus dan perlu diberikan ulang, dan
               pegawai tidak bisa melihat laporannya selama dibuka kembali. Lanjutkan?
             </span>
           </span>

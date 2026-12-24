@@ -2,6 +2,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { fetchAllByIds } from '@/lib/supabase/paginate';
 import { finalScoreOf, kpiAvgOf, displayedFinalOf, playerClassOf, perfCategoryOf, perfLabelOf } from '@/lib/scoring';
 import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
+import { belowManager } from '@/lib/auth/roles';
 import { Note } from '@/components/infarm-ui';
 import { PeriodSelect } from './period-select';
 import { RekapTable, type RekapRow } from './rekap-table';
@@ -56,9 +57,9 @@ export async function RekapView({ role, userId, periodParam, hrdMode = 'admin', 
     empRows = data ?? [];
   } else if (role === 'hrd' && hrdMode === 'spv') {
     const { data: me } = await supabase.from('employees').select('dept').eq('id', userId).maybeSingle();
-    const { data } = await supabase.from('employees').select('id, name, dept, is_active')
+    const { data } = await supabase.from('employees').select('id, name, dept, role, is_active')
       .or(deptOrIds(me?.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').eq('is_external', false);
-    empRows = data ?? [];
+    empRows = belowManager(data ?? []);
   } else {
     const { data } = await supabase.from('employees').select('id, name, dept, is_active').neq('role', 'direksi').eq('is_external', false);
     empRows = data ?? [];

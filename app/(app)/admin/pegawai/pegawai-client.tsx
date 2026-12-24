@@ -10,7 +10,7 @@ import { Button } from '@/components/button';
 import { DatePicker } from '@/components/date-picker';
 import { CARD, CardTitle, Note, StatCard, FIELD, FIELD_LABEL, TABLE_HEAD } from '@/components/infarm-ui';
 
-export type Role = 'employee' | 'spv' | 'hrd' | 'direksi';
+export type Role = 'employee' | 'spv' | 'manager' | 'hrd' | 'direksi';
 export type EmpRow = {
   id: string; empCode: string; name: string; nickname: string | null; dept: string; role: Role;
   isHrdAdmin: boolean; isExternal: boolean; isCoordinator: boolean; hrdSections: string[] | null; active: boolean; email: string; spvId: string | null; spvName: string | null;
@@ -18,8 +18,8 @@ export type EmpRow = {
 };
 export type SpvOpt = { id: string; name: string; dept: string; role: Role };
 
-const ROLE_LABEL: Record<Role, string> = { employee: 'Pegawai', spv: 'Supervisor', hrd: 'HRD Admin', direksi: 'Direksi' };
-const ROLE_OPTS: Role[] = ['employee', 'spv', 'hrd', 'direksi'];
+const ROLE_LABEL: Record<Role, string> = { employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direksi' };
+const ROLE_OPTS: Role[] = ['employee', 'spv', 'manager', 'hrd', 'direksi'];
 
 /** Kontrol isian (lebar penuh) + varian bergaris merah saat nilai bentrok (duplikat). */
 const INP = `${FIELD} w-full`;
@@ -135,6 +135,8 @@ export function PegawaiClient({ rows, spvs, depts }: { rows: EmpRow[]; spvs: Spv
         const s = slug(v as string);
         next.email = s ? `${s}@infarm.test` : '';
       }
+      // Atasan manager hanya Direksi: buang pilihan lama yang tak berlaku lagi.
+      if (k === 'role' && v === 'manager' && spvs.find((s) => s.id === f.spvId)?.role !== 'direksi') next.spvId = '';
       return next;
     });
   }
@@ -237,11 +239,16 @@ export function PegawaiClient({ rows, spvs, depts }: { rows: EmpRow[]; spvs: Spv
                 </div>
               </Field>
             )}
-            <Field label="Atasan / SPV (opsional)">
+            <Field label="Atasan langsung (opsional)">
               <select value={form.spvId} onChange={(e) => set('spvId', e.target.value)} className={INP}>
                 <option value="">— Tanpa atasan —</option>
-                {spvs.filter((s) => s.id !== form.id).map((s) => <option key={s.id} value={s.id}>{s.name} · {ROLE_LABEL[s.role]} · {s.dept}</option>)}
+                {spvs.filter((s) => s.id !== form.id && (form.role !== 'manager' || s.role === 'direksi')).map((s) => <option key={s.id} value={s.id}>{s.name} · {ROLE_LABEL[s.role]} · {s.dept}</option>)}
               </select>
+              <span className="block text-xs text-ink-faint mt-1">
+                {form.role === 'spv' ? 'Pilih manager bila ada; laporannya disetujui manager. Tanpa manager: Direksi.'
+                  : form.role === 'manager' ? 'Atasan manager adalah Direksi.'
+                  : 'Pilih SPV; bila tidak ada, manager. Kosong = langsung ke Direksi.'}
+              </span>
             </Field>
             <Field label="Tanggal Masuk / Aktif">
               <DatePicker value={form.joinedOn} onChange={(v) => set('joinedOn', v)} allowClear ariaLabel="Pilih tanggal masuk" />

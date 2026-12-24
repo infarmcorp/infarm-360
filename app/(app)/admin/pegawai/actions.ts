@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { loadOrphans } from '@/lib/orphan-team';
+import { upperApprovers } from '@/lib/team-reach';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { canAdmin, canSection, isFullHrd, isHrdDept, HRD_SECTIONS } from '@/lib/auth/roles';
 import { hasStaleGoogle } from '@/lib/auth/google-login';
@@ -109,7 +110,8 @@ export async function setCoordinator(employeeId: string, value: boolean): Promis
   const auth = await requireHrd(supabase, 'full');
   if (!auth.ok) return auth;
 
-  const { data: target } = await supabase.from('employees').select('name').eq('id', employeeId).maybeSingle();
+  const { data: target } = await supabase.from('employees').select('name, role').eq('id', employeeId).maybeSingle();
+  if (value && target?.role === 'manager') return { ok: false, error: 'Manager tidak dapat dijadikan Koordinator.' };
   const { error } = await supabase.from('employees').update({ is_coordinator: value }).eq('id', employeeId);
   if (error) return { ok: false, error: 'Gagal mengubah peran: ' + error.message };
   // Cabut → bersihkan tim koordinasi agar tak ada baris yatim.
@@ -149,8 +151,10 @@ export async function setCoordinatorTeam(coordinatorId: string, employeeIds: unk
   // Koordinator HANYA menaungi pegawai SEDIVISI (keputusan 2026-10-07) — lingkup raw SPV per divisi
   // bergantung pada ini. Tolak seluruh simpanan bila ada anggota beda divisi.
   if (clean.length) {
-    const { data: members } = await supabase.from('employees').select('id, name, dept').in('id', clean);
+    const { data: members } = await supabase.from('employees').select('id, name, dept, role').in('id', clean);
     if ((members ?? []).length !== clean.length) return { ok: false, error: 'Sebagian pegawai tidak ditemukan.' };
+    const managers = (members ?? []).filter((m) => m.role === 'manager');
+    if (managers.length) return { ok: false, error: `Manager tidak dapat menjadi anggota tim koordinator: ${managers.map((m) => m.name).join(', ')}.` };
     const outside = (members ?? []).filter((m) => m.dept !== coord.dept);
     if (outside.length) {
       return { ok: false, error: `Anggota tim koordinator harus sedivisi (${coord.dept}). Di luar divisi: ${outside.map((m) => m.name).join(', ')}.` };
@@ -247,7 +251,17 @@ export async function setHrdSections(employeeId: string, sections: unknown): Pro
   return { ok: true, msg: value ? `Akses dibatasi ke ${value.length} bagian.` : 'Akses penuh (semua bagian) diberikan.' };
 }
 
-const Role = z.enum(['employee', 'spv', 'hrd', 'direksi']);
+const Role = z.enum(['employee', 'spv', 'manager', 'hrd', 'direksi']);
+/** Gagal simpan peran Manager sebelum migrasi 0075 → pesan yang bisa dipahami HRD. */
+const saveError = (e: { code?: string; message: string }) =>
+  (/invalid input value for enum user_role/.test(e.message) ? 'Peran Manager belum aktif. Hubungi admin aplikasi.' : e.message);
+/** Atasan manager hanya Direksi (Pegawai → Koordinator → SPV → Manager → Direksi), agar urutan atasan tak berputar. */
+async function managerBossError(supabase: Awaited<ReturnType<typeof createClient>>, role: string, spvId: string | null | undefined): Promise<string | null> {
+  if (role !== 'manager' || !spvId) return null;
+  const { data: boss, error } = await supabase.from('employees').select('role').eq('id', spvId).maybeSingle();
+  if (error) return 'Gagal memeriksa atasan: ' + error.message;
+  return boss?.role === 'direksi' ? null : 'Atasan seorang Manager hanya Direksi. Pilih Direksi atau kosongkan atasannya.';
+}
 // Kode pegawai bebas mengikuti skema perusahaan (mis. EMP010 atau FT2021-001).
 // Mulai alfanumerik; boleh huruf/angka + pemisah - . _ / ; 2–24 karakter.
 const EmpCode = z.string().trim().min(2, 'Kode pegawai minimal 2 karakter').max(24, 'Kode pegawai maksimal 24 karakter')
@@ -287,6 +301,8 @@ export async function createEmployee(raw: unknown): Promise<Result> {
   const auth = await requireHrd(supabase);
   if (!auth.ok) return { ok: false, error: auth.error };
   if (!auth.full && isPrivilegedRole(role)) return { ok: false, error: PRIVILEGED_MSG };
+  const bossErr = await managerBossError(supabase, role, spvId);
+  if (bossErr) return { ok: false, error: bossErr };
 
   const admin = createAdminClient();
 
@@ -306,7 +322,7 @@ export async function createEmployee(raw: unknown): Promise<Result> {
     .insert({ id: newId, emp_code: empCode.toUpperCase(), name, nickname, dept, role, is_external: isExternal, is_active: true, joined_on: joinedOn ?? todayStr() });
   if (eErr) {
     await admin.auth.admin.deleteUser(newId); // bersihkan akun yatim
-    return { ok: false, error: eErr.code === '23505' ? 'Kode pegawai sudah dipakai' : 'Gagal menyimpan data: ' + eErr.message };
+    return { ok: false, error: eErr.code === '23505' ? 'Kode pegawai sudah dipakai' : 'Gagal menyimpan data: ' + saveError(eErr) };
   }
 
   // 3) Tautkan ke tim SPV (opsional).
@@ -355,9 +371,10 @@ export async function createEmployeesBulk(rawRows: unknown): Promise<BulkResult>
   const admin = createAdminClient();
 
   // Peta kode→id pegawai yang sudah ada (untuk deteksi duplikat & resolusi atasan).
-  const { data: existing } = await supabase.from('employees').select('id, emp_code');
+  const { data: existing } = await supabase.from('employees').select('id, emp_code, role');
   const codeToId = new Map<string, string>();
-  (existing ?? []).forEach((e) => codeToId.set(e.emp_code.toUpperCase(), e.id));
+  const roleById = new Map<string, string>();
+  (existing ?? []).forEach((e) => { codeToId.set(e.emp_code.toUpperCase(), e.id); roleById.set(e.id, e.role); });
 
   let created = 0, skipped = 0;
   const failed: { code: string; reason: string }[] = [];
@@ -391,14 +408,18 @@ export async function createEmployeesBulk(rawRows: unknown): Promise<BulkResult>
       .insert({ id: newId, emp_code: code, name: r.name, dept: r.dept, role: r.role, is_active: true, joined_on: todayStr() });
     if (eErr) {
       await admin.auth.admin.deleteUser(newId);
-      if (eErr.code === '23505') { skipped++; } else failed.push({ code, reason: 'data gagal: ' + eErr.message });
+      if (eErr.code === '23505') { skipped++; } else failed.push({ code, reason: 'data gagal: ' + saveError(eErr) });
       continue;
     }
+    roleById.set(newId, r.role);
     codeToId.set(code, newId); // bisa jadi atasan untuk baris berikutnya
 
     // 3) Tautkan atasan via kode (opsional; abaikan bila kode tak dikenal).
     const spvId = r.spvCode ? codeToId.get(r.spvCode.toUpperCase()) : undefined;
-    if (spvId && spvId !== newId) {
+    // Atasan manager hanya Direksi (managerBossError); selain itu dibiarkan kosong dan dilaporkan.
+    if (spvId && r.role === 'manager' && roleById.get(spvId) !== 'direksi') {
+      failed.push({ code, reason: 'pegawai dibuat, tetapi atasannya dikosongkan: atasan Manager hanya Direksi' });
+    } else if (spvId && spvId !== newId) {
       await supabase.from('spv_team_members').insert({ spv_id: spvId, employee_id: newId });
     }
     created++;
@@ -440,15 +461,20 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
 
   // Izin HRD hanya untuk pegawai divisi HRD-GA (isHrdDept) → pemegangnya tak boleh dipindah ke divisi
   // lain sebelum izinnya dicabut (agar izin tak tertinggal melekat di luar HRD).
-  const { data: current } = await supabase.from('employees').select('is_hrd_admin, dept').eq('id', id).maybeSingle();
+  const { data: current } = await supabase.from('employees').select('is_hrd_admin, is_coordinator, dept').eq('id', id).maybeSingle();
   if (current?.is_hrd_admin && !isHrdDept(dept)) {
     return { ok: false, error: 'Cabut izin HRD pegawai ini terlebih dahulu sebelum memindahkan divisinya.' };
   }
+  if (role === 'manager' && current?.is_coordinator) {
+    return { ok: false, error: 'Cabut peran Koordinator pegawai ini di Manajemen Akses terlebih dahulu sebelum menjadikannya Manager.' };
+  }
+  const bossErr = await managerBossError(supabase, role, spvId);
+  if (bossErr) return { ok: false, error: bossErr };
   const admin = createAdminClient();
 
   const { error: eErr } = await supabase.from('employees')
     .update({ name, nickname, emp_code: empCode.toUpperCase(), dept, role, is_external: isExternal, joined_on: joinedOn, left_on: leftOn }).eq('id', id);
-  if (eErr) return { ok: false, error: eErr.code === '23505' ? 'Kode pegawai sudah dipakai' : 'Gagal menyimpan: ' + eErr.message };
+  if (eErr) return { ok: false, error: eErr.code === '23505' ? 'Kode pegawai sudah dipakai' : 'Gagal menyimpan: ' + saveError(eErr) };
 
   // Sinkronkan email akun bila berubah.
   const { data: u } = await admin.auth.admin.getUserById(id);
@@ -463,6 +489,9 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
     const { error: gErr } = await admin.rpc('unlink_google_login', { p_user: id });
     googleStuck = !!gErr;
   }
+
+  // Manager tak lagi menjadi binaan koordinator (KPI & persetujuannya pindah ke Direksi).
+  if (role === 'manager') await supabase.from('coordinator_team_members').delete().eq('employee_id', id);
 
   // Atasan tunggal: bersihkan keanggotaan lama pegawai ini, lalu set yang baru.
   await supabase.from('spv_team_members').delete().eq('employee_id', id);
@@ -506,6 +535,7 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
   const openPeriodIds = (openPeriods ?? []).map((p) => p.id);
   let releasedMembers = 0;
   let orphaned = 0;
+  let upMsg = '';
   if (!active) {
     // Nonaktif: matikan pemetaan orang ini (sebagai penilai maupun yang dinilai) di periode yang belum berakhir.
     if (openPeriodIds.length) {
@@ -519,12 +549,16 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
       .delete().eq('coordinator_id', id).select('employee_id');
     if (cErr) return { ok: false, error: 'Status diubah, tetapi gagal melepas anggota tim koordinator: ' + cErr.message };
     releasedMembers = released?.length ?? 0;
-    // SPV nonaktif: keanggotaan tim TIDAK dihapus; anak buahnya otomatis diurus HRD Mode SPV & Direksi (lib/orphan-team.ts).
+    // SPV nonaktif: keanggotaan tim TIDAK dihapus; anak buahnya otomatis diurus manager-nya, atau HRD Mode SPV & Direksi (lib/orphan-team.ts).
     const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', id);
     const teamIds = (team ?? []).map((t) => t.employee_id);
     if (teamIds.length) {
       const now = new Set((await loadOrphans().catch(() => [])).filter((o) => o.isActive).map((o) => o.id));
       orphaned = teamIds.filter((t) => now.has(t)).length;
+      const approvers = await upperApprovers().catch(() => null);
+      const up = (who: 'Manager' | 'Direksi') => teamIds.filter((t) => approvers?.get(t) === who).length;
+      if (up('Manager')) upMsg += ` ${up('Manager')} anak buahnya kini diurus managernya.`;
+      if (up('Direksi')) upMsg += ` ${up('Direksi')} anak buahnya kini langsung ke Direksi.`;
     }
   } else if (openPeriodIds.length) {
     const { data: myMaps } = await supabase.from('mappings')
@@ -563,7 +597,7 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
   revalidate();
   const releasedMsg = releasedMembers ? ` ${releasedMembers} anggota tim koordinatornya kembali ke SPV masing-masing.` : '';
   const orphanMsg = orphaned ? ` ${orphaned} anak buahnya kini menjadi tanggung jawab SPV HRD dan Direksi sampai SPV baru dipilih.` : '';
-  return { ok: true, msg: active ? 'Pegawai diaktifkan.' : `Pegawai dinonaktifkan (akun dikunci).${releasedMsg}${orphanMsg}` };
+  return { ok: true, msg: active ? 'Pegawai diaktifkan.' : `Pegawai dinonaktifkan (akun dikunci).${releasedMsg}${orphanMsg}${upMsg}` };
 }
 
 /** Reset sandi pegawai (HRD). Pegawai sebaiknya menggantinya sendiri setelah login. */

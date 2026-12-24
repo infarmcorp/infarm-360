@@ -47,7 +47,11 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
-- 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24):
+- 🔑⬜ **Peran Manager** (2026-12-24, di `dev`):
+  - 🔑 jalankan perubahan database **0075** di staging, lalu uji dengan data contoh; production **sebelum** kodenya dirilis;
+  - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web saat rilis;
+  - ⬜ saat rilis, tambahkan manager ke panduan Notion 2A–2F dan ambil ulang gambar layarnya.
+- 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24, di `dev`):
   - 🔑 jalankan perubahan database **0074** di staging lalu production, **sebelum** kodenya dirilis;
   - 🔑 uji di Preview `dev` sebagai koordinator, SPV, Direksi, dan HRD (HRD di Mode Admin harus ditolak);
   - 🔑 sebelum rilis: beri tahu HRD bahwa akses bacanya berakhir, dan HRD/Direksi menyelesaikan serah terima laporan lama yang belum selesai;

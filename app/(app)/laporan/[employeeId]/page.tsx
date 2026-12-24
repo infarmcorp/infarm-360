@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { canAdmin, canSection, grantedAccess, employeeInScopes, reportDetailRoute } from '@/lib/auth/roles';
 import { finalScoreOf } from '@/lib/scoring';
-import { loadReport, reportForGrantViewer, withoutNamedFeedback, loadTeamReportForSpv, loadTeamReportForHrdSpv, loadTeamReportForCoordinator, loadSpvReportForDireksi, isDireksiReviewSubject } from '@/lib/report';
-import { loadOrphanIds } from '@/lib/orphan-team';
+import { loadReport, reportForGrantViewer, withoutNamedFeedback, loadTeamReportForSpv, loadTeamReportForHrdSpv, loadTeamReportForCoordinator, loadReportForUpper } from '@/lib/report';
+import { upperApprovers } from '@/lib/team-reach';
 import { ReportDoc } from '../report-doc';
 import { ReportActions } from '../report-actions';
 import { ReportHistoryPanel } from '../report-history-panel';
@@ -75,7 +75,7 @@ export default async function LaporanDetailPage({
   // posisi-asli tak lagi mendapat tampilan HRD penuh (sisa temuan no. 11, Gelombang 3).
   const route = reportDetailRoute(me, hrdModeEarly, !!reviewGrant);
   if (route === 'denied') {
-    return <Shell><p className={MSG}>Halaman ini untuk SPV / HRD / Direksi.</p></Shell>;
+    return <Shell><p className={MSG}>Halaman ini untuk SPV / Manager / HRD / Direksi.</p></Shell>;
   }
 
   // Jalur "seperti SPV": SPV biasa ATAU HRD-posisi di mode posisi-asli (dibatasi setara SPV, tanpa raw 360°).
@@ -94,8 +94,8 @@ export default async function LaporanDetailPage({
   // Periode lampau → seluruh jalur tulis (finalisasi/rilis/ringkasan) ditutup di UI.
   const periodActive = ap.status === 'active';
 
-  // Apakah subjek = SPV/pemimpin tim (untuk eskalasi Direksi→SPV & pelabelan tombol HRD).
-  const subjectIsSpv = await isDireksiReviewSubject(employeeId);
+  // Penyetuju laporan ini, untuk label tombol HRD ("Rilis ke …").
+  const reviewer = (await upperApprovers()).get(employeeId) ?? 'SPV';
 
   // ── Jalur GRANT "Review & Finalisasi" (Manajemen Akses, Tahap 2) ─────────────────────────────
   // Pemegang grant 'review' (non-HRD-penuh) membuka detail pegawai DALAM LINGKUP-nya. Diprioritaskan
@@ -189,7 +189,7 @@ export default async function LaporanDetailPage({
               totalMonths={gTotalMonths}
               missingMonths={gMissingMonths}
               stale360={gStale}
-              subjectIsSpv={subjectIsSpv}
+              reviewer={reviewer}
             />
           )}
           {(() => {
@@ -230,16 +230,17 @@ export default async function LaporanDetailPage({
     );
   }
 
-  // Direksi meninjau laporan SPV → jalur AGREGAT L2 (eskalasi Pegawai→SPV, SPV→Direksi),
-  // sama seperti SPV meninjau timnya: tanpa komentar mentah, tampak setelah HRD rilis.
-  // Target non-SPV → jatuh ke jalur Direksi lama (laporan penuh read-only) di bawah.
-  if (role === 'direksi' && (subjectIsSpv || (await loadOrphanIds()).includes(employeeId))) {
-    const data = await loadSpvReportForDireksi(user.id, employeeId, ap);
+  // Manager & Direksi: pegawai di bawahnya (lib/team-reach.ts), sama seperti SPV meninjau timnya, setelah HRD merilis.
+  if (route === 'direksi' || route === 'manager') {
+    const data = await loadReportForUpper(user.id, employeeId, ap);
     if (!data) {
       return (
         <Shell>
           <BackLink href="/laporan-tim">Laporan Kinerja Tim</BackLink>
-          <p className={MSG}>Laporan belum dirilis HRD untuk ditinjau.</p>
+          <p className={MSG}>
+            Laporan belum dirilis HRD untuk ditinjau, atau di luar lingkup Anda.
+            {route === 'direksi' && ' Direksi meninjau manager, SPV, dan pegawai tanpa atasan di sini; laporan lain ada di Tinjauan Hasil Akhir.'}
+          </p>
         </Shell>
       );
     }
@@ -250,19 +251,8 @@ export default async function LaporanDetailPage({
           <ReportDoc data={data} anonymize hideAssessorComments />
           {data.has360 && <AspectSummaryView summaries={data.aspectSummaries} />}
           {data.has360 && <AspectSummaryView summaries={data.qualSummaries} title={QUAL_TITLE} intro={QUAL_INTRO} />}
-          {data.has360 && <RawFeedback byAspect={data.byAspect} essays={data.essays} badge="DIREKSI" />}
+          {data.has360 && employeeId !== user.id && <RawFeedback byAspect={data.byAspect} essays={data.essays} badge={route === 'direksi' ? 'DIREKSI' : 'MANAGER'} />}
         </div>
-      </Shell>
-    );
-  }
-
-  // Direksi HANYA boleh meninjau laporan SPV (lewat Laporan Kinerja Tim). Sampai di sini
-  // dengan role 'direksi' berarti subjek BUKAN SPV → tolak akses (laporan pegawai non-SPV).
-  if (role === 'direksi') {
-    return (
-      <Shell>
-        <BackLink href="/laporan-tim">Laporan Kinerja Tim</BackLink>
-        <p className={MSG}>Direksi hanya dapat meninjau laporan Supervisor (SPV) dan pegawai yang SPV-nya sudah keluar.</p>
       </Shell>
     );
   }
@@ -444,7 +434,7 @@ export default async function LaporanDetailPage({
               totalMonths={kpiTotalMonths}
               missingMonths={kpiMissingMonths}
               stale360={score360Stale}
-              subjectIsSpv={subjectIsSpv}
+              reviewer={reviewer}
               pdfHref={pdfHref}
             />
           )}

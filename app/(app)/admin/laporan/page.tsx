@@ -2,6 +2,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
+import { upperApprovers } from '@/lib/team-reach';
 import { fetchAllPaged } from '@/lib/supabase/paginate';
 import { canSection, grantedAccess, employeeInScopes, type PageScope } from '@/lib/auth/roles';
 import { finalScoreOf, kpiAvgOf, hasScoreDrift } from '@/lib/scoring';
@@ -111,9 +112,8 @@ export default async function AdminLaporanPage() {
     .from('final_reports').select('employee_id, status, spv_acc, final_score, content').eq('period_id', ap.id);
   const repBy = new Map((reports ?? []).map((r) => [r.employee_id, r]));
 
-  // Pemimpin tim (untuk hint "ACC oleh Direksi"): laporan SPV/pemimpin tim di-ACC Direksi, bukan SPV.
-  const { data: teamRows } = await createAdminClient().from('spv_team_members').select('spv_id');
-  const leaderIds = new Set((teamRows ?? []).map((t) => t.spv_id));
+  // Laporan yang disetujui Manager/Direksi, bukan koordinator/SPV (hint di kolom Persetujuan).
+  const approvers = await upperApprovers();
 
   // Kelengkapan "dinilai oleh": berapa penilai WAJIB yang sudah submit untuk tiap pegawai —
   // aturan kewajiban SAMA dgn Progress 360 (`ratedCompletion`): pemetaan nonaktif & penilaian
@@ -206,7 +206,7 @@ export default async function AdminLaporanPage() {
       totalMonths: sortedMonths.length, missingMonths,
       final, storedFinal: rep?.final_score ?? null,
       status: rep?.status ?? null, spvAcc: !!rep?.spv_acc, accInfo: rep?.spv_acc ? accInfoOf(e.id) : null,
-      isSpvSubject: e.role !== 'direksi' && (e.role === 'spv' || leaderIds.has(e.id)),
+      approver: approvers.get(e.id) ?? null,
       ratedDone: ratedDone.get(e.id) ?? 0, ratedTotal: ratedTotal.get(e.id) ?? 0,
       hasSubs: maxSubByTarget.has(e.id),
     };

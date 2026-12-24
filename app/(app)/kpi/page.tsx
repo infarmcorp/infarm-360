@@ -2,11 +2,12 @@ import { cookies } from 'next/headers';
 import { PencilLine, History, LayoutList, type LucideIcon } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { canAdmin, canCoordinate, grantedAccess, employeeInScopes } from '@/lib/auth/roles';
+import { belowManager, canAdmin, canCoordinate, grantedAccess, employeeInScopes } from '@/lib/auth/roles';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { CARD, CardTitle, PageTitle } from '@/components/infarm-ui';
 import { TabBar, Tab, TabPanel } from '@/components/tab-nav';
-import { caresForOrphans, deptOrIds, loadManagedOrphans } from '@/lib/orphan-team';
+import { deptOrIds, loadManagedOrphans } from '@/lib/orphan-team';
+import { direksiReach, kpiHandled, managerReach } from '@/lib/team-reach';
 import { KpiForm } from './kpi-form';
 import { RekapView } from './rekap-view';
 import { RiwayatView } from './riwayat-view';
@@ -37,16 +38,18 @@ export default async function KpiPage({
   const role = me?.role ?? 'employee';
   const admin = canAdmin(me);
   // Koordinator "murni" (grant is_coordinator, bukan SPV/HRD): input KPI HANYA pegawai naungannya.
-  const isCoord = canCoordinate(me) && role !== 'spv' && role !== 'hrd' && role !== 'direksi';
+  const isCoord = canCoordinate(me) && role === 'employee';
   const jar = await cookies();
   // Cookie absen = base/SPV (konsisten dgn layout.tsx & app/page.tsx; login mereset ke base).
   const hrdMode = jar.get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
 
   // Input KPI: SPV / HRD-posisi mode-SPV (supervisi tim/divisi) + KOORDINATOR (tim naungannya).
   // Monitoring & Audit KPI (baca semua) untuk pemegang izin HRD (admin) / SPV (tim).
-  // Direksi hanya Input KPI, dan hanya selama ada anak buah SPV yang keluar (lib/orphan-team.ts). `?view=` = jalur grant.
-  const direksiInput = role === 'direksi' && !viewParam && (await loadManagedOrphans()).length > 0;
-  const canInput = role === 'spv' || (role === 'hrd' && hrdMode === 'spv') || isCoord || direksiInput;
+  // Direksi hanya Input KPI, dan hanya selama ada pegawai tanpa atasan (lib/team-reach.ts). `?view=` = jalur grant.
+  const direksiInput = role === 'direksi' && !viewParam && kpiHandled(await direksiReach()).length > 0;
+  // Manager: KPI dirinya + staf tanpa SPV/koordinator; Riwayat & Rekap = semua pegawai di bawahnya (service_role berlingkup).
+  const isManager = role === 'manager' && !(admin && hrdMode === 'admin');
+  const canInput = role === 'spv' || isManager || (role === 'hrd' && hrdMode === 'spv') || isCoord || direksiInput;
   const inputOnly = isCoord || direksiInput;
   const canAudit = role === 'spv' || admin;
   const canView = canAudit;
@@ -136,15 +139,17 @@ export default async function KpiPage({
 
   // Section (kartu) hanya untuk tampilan TABEL BESAR (Riwayat & Rekap). Input KPI mengatur section-nya
   // sendiri di KpiForm — toolbar filter tanpa kartu, tabel input yang dibungkus kartu.
+  const reach = isManager && tab !== 'input' ? await managerReach(user.id) : null;
+  const scopedIds = reach ? [user.id, ...reach.handle.map((p) => p.id), ...reach.view.map((p) => p.id)] : null;
   const content = tab === 'input' ? (
     <InputTab supabase={supabase} userId={user.id} role={role} isCoord={isCoord} />
   ) : tab === 'riwayat' ? (
     <Panel title="Riwayat & Audit Perubahan KPI" icon={History}>
-      <RiwayatView role={role} canAdmin={admin} userId={user.id} hrdMode={hrdMode} page={auditPage} query={auditQ} />
+      <RiwayatView role={role} canAdmin={admin} userId={user.id} hrdMode={hrdMode} scopedIds={scopedIds} page={auditPage} query={auditQ} />
     </Panel>
   ) : (
     <Panel title="Rekapitulasi Kuartal" icon={LayoutList}>
-      <RekapView role={role} userId={user.id} periodParam={period} hrdMode={hrdMode} />
+      <RekapView role={role} userId={user.id} periodParam={period} hrdMode={hrdMode} scopedIds={scopedIds} />
     </Panel>
   );
 
@@ -152,9 +157,11 @@ export default async function KpiPage({
     <Shell>
       <PageTitle title={inputOnly ? 'Input KPI' : 'Kinerja Tim'}>
         {direksiInput
-          ? 'Input KPI bulanan untuk pegawai yang SPV-nya sudah keluar.'
+          ? 'Input KPI bulanan untuk pegawai yang tidak punya koordinator, SPV, atau manager.'
           : isCoord
           ? 'Input KPI bulanan untuk pegawai yang Anda koordinasikan.'
+          : isManager
+          ? 'KPI Anda sendiri dan staf yang langsung di bawah Anda. KPI tim SPV diisi SPV-nya; hasilnya terlihat di Rekapitulasi.'
           : 'Input KPI bulanan, riwayat audit, dan rekapitulasi per kuartal anggota tim.'}
       </PageTitle>
 
@@ -210,12 +217,13 @@ function Panel({ title, icon, children }: { title: string; icon: LucideIcon; chi
  *    (itu diinput koordinatornya) — dikeluarkan dari daftar (paritas dgn alur ACC).
  *  - HRD mode-SPV → pegawai DIVISINYA, juga KECUALI pegawai berkoordinator (paritas UX).
  *    HRD mode-SPV & Direksi → + anak buah SPV yang keluar (lib/orphan-team.ts).
+ *  - Manager → dirinya + pegawai tanpa SPV/koordinator; Direksi → + pegawai tanpa atasan (lib/team-reach.ts).
  *  - Koordinator → HANYA pegawai di coordinator_team_members-nya. Koordinator = pegawai biasa
  *    di RLS → baca lewat service_role (RLS blokir baca KPI/tim); tulis lewat cabang koordinator
  *    di saveKpiScores (juga service_role, berlingkup).
  */
-type EmpRow = { id: string; emp_code: string; name: string; dept: string; is_active: boolean; left_on: string | null };
-const EMP_COLS = 'id, emp_code, name, dept, is_active, left_on';
+type EmpRow = { id: string; emp_code: string; name: string; dept: string; role: string; is_active: boolean; left_on: string | null };
+const EMP_COLS = 'id, emp_code, name, dept, role, is_active, left_on';
 
 /**
  * PEGAWAI NONAKTIF di Input KPI (kebijakan 2026-09-10): dibatasi TANGGAL KELUAR, bukan
@@ -239,7 +247,7 @@ async function InputTab({
 }) {
   // Koordinator = pegawai biasa di RLS → seluruh baca lewat service_role. SPV/HRD tetap RLS.
   const svc = createAdminClient();
-  const readClient = isCoord ? svc : supabase;
+  const readClient = isCoord || role === 'manager' ? svc : supabase;
 
   // Buang pegawai yang PUNYA koordinator dari daftar (dipakai jalur SPV & HRD mode-SPV).
   // coordinator_team_members tak terbaca SPV via RLS → lookup via service_role.
@@ -261,18 +269,20 @@ async function InputTab({
         .in('id', ids).eq('is_external', false);
       return inputable(data);
     }
-    const orphanIds = caresForOrphans(role) ? (await loadManagedOrphans()).map((o) => o.id) : [];
-    if (role === 'direksi') {
-      if (!orphanIds.length) return [];
-      const { data } = await svc.from('employees').select(EMP_COLS).in('id', orphanIds);
+    if (role === 'direksi' || role === 'manager') {
+      const handled = kpiHandled(role === 'manager' ? await managerReach(userId) : await direksiReach()).map((p) => p.id);
+      const ids = role === 'manager' ? [userId, ...handled] : handled;
+      if (!ids.length) return [];
+      const { data } = await svc.from('employees').select(EMP_COLS).in('id', ids);
       return inputable(data);
     }
     if (role === 'hrd') {
+      const orphanIds = (await loadManagedOrphans()).map((o) => o.id);
       const { data: me } = await supabase.from('employees').select('dept').eq('id', userId).maybeSingle();
       const { data } = await supabase
         .from('employees').select(EMP_COLS)
         .or(deptOrIds(me?.dept ?? '__none__', orphanIds)).neq('role', 'direksi').eq('is_external', false);
-      return excludeCoordinated(inputable(data));
+      return excludeCoordinated(belowManager(inputable(data)));
     }
     const { data: teamRows } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', userId);
     const memberIds = (teamRows ?? []).map((r) => r.employee_id);

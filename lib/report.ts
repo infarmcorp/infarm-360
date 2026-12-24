@@ -1,4 +1,5 @@
 import { loadOrphanIds } from '@/lib/orphan-team';
+import { direksiReach, inReach, managerReach } from '@/lib/team-reach';
 import { createAdminClient, type createClient } from '@/lib/supabase/server';
 import { finalScoreOf, kpiAvgOf, displayedFinalOf } from '@/lib/scoring';
 import { classOf, weightedScore360, effectiveModel, type Groups360, type Model360 } from '@/lib/score360';
@@ -246,14 +247,14 @@ export function reportForGrantViewer(data: ReportData, opts: { isSelf: boolean; 
 
 /**
  * Lingkup SPV meninjau laporan (keputusan 2026-10-07): SPV menaungi SELURUH divisinya (1 divisi =
- * 1 SPV; koordinator & timnya selalu sedivisi) → boleh = pegawai SEDIVISI, bukan Direksi.
+ * 1 SPV; koordinator & timnya selalu sedivisi) → boleh = pegawai SEDIVISI, bukan Direksi/Manager.
  * Diri sendiri ditangani pemanggil (boleh lihat laporan, tanpa raw).
  */
 export function inSpvDivisionScope(
   me: { dept: string | null } | null | undefined,
   emp: { dept: string | null; role: string | null } | null | undefined,
 ): boolean {
-  return !!emp && !!me?.dept && emp.role !== 'direksi' && emp.dept === me.dept;
+  return !!emp && !!me?.dept && emp.role !== 'direksi' && emp.role !== 'manager' && emp.dept === me.dept;
 }
 
 /**
@@ -370,42 +371,20 @@ export async function loadTeamReportForHrdSpv(
 }
 
 /**
- * Laporan untuk DIREKSI meninjau laporan SPV (alur eskalasi: Pegawai→SPV, SPV→Direksi).
- * Cermin loadTeamReportForSpv, tetapi lingkupnya subjek berperan SPV. Direksi berperan
- * read-only di level RLS untuk tabel mentah 360°, jadi agregat + raw anonim dihitung server
- * via service_role; hanya blok per-penilai BERNAMA (L3 `assessors`) yang DIBUANG. Direksi
- * melihat L1+L2 + umpan balik mentah ANONIM (byAspect/essays), tanpa identitas penilai.
- *
- * Visibilitas: tampak bila HRD sudah merilis ('in_review') atau 'finalized' — sama
- * seperti SPV meninjau timnya. Target wajib subjek-SPV (lihat isDireksiReviewSubject: role='spv'
- * atau pemimpin tim, non-Direksi); pelaku wajib 'direksi'.
+ * Laporan untuk MANAGER atau DIREKSI atas pegawai di bawahnya (lib/team-reach.ts: ditangani maupun hanya dilihat). Kedalaman
+ * sama dengan loadTeamReportForSpv: L1+L2 + raw ANONIM setelah HRD merilis, L3 dibuang; laporan sendiri tanpa raw.
  */
-/**
- * Subjek yang ditinjau Direksi (eskalasi SPV→Direksi). Definisi: **bukan Direksi**, non-eksternal,
- * dan **(role='spv' ATAU memimpin tim)** — mencakup SPV literal sekaligus "HRD-posisi yang bertindak
- * sebagai SPV" (mis. memimpin tim di divisinya). role='spv' tanpa anggota tetap masuk.
- */
-export async function isDireksiReviewSubject(employeeId: string, adminClient?: SB): Promise<boolean> {
-  const admin = adminClient ?? (createAdminClient() as unknown as SB);
-  const { data: emp } = await admin.from('employees').select('role, is_external').eq('id', employeeId).maybeSingle();
-  if (!emp || emp.role === 'direksi' || emp.is_external) return false;
-  if (emp.role === 'spv') return true;
-  const { count } = await admin.from('spv_team_members').select('*', { count: 'exact', head: true }).eq('spv_id', employeeId);
-  return (count ?? 0) > 0;
-}
-
-export async function loadSpvReportForDireksi(
-  direksiId: string,
+export async function loadReportForUpper(
+  actorId: string,
   employeeId: string,
   period: { id: string; label: string; has_360: boolean },
 ): Promise<ReportData | null> {
   const admin = createAdminClient() as unknown as SB;
 
-  const { data: actor } = await admin.from('employees').select('role').eq('id', direksiId).maybeSingle();
-  if (actor?.role !== 'direksi') return null; // hanya Direksi
-
-  // hanya subjek SPV / pemimpin tim, atau anak buah SPV yang keluar
-  if (!(await isDireksiReviewSubject(employeeId, admin)) && !(await loadOrphanIds()).includes(employeeId)) return null;
+  const { data: actor } = await admin.from('employees').select('role').eq('id', actorId).maybeSingle();
+  if (actor?.role !== 'direksi' && actor?.role !== 'manager') return null;
+  const isSelf = actor.role === 'manager' && employeeId === actorId;
+  if (!isSelf && !inReach(actor.role === 'manager' ? await managerReach(actorId) : await direksiReach(), employeeId)) return null;
 
   const { data: fr } = await admin.from('final_reports')
     .select('status').eq('employee_id', employeeId).eq('period_id', period.id).maybeSingle();
@@ -415,12 +394,12 @@ export async function loadSpvReportForDireksi(
 
   const full = await loadReport(admin, employeeId, period);
   if (!full) return null;
-  return { ...full, assessors: [] }; // buang L3 bernama; pertahankan byAspect/essays (raw anonim)
+  return isSelf ? withoutRaw(full) : withoutNamedFeedback(full);
 }
 
 /**
  * Laporan untuk halaman "Review Hasil Akhir" DIREKSI (read-only, oversight eksekutif).
- * Beda dari loadSpvReportForDireksi: lingkup **SEMUA pegawai** (termasuk non-SPV & Direksi/diri
+ * Beda dari loadReportForUpper: lingkup **SEMUA pegawai** (termasuk non-SPV & Direksi/diri
  * sendiri), kedalaman lebih (**L2 + raw feedback ANONIM** byAspect/essays + ringkasan aspek &
  * kualitatif), **TANPA gerbang status** (semua status termasuk draf). Hanya blok per-penilai
  * BERNAMA (L3 `assessors`) yang dibuang. Baca via service_role; Direksi **tak menulis apa pun**.

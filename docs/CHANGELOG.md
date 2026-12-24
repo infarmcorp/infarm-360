@@ -8,6 +8,15 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-24 — Masuk dengan Google (di `dev`, belum aktif)
+- Halaman login mendapat pilihan **Masuk dengan Google** di atas cara masuk yang sekarang (keputusan pemilik: masa transisi, dua-duanya
+  bisa dipakai). Keduanya membuka akun yang sama, jadi data dan hak akses tidak berubah.
+- Alasannya: sandi awal dan sandi reset diisi HRD, sedangkan lewat Google tidak ada sandi yang diketahui orang lain.
+- Tidak ada saklar terpisah (permintaan pemilik). Tombolnya muncul sendiri setelah Google diaktifkan di pengaturan Supabase.
+- Hanya Gmail yang sama dengan email pegawai aktif yang bisa masuk. Yang lain ditolak dengan pesan untuk menghubungi HRD.
+- Bila HRD mengganti email pegawai, Gmail lama langsung dilepas dan pegawai itu keluar dari semua perangkat.
+- Menyambungkan Claude tetap wajib login dengan sandi, karena lewat Google cukup memilih akun tanpa mengetik sandi.
+
 ### 2026-12-22 — Koneksi Claude: jelas akun mana yang tersambung (di `dev`, belum dirilis)
 - Saat menguji, website login sebagai satu akun sementara Claude masih memakai koneksi akun lain. Putuskan akses hanya memutus
   akun yang sedang login di website, jadi koneksi akun lain tetap hidup dan membingungkan.

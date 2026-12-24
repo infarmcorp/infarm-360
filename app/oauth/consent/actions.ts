@@ -22,7 +22,7 @@ export async function decideConsent(raw: unknown): Promise<{ ok: true; url: stri
   // Menyetujui wajib login baru (sama dengan halaman); menolak boleh kapan saja.
   if (approve) {
     const { data: session } = await supabase.auth.getClaims();
-    if (!isFreshLogin(session?.claims?.amr)) return { ok: false, error: 'Login ulang dulu, lalu ulangi dari Claude.' };
+    if (!isFreshLogin(session?.claims?.amr)) return { ok: false, error: 'Login ulang dengan sandi dulu, lalu ulangi dari Claude.' };
   }
   const who = await mcpEligibility(user.id);
   if (!who.ok) return { ok: false, error: 'Akun Anda tidak dapat memakai koneksi ini.' };

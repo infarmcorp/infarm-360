@@ -9,6 +9,7 @@ import { SearchableSelect } from '@/components/searchable-select';
 import { FIELD, FIELD_LABEL } from '@/components/infarm-ui';
 import { PasswordInput } from '@/components/password-input';
 import { LOGIN_FAILED } from '@/lib/auth/login-messages';
+import { afterLoginPath } from '@/lib/safe-next';
 import type { LoginOption } from '@/lib/auth/login-roster';
 import { signInWithLoginId } from './actions';
 
@@ -75,8 +76,7 @@ export function LoginForm({ next, users }: { next: string; users: LoginOption[] 
     // Karena mode direset ke base, JANGAN ikuti `next` yang menuju rute admin (mis. middleware
     // menyimpan /admin/dashboard saat sesi habis) — itu membuat halaman = Admin tapi toggle = SPV.
     // Lewatkan ke '/' agar gerbang memilih landing sesuai posisi-asli (base). Rute non-admin tetap.
-    const target = next.startsWith('/admin') ? '/' : next;
-    router.push(target);
+    router.push(afterLoginPath(next));
     router.refresh();
   }
 

@@ -19,7 +19,7 @@ import { isPublicPath, updateSession } from '@/lib/supabase/middleware';
  */
 describe('isPublicPath', () => {
   it('route publik yang disengaja', () => {
-    for (const p of ['/', '/login', '/auth/callback', '/auth/signout',
+    for (const p of ['/', '/login', '/auth/callback', '/auth/google', '/auth/signout',
       '/api/cron/release-email', '/api/version', '/api/mcp', '/.well-known/oauth-protected-resource/api/mcp']) {
       expect(isPublicPath(p), p).toBe(true);
     }

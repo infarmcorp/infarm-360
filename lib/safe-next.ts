@@ -10,3 +10,12 @@ export function safeNext(v: string | null | undefined): string {
   if (/[\\\u0000-\u001f\u007f]/.test(v)) return '/';
   return v;
 }
+
+/**
+ * Tujuan setelah LOGIN (sandi maupun Google). Tiap login mulai dari mode posisi asli, jadi `next` ke rute admin
+ * dilewatkan ke '/' agar gerbang memilih landing yang sesuai (kalau tidak: halaman Admin, tetapi menu mode SPV).
+ */
+export function afterLoginPath(next: string | null | undefined): string {
+  const path = safeNext(next);
+  return path.startsWith('/admin') ? '/' : path;
+}

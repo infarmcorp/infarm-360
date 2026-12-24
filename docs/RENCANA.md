@@ -47,6 +47,16 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑⬜ **Masuk dengan Google** (2026-12-24, di `dev`, belum aktif). Langkah di [TEKNIS.md](TEKNIS.md) §3.6. Tahapannya:
+  - 🔑 aktifkan dan uji di staging (perubahan database **0073**, pengaturan Supabase dan Google);
+  - 🔑 pastikan email tiap pegawai di Kelola Pegawai sama dengan Gmail yang dipakainya;
+  - 🔑 rilis di luar masa pengisian penilaian Q4. Sebelum diumumkan: perbarui PANDUAN dan halaman Notion per peran (bagian cara
+    masuk, ambil ulang gambar halaman login). Sengaja belum diubah supaya pegawai tidak mencari tombol yang belum ada;
+  - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login. Yang harus
+    diputuskan saat itu: pegawai tanpa akun Google, dan menyambungkan Claude yang masih memakai sandi.
+- ⬜ **Tugas penilaian 360° di Infarm Task Manager** (setelah login Google). Disepakati 2026-12-24: tampil di bagian tersendiri "Dari
+  Infarm 360" yang hanya dilihat pemiliknya, berisi jumlah penilaian dan deadline saja, tanpa nama dan tanpa sisa. Selesai otomatis, dan
+  hilang saat periode penilaian ditutup.
 - 🔑🔄 **Pengetatan keamanan** (di `dev`, kodenya belum dirilis): perubahan database **0066** sudah terpasang di staging dan
   production (2026-12-21). Sisa: buka halaman utama tiap peran di production, lalu rilis kodenya.
 - 🔑🔄 **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): perubahan database **0065** sudah terpasang di staging

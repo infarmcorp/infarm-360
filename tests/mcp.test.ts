@@ -381,7 +381,7 @@ describe('persetujuan', () => {
     oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=1` }, error: null });
     oauth.denyAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?error=access_denied` }, error: null });
     loginAgo = FRESH_LOGIN_SEC + 5;
-    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: false, error: 'Login ulang dulu, lalu ulangi dari Claude.' });
+    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: false, error: 'Login ulang dengan sandi dulu, lalu ulangi dari Claude.' });
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
     expect((await decideConsent({ authorizationId: 'a1', approve: false, write: false })).ok).toBe(true);
     loginAgo = 0;
@@ -391,7 +391,9 @@ describe('persetujuan', () => {
     expect((await decideConsent({ authorizationId: 'a1', approve: true, write: false })).ok).toBe(false);
     const now = 1_000_000;
     expect(isFreshLogin([{ method: 'password', timestamp: now - 60 }], now)).toBe(true);
-    expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method: 'otp', timestamp: now - 30 }], now)).toBe(true);
+    expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method: 'password', timestamp: now - 30 }], now)).toBe(true);
+    // Login Google (oauth) atau tautan email yang baru TIDAK cukup: sandi harus diketik (2026-12-24).
+    for (const method of ['oauth', 'otp', 'recovery']) expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method, timestamp: now - 30 }], now), method).toBe(false);
     for (const amr of [[{ method: 'password', timestamp: now - FRESH_LOGIN_SEC - 1 }], [], ['password'], undefined, null, [{ timestamp: now + 3600 }]]) {
       expect(isFreshLogin(amr, now), JSON.stringify(amr)).toBe(false);
     }

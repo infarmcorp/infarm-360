@@ -25,7 +25,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (!isFreshLogin(session?.claims?.amr)) {
     return (
       <Shell title="Login Ulang Dulu">
-        <Text>Untuk keamanan, setiap kali menyambungkan Claude Anda perlu login ulang, supaya Claude tersambung ke akun yang benar.</Text>
+        <Text>Untuk keamanan, setiap kali menyambungkan Claude Anda perlu login ulang dengan sandi, supaya Claude tersambung ke akun yang benar.</Text>
         <SwitchAccount back={back} label="Login ulang" primary />
       </Shell>
     );

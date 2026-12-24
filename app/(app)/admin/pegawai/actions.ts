@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { loadOrphans } from '@/lib/orphan-team';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { canAdmin, canSection, isFullHrd, isHrdDept, HRD_SECTIONS } from '@/lib/auth/roles';
+import { hasStaleGoogle } from '@/lib/auth/google-login';
 import { logHrdAction } from '@/lib/audit/log';
 import { mappingsToReactivate, pairKey } from '@/lib/employee-activation';
 
@@ -455,6 +456,13 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
     const { error: uErr } = await admin.auth.admin.updateUserById(id, { email, email_confirm: true });
     if (uErr) return { ok: false, error: /already|registered|exists/i.test(uErr.message) ? 'Email sudah dipakai akun lain' : 'Data tersimpan, email gagal diubah: ' + uErr.message };
   }
+  // Gmail lama tetap bisa masuk walau email sudah diganti (Supabase mengenali ID akun Google) → lepas sambungannya (0073).
+  // Dicek tiap simpan, bukan hanya saat email berubah, supaya kegagalan bisa diulang dengan menyimpan lagi.
+  let googleStuck = false;
+  if (hasStaleGoogle(u?.user?.identities, email)) {
+    const { error: gErr } = await admin.rpc('unlink_google_login', { p_user: id });
+    googleStuck = !!gErr;
+  }
 
   // Atasan tunggal: bersihkan keanggotaan lama pegawai ini, lalu set yang baru.
   await supabase.from('spv_team_members').delete().eq('employee_id', id);
@@ -469,6 +477,7 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
     targetType: 'employee', targetId: id, targetLabel: name, meta: { emp_code: empCode.toUpperCase(), role, dept, email, is_external: isExternal },
   });
   revalidate();
+  if (googleStuck) return { ok: false, error: 'Data tersimpan, tetapi akun Google lama belum terlepas dan masih bisa dipakai masuk. Simpan sekali lagi; bila tetap gagal, hubungi admin aplikasi.' };
   return { ok: true, msg: 'Perubahan disimpan.' };
 }
 

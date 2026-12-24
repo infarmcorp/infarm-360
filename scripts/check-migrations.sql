@@ -84,7 +84,8 @@ select * from (values
   ('0069', 'kolom mcp_access.can_write (izin Tulis koneksi Claude)', exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='can_write')),
   ('0070', 'summary_proposals & mcp_access.hrd_access (koneksi Claude HRD)', to_regclass('public.summary_proposals') is not null and exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='hrd_access')),
   ('0071', 'mcp_settings, plan_proposals & mcp_usage.subject_id (pengaman koneksi Claude)', to_regclass('public.mcp_settings') is not null and to_regclass('public.plan_proposals') is not null and exists(select 1 from information_schema.columns where table_name='mcp_usage' and column_name='subject_id')),
-  ('0072', 'keterangan TIDAK DIPAKAI pada mcp_access.hrd_access & hrd_can_write', coalesce(col_description('public.mcp_access'::regclass, (select attnum from pg_attribute where attrelid='public.mcp_access'::regclass and attname='hrd_access')), '') like 'TIDAK DIPAKAI%')
+  ('0072', 'keterangan TIDAK DIPAKAI pada mcp_access.hrd_access & hrd_can_write', coalesce(col_description('public.mcp_access'::regclass, (select attnum from pg_attribute where attrelid='public.mcp_access'::regclass and attname='hrd_access')), '') like 'TIDAK DIPAKAI%'),
+  ('0073', 'fungsi unlink_google_login (login Google)', exists(select 1 from pg_proc where proname='unlink_google_login'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

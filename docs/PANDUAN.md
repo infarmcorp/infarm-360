@@ -303,7 +303,8 @@ Laporan yang ditulis orang lain tentang anggota tim dibaca di menu **Laporan Pel
 - SPV juga melihat laporan pegawai yang punya koordinator, tetapi **hanya baca**.
 - Kartu ringkas: **Total laporan**, **Belum ditangani**, **Sedang ditindaklanjuti**, **Selesai**. Kiri daftar pegawai, kanan satu
   kartu per laporan (tanggal kejadian, kategori, penanggung jawab, isi, catatan pelapor). Bisa disaring menurut divisi, status,
-  kategori, dan nama. Tombol periode menampilkan jumlah laporan yang belum selesai.
+  kategori, dan nama. Empat periode terbaru tampil sebagai tombol, yang lebih
+  lama ada di daftar **Periode lain**; keduanya menampilkan jumlah laporan yang belum selesai.
 - **Tindak lanjut**: pilih **Status**, tulis **Tanggapan untuk pelapor** bila perlu, lalu **Simpan Tindak Lanjut**. Pelapor langsung
   melihatnya di Laporan Saya dan bisa menunjukkannya ke orang lain, jadi hindari rincian sanksi.
 - Nama pelapor tidak ditampilkan. Jangan mencari tahu siapa pelapornya. Laporan tentang Anda sendiri tidak tampil di sini.

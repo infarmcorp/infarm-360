@@ -1,12 +1,12 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
-import Link from 'next/link';
 import { CircleCheck, Flag, Hourglass, Inbox } from 'lucide-react';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { CARD, Note, PageTitle, StatCard, pillCls } from '@/components/infarm-ui';
+import { CARD, Note, PageTitle, StatCard } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { loadViolationCategories, sortViolations, violationCategoryLabel, OTHER_CATEGORY_LABEL } from '@/lib/outside-notes';
 import { loadVisibleViolations, violationPageAllowed, type ViolationHandler } from '@/lib/violation-access';
+import { PeriodPicker } from '../../pengembangan/period-picker';
 import { ViolationBoard, type BoardPerson } from './violation-board';
 
 const KIND_LABEL: Record<ViolationHandler['kind'], string> = { coordinator: 'Koordinator', spv: 'SPV', direksi: 'Direksi' };
@@ -90,16 +90,7 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
       </PageTitle>
 
       <div className="space-y-4">
-        {periods.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[13px] font-semibold text-ink-soft mr-1">Periode:</span>
-            {periods.map((p) => (
-              <Link key={p.id} prefetch={false} href={`/admin/pelanggaran?period=${p.id}`} className={`${pillCls(p.id === sel.id)} shrink-0`}>
-                {p.label}{openByPeriod.get(p.id) ? ` · ${openByPeriod.get(p.id)} belum selesai` : ''}
-              </Link>
-            ))}
-          </div>
-        )}
+        <PeriodPicker periods={periods} selected={sel.id} base="/admin/pelanggaran" label="Periode:" openCounts={openByPeriod} />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard item={{ icon: Flag, tone: 'brand', value: String(reports.length), label: 'Total laporan' }} />

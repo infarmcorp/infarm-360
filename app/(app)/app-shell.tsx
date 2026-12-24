@@ -57,6 +57,8 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
         { href: '/kpi', label: 'Input KPI Anggota', icon: Target },
         { href: '/laporan-tim', label: 'Laporan Kinerja Tim', icon: Users },
         { href: '/monitor', label: 'Monitor Kinerja', icon: TrendingUp },
+        // Laporan tentang anggota timnya (0074) — ditangani atasan langsung, bukan HRD.
+        { href: '/admin/pelanggaran', label: 'Laporan Pelanggaran Tim', icon: Flag },
       ],
     });
   }
@@ -70,6 +72,8 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
         { href: '/kpi', label: 'Input KPI Anggota', icon: Target },
         { href: '/laporan-tim', label: 'Laporan Kinerja Tim', icon: Users },
         { href: '/monitor', label: 'Monitor Kinerja', icon: TrendingUp },
+        // Laporan tentang anggota timnya (0074) — ditangani atasan langsung, bukan HRD.
+        { href: '/admin/pelanggaran', label: 'Laporan Pelanggaran Tim', icon: Flag },
       ],
     });
   }
@@ -95,8 +99,6 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
 
     const hasil = filterAdmin([
       { href: '/admin/laporan', label: 'Review & Finalisasi', icon: ClipboardCheck, section: 'laporan' },
-      // Laporan Pelanggaran: gerbang = bagian Review & Finalisasi + Mode Admin (menu admin hanya tampil di Mode Admin).
-      { href: '/admin/pelanggaran', label: 'Laporan Pelanggaran', icon: Flag, section: 'laporan' },
       { href: '/admin/pengembangan', label: 'Pantauan Rencana Pengembangan', icon: Sprout, section: 'pengembangan' },
       { href: '/suksesi', label: 'Promosi & Suksesi', icon: Award, section: 'suksesi' },
     ]);

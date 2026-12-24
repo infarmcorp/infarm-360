@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0073](#6-daftar-migrasi-00010073)
+6. [Daftar migrasi 0001–0074](#6-daftar-migrasi-00010074)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -415,7 +415,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 7. Data sensitif (laporan/dashboard/ekspor/raw 360°) tidak boleh hanya disembunyikan di menu — wajib
    penyaringan server/RLS. Konfigurasi (pertanyaan/bobot/periode/pemetaan) cukup `canSection`.
 
-### 5.4 Laporkan Pelanggaran (0054 + 0058 + 0061 + 0062; dulu Catatan di Luar Pemetaan) — anonimitas & akses
+### 5.4 Laporkan Pelanggaran (0054 + 0058 + 0061 + 0062 + 0074; dulu Catatan di Luar Pemetaan) — anonimitas & akses
 - **Tabel** `outside_mapping_notes` = `id` (uuid acak) · `period_id` · `target_id` · `aspect_id` (hanya laporan
   sebelum 0061) · `category` (nama aspek budaya, 0061; kosong bila Lainnya) · `is_other` · `incident_date` · `body` · `note` · `reporter_ref` (0062) · `status` · `hrd_response` · `responded_at`.
   **Tanpa** id/email/nama penulis dan **tanpa** waktu kirim; `incident_date` = tanggal **kejadian** isian pelapor. Check `char_length(btrim(body))`
@@ -427,14 +427,13 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
   (`VIOLATION_REPORTER_SECRET`, `violation-reporter:<id>`) hex 64 (`lib/violation-ref.ts`; kunci kosong/< 32 karakter →
   null, laporan tetap terkirim tanpa penanda). Hanya dipakai server: tulis di `submitOutsideNote`, baca di tab **Laporan
   Saya** (`/lapor-pelanggaran?tab=saya`, `loadMyViolationReports` via service_role, filter penanda milik pengguna login).
-  `loadViolationReports` (HRD/Direksi/ekspor) tak pernah memilih kolom ini. Pemegang akses DB + kunci rahasia secara
+  `loadViolationReports` (atasan/Direksi) tak pernah memilih kolom ini. Pemegang akses DB + kunci rahasia secara
   teori bisa mencocokkan penanda ke pegawai → kunci hanya di env server, **jangan diganti** (laporan lama lepas dari
   pelapornya). Kode laporan per laporan ditolak (merepotkan). Tindak lanjut: `status` received/in_progress/done
-  (check) + `hrd_response` ≤ 2000 + `responded_at` (waktu HRD); `setViolationFollowUp` (`admin/pelanggaran/actions.ts`):
-  Zod → HRD Mode Admin `canSection('laporan')`, bukan Direksi → tolak laporan tentang diri sendiri → `saveViolationFollowUp`
-  (update kolom tindak lanjut saja, service_role) → log `violation.followUp` (kategori laporan, tanpa isi tanggapan/nama
-  terlapor). Ekspor lembar 4 + kolom status & tanggapan_hrd. Laporan sebelum 0062 tanpa penanda → tak tampil di Laporan
-  Saya. Kolom 0062 belum ada → kirim tanpa penanda, Laporan Saya kosong, simpan tindak lanjut "belum aktif".
+  (check) + `hrd_response` ≤ 2000 (nama kolom dipertahankan; kini diisi atasan/Direksi) + `responded_at`;
+  `setViolationFollowUp` (`admin/pelanggaran/actions.ts`): Zod → `violationPageAllowed` → `violationAccessFor` = `handle` →
+  `saveViolationFollowUp` (kolom tindak lanjut saja, service_role) → log `violation.followUp` lewat `logAuditAsService` (tanpa isi
+  tanggapan/nama terlapor). Laporan sebelum 0062 tanpa penanda → tak tampil di Laporan Saya. Kolom 0062 belum ada → kirim tanpa penanda, Laporan Saya kosong, simpan tindak lanjut "belum aktif".
 - **Lepas dari 360° (0061, pemilik 2026-11-16):** gerbang = periode aktif + saklar `periods.violation_open` (HRD,
   Kelola Periode → ⋯ → Buka/Tutup Laporkan Pelanggaran, `toggleViolationOpen`: Zod, `canSection('periode')`, buka hanya
   periode aktif, dicatat `period.toggleViolation` — log saklar saja). Bawaan kolom = tutup; saat kolom dibuat, periode
@@ -450,18 +449,15 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
   cocok dengan daftar (dilewati bila Lainnya) → insert service_role. Kolom 0058 belum ada → pesan "sedang diperbarui"
   (tidak menyimpan tanpa tanggal). Identitas
   pengirim **hanya** untuk validasi: tak ditulis ke tabel, `hrd_audit_log`, `console`, pesan error, atau notifikasi.
-- **Baca** `loadViolationReports` (`lib/outside-notes.ts`; kolom 0061 lalu 0058 belum ada → baca kolom lebih lama;
-  label kategori `violationCategoryLabel` = Lainnya · nama tersimpan · nama aspek laporan lama) hanya di dua jalur,
-  halaman **Laporan Pelanggaran** (`admin/pelanggaran`, gerbang `violationPageAllowed` = `canSection('laporan')` + Mode
-  Admin, **atau** `role='direksi'` apa pun cookie-nya — pemilik 2026-11-11: Direksi semua laporan termasuk tentang
-  dirinya, hanya baca, tautan ekspor disembunyikan; menu grup Hasil & Tindak Lanjut + Menu Direksi) — daftar pegawai yang dilaporkan + satu
-  kartu per laporan, urut `sortViolations` (tanggal kejadian terbaru → abjad isi, bukan id/urutan kirim); dan ekspor
-  Bahan Laporan per Pegawai lembar 4 **"Laporan Pelanggaran"** (kolom periode · kode · nama · divisi ·
-  tanggal_kejadian · kategori · laporan · catatan; hanya bila cookie `hrd_mode='admin'`; diuji
-  `tests/ekspor-outside-notes.test.ts`; file Excel bisa beredar di luar aplikasi). Sejak 2026-11-10 laporan **tidak**
-  lagi ditempel ke rincian komentar laporan (`withOutsideNotes`/`AspectRaw.outsideNotes` dihapus).
+- **Baca & tindak lanjut (0074, pemilik 2026-12-24 — menggantikan HRD Mode Admin):** aturan tunggal di `lib/violation-access.ts`,
+  satu-satunya pemanggil `loadViolationReports`. Penanggung jawab = `resolveSupervisor` (tim terkini): koordinator (SPV-nya `view`)
+  → SPV / HRD Mode SPV → Direksi untuk SPV/pemimpin tim, pegawai tanpa atasan aktif, atau atasan yang tak bisa membuka
+  halamannya (`canLead`). Direksi membaca semua (`handle` hanya bila ia penanggung jawab). Terlapor tak melihat laporannya.
+  HRD Mode Admin ditolak di halaman & aksi. `for_leader=false` (sebelum 0074; pelapor dijanjikan "hanya HRD") → hanya
+  Direksi. Halaman `admin/pelanggaran` memakai `loadVisibleViolations` (disaring di server), urut `sortViolations`; menu Supervisor,
+  Koordinator, Direksi. Ekspor lembar "Laporan Pelanggaran" dicabut. Kolom 0074 belum ada → laporan dianggap lama (Direksi saja).
 - **Isolasi** (diuji `tests/outside-notes.test.ts`): hanya dua file yang menyebut tabelnya; `loadViolationReports`
-  hanya dipanggil halaman Laporan Pelanggaran & ekspor → skor 360°, Skor Akhir, Progress 360, Kepatuhan,
+  hanya dipanggil `lib/violation-access.ts` (diuji `tests/violation-access.test.ts`) → skor 360°, Skor Akhir, Progress 360, Kepatuhan,
   potongan telat, tugas, laporan pegawai, `final_reports`/`final_report_history` tak terpengaruh.
 - **Belum dibangun (keputusan pemilik 2026-11-10):** kode laporan + Cek Status untuk pelapor. Laporan yang masuk
   tanpa kode tidak pernah bisa dihubungkan kembali ke pelapornya.
@@ -536,7 +532,7 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 
 ---
 
-## 6. Daftar migrasi 0001–0073
+## 6. Daftar migrasi 0001–0074
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -607,6 +603,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0065 | Bidang Koordinator: kolom `employees.coordinator_area` (teks 1–60, null = tanpa bidang) — keterangan di Manajemen Akses (§5). Ditulis hanya `setCoordinatorArea` (HRD penuh). Tanpa kolom → bidang "belum aktif". **Staging lalu production** |
 | 0066–0072 | Baru di `dev`, belum ikut rilis ini |
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). Sudah di staging; **production sebelum Google diaktifkan** |
+| 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). **Belum diterapkan** — staging lalu production, **sebelum** kodenya dirilis |
 
 ---
 

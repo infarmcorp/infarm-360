@@ -39,7 +39,7 @@ Appraisal — Docs" (panduan per peran 2A–2F, Bab 1–11, Peta Aplikasi). Tiap
 (perilaku, tombol, menu, teks yang terlihat pengguna) → di sesi yang sama perbarui halaman Notion terkait (bahasa awam,
 susunan Notion — jangan salin PANDUAN.md mentah) dan tambah entri di database **Daily Report** (di bawah "Catatan Teknis
 (internal)"). Bila tampilan berubah, tandai gambar layar yang usang di entri Daily Report (diambil ulang terpisah). Panduan
-pegawai/SPV/koordinator menyebut laporan pelanggaran "hanya diakses HRD" (sesuai teks pop-up) — sengaja.
+pegawai/SPV/koordinator menyebut laporan pelanggaran sesuai teks pop-up yang sedang dirilis (sejak 0074: atasan rekan yang dilaporkan + Direksi).
 Kartu **Panduan Saya** di Akun Saya menautkan halaman Notion per peran (`lib/panduan.ts`, `guidesFor` dari izin terkini,
 diuji `tests/panduan.test.ts`) — bila halaman Notion dipindah/diganti, perbarui URL-nya di sana. Hanya 2A–2F yang
 di-publish ke web (Bab 1–8 & halaman induk sengaja tertutup, pemilik 2026-11-12), jadi isi 2A–2F **tidak boleh merujuk
@@ -52,7 +52,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0065` + `0073` (0066–0072 baru di `dev`; 0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0065` + `0073`–`0074` (0066–0072 baru di `dev`; 0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY`) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -122,28 +122,25 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   dibuat ulang dari data saat diunduh, satu sumber data. **Jangan** hidupkan lagi integrasi Drive/arsip PDF tanpa permintaan.
   Bidang Koordinator (`employees.coordinator_area`, 0065) tetap ada sebagai keterangan di Manajemen Akses.
 - Employee hanya membaca laporannya saat `finalized` (dimuat via service_role). Direksi read-only + ACC.
-- **Laporkan Pelanggaran** (dulu "Catatan di Luar Pemetaan"; tabel `outside_mapping_notes`, 0054 + 0058 + 0061 + 0062,
-  keputusan pemilik 2026-11-03, 2026-11-10 & 2026-11-16) — rincian TEKNIS.md §5.4:
+- **Laporkan Pelanggaran** (dulu "Catatan di Luar Pemetaan"; tabel `outside_mapping_notes`, 0054 + 0058 + 0061 + 0062 + 0074,
+  keputusan pemilik 2026-11-03, 2026-11-10, 2026-11-16 & 2026-12-24) — rincian TEKNIS.md §5.4:
   - **Anonim tersembunyi** (0062, RISIKO DITERIMA pemilik 2026-11-16 — dulu anonim secara skema): tabel **tanpa** id/
     email/nama pengirim dan **tanpa** waktu kirim; satu-satunya penanda = `reporter_ref` = HMAC(`VIOLATION_REPORTER_SECRET`,
     id) (`lib/violation-ref.ts`), hanya untuk tab **Laporan Saya** pelapor sendiri. Penanda **tak pernah** ke klien,
-    halaman/ekspor HRD/Direksi, log, `console`, pesan error, notifikasi (dikunci `tests/outside-notes.test.ts`:
+    halaman pembaca laporan, log, `console`, pesan error, notifikasi (dikunci `tests/outside-notes.test.ts`:
     hanya `lapor-pelanggaran/actions.ts` & `lib/outside-notes.ts` menyebut kolomnya; `reporterRef(` hanya di kirim &
     halaman pelapor). Pemegang akses DB + kunci rahasia secara teori bisa melacak — jangan tambah penanda lain,
     jangan ganti kunci. `incident_date` = tanggal **kejadian** (bukan waktu kirim). Urutan tampil = tanggal kejadian
     terbaru lalu abjad isi (`sortViolations`), bukan id/urutan masuk. Pegawai tak bisa mengubah/menghapus laporan.
     Kode laporan per laporan **ditolak** (merepotkan) — diganti Laporan Saya.
-  - **Tindak lanjut HRD** (0062): status Diterima → Sedang ditindaklanjuti → Selesai + tanggapan satu arah untuk
-    pelapor (`setViolationFollowUp`, `admin/pelanggaran/actions.ts`): hanya HRD Mode Admin berbagian Tinjauan &
-    Finalisasi (Direksi baca saja), **tolak laporan tentang diri sendiri**, tulis hanya kolom tindak lanjut, Log Aktivitas
-    tanpa isi tanggapan & tanpa nama terlapor.
-  - **Baca hanya HRD Mode Admin** berbagian Review & Finalisasi **dan Direksi** (`violationPageAllowed`; Direksi = semua
-    laporan, hanya baca, tanpa ekspor — pemilik 2026-11-11), termasuk laporan tentang dirinya sendiri (tetap anonim),
-    lewat `loadViolationReports` di dua jalur saja: halaman **Laporan Pelanggaran** (`admin/pelanggaran`) dan ekspor **Bahan Laporan per Pegawai** lembar 4 (cookie `hrd_mode='admin'`; kolom =
-    periode/pegawai/divisi/tanggal kejadian/kategori/laporan/catatan/status/tanggapan HRD, tanpa pelapor/penanda/relasi/
-    waktu kirim). Sejak 0058
-    laporan **tidak** lagi tampil di rincian komentar laporan; `loadReport` & loader lain tak memuatnya. Akses DB
-    hanya service_role (RLS tanpa policy).
+  - **Ditangani atasan, bukan HRD** (0074, pemilik 2026-12-24): aturan tunggal `lib/violation-access.ts` (satu-satunya pemanggil
+    `loadViolationReports`, urutan atasan = `resolveSupervisor`): koordinator menangani, SPV-nya **hanya baca** · tanpa koordinator → SPV
+    (= HRD Mode SPV) · SPV/pemimpin tim & pegawai tanpa atasan aktif → Direksi · Direksi membaca semua. **HRD Mode Admin tidak punya
+    akses** (halaman, aksi, ekspor) — jangan dibuka lagi tanpa permintaan. Terlapor tak pernah melihat laporannya. Laporan sebelum
+    0074 (`for_leader=false`, pelapornya dijanjikan "hanya HRD") hanya Direksi — jangan dibuka ke atasan.
+  - **Tindak lanjut** (0062): status Diterima → Sedang ditindaklanjuti → Selesai + tanggapan satu arah (`setViolationFollowUp`), hanya
+    penanggung jawab, haknya dihitung ulang saat menyimpan; Log Aktivitas tanpa isi tanggapan & tanpa nama terlapor. Tanpa notifikasi
+    laporan baru (menunjukkan waktu kirim). Laporan tidak tampil di rincian komentar laporan; akses DB hanya service_role.
   - **Bukan Ad-Hoc:** tak menyentuh `mappings`/`assessments`/skor; tak masuk Skor 360°, Skor Akhir, Progress,
     Kepatuhan, potongan telat, tugas. Hanya `lapor-pelanggaran/actions.ts` & `lib/outside-notes.ts` yang menyebut
     tabelnya (dikunci `tests/outside-notes.test.ts`). Pengirim eksternal ditolak (sementara).

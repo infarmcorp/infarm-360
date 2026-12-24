@@ -1,6 +1,5 @@
 import type { createClient } from '@/lib/supabase/server';
 import { fetchAllPaged } from '@/lib/supabase/paginate';
-import { canSection, type ActorRow } from '@/lib/auth/roles';
 import { tableMissing } from '@/lib/report-folder';
 
 type SB = Awaited<ReturnType<typeof createClient>>;
@@ -14,10 +13,8 @@ type SB = Awaited<ReturnType<typeof createClient>>;
  * Anonim secara skema: tabel TANPA kolom penulis dan TANPA waktu kirim. `incident_date` = tanggal KEJADIAN
  * yang ditulis pelapor, bukan waktu kirim. Urutan tampil tak boleh memakai id atau urutan masuk.
  *
- * Baca HANYA dua jalur (pembaca juga melihat laporan tentang dirinya sendiri — tetap anonim):
- *  - halaman "Laporan Pelanggaran" (app/(app)/admin/pelanggaran) → `violationPageAllowed` = HRD Mode Admin
- *    berbagian Review & Finalisasi, ATAU Direksi (keputusan pemilik 2026-11-11: semua laporan, hanya baca);
- *  - ekspor Bahan Laporan per Pegawai (lembar 4), cookie `hrd_mode='admin'` (HRD saja).
+ * Pembaca (0074, pemilik 2026-12-24) = atasan pegawai yang dilaporkan + Direksi, BUKAN HRD lagi: lihat
+ * lib/violation-access.ts, satu-satunya pemanggil `loadViolationReports`. Tak ada ekspor.
  * Sejak 0058 laporan TIDAK lagi ditempel ke rincian komentar laporan (keputusan pemilik 2026-11-10).
  */
 
@@ -28,15 +25,6 @@ export const OUTSIDE_NOTE_MAX = 2000;
 export const OUTSIDE_NOTE_EXTRA_MAX = 1000;
 /** Label kategori "Lainnya" (laporan di luar budaya kerja). */
 export const OTHER_CATEGORY_LABEL = 'Lainnya';
-
-/**
- * Halaman Laporan Pelanggaran: HRD berbagian Review & Finalisasi di Mode Admin, atau Direksi (semua laporan, termasuk
- * tentang dirinya sendiri; hanya baca — keputusan pemilik 2026-11-11). Direksi tak punya mode, jadi cookie diabaikan.
- */
-export function violationPageAllowed(m: ActorRow | null | undefined, hrdMode: 'admin' | 'spv'): boolean {
-  if (m?.role === 'direksi') return true;
-  return canSection(m, 'laporan') && hrdMode === 'admin';
-}
 
 /**
  * Periode aktif + saklar Laporkan Pelanggaran (0061: `periods.violation_open`, keputusan pemilik 2026-11-16) — lepas
@@ -100,7 +88,7 @@ export function violationCategoryLabel(r: Pick<ViolationRow, 'is_other' | 'categ
 }
 
 
-/** Status tindak lanjut HRD (0062). Laporan sebelum 0062 dibaca sebagai 'received'. */
+/** Status tindak lanjut (0062). Laporan sebelum 0062 dibaca sebagai 'received'. */
 export const VIOLATION_STATUSES = ['received', 'in_progress', 'done'] as const;
 export type ViolationStatus = typeof VIOLATION_STATUSES[number];
 export const VIOLATION_STATUS_LABEL: Record<ViolationStatus, string> = {
@@ -110,7 +98,7 @@ export const VIOLATION_STATUS_LABEL: Record<ViolationStatus, string> = {
 export const VIOLATION_STATUS_TONE: Record<ViolationStatus, 'neutral' | 'warn' | 'brand'> = {
   received: 'neutral', in_progress: 'warn', done: 'brand',
 };
-/** Batas tanggapan HRD untuk pelapor (check database 0062). */
+/** Batas tanggapan untuk pelapor (check database 0062). */
 export const VIOLATION_RESPONSE_MAX = 2000;
 const asStatus = (v: unknown): ViolationStatus =>
   (VIOLATION_STATUSES as readonly string[]).includes(String(v)) ? (v as ViolationStatus) : 'received';
@@ -127,7 +115,9 @@ export type ViolationRow = {
   incident_date: string | null; // null = laporan sebelum 0058
   body: string;
   note: string | null;
-  /** Tindak lanjut HRD (0062). */
+  /** true = laporan sejak 0074 (atasan boleh membaca); false = laporan lama, hanya Direksi. */
+  for_leader: boolean;
+  /** Tindak lanjut (0062); nama kolom hrd_response dipertahankan, kini diisi atasan/Direksi. */
   status: ViolationStatus;
   hrd_response: string | null;
   responded_at: string | null;
@@ -150,10 +140,11 @@ const columnMissing = (msg: string) => /column|could not find the '.*' column|42
 const isColumnMissing = (msg: string) => columnMissing(msg) && !/table/i.test(msg);
 
 /**
- * Kolom yang dibaca, dari skema terbaru ke terlama (0062 → 0061 → 0058 → 0054). `reporter_ref` SENGAJA tak pernah
+ * Kolom yang dibaca, dari skema terbaru ke terlama (0074 → 0062 → 0061 → 0058 → 0054). `reporter_ref` SENGAJA tak pernah
  * ada di daftar ini: penanda pelapor tak boleh keluar dari server ke halaman/ekspor mana pun.
  */
 const READ_COLUMNS = [
+  'id, period_id, target_id, aspect_id, category, is_other, incident_date, body, note, status, hrd_response, responded_at, for_leader',
   'id, period_id, target_id, aspect_id, category, is_other, incident_date, body, note, status, hrd_response, responded_at',
   'id, period_id, target_id, aspect_id, category, is_other, incident_date, body, note',
   'id, period_id, target_id, aspect_id, is_other, incident_date, body, note',
@@ -180,9 +171,9 @@ async function readViolations(admin: SB, filter: (q: any) => any): Promise<Viola
 }
 
 /**
- * Semua laporan (opsional satu periode). Hanya isian pelapor + periode + pegawai yang dilaporkan + tindak lanjut HRD —
- * tanpa penanda pelapor & tanpa waktu kirim. Dipanggil SETELAH gerbang (`violationPageAllowed` / Mode Admin ekspor),
- * dengan klien service_role. Gangguan baca dilempar (halaman/ekspor gagal utuh, bukan data terpotong diam-diam).
+ * Semua laporan (opsional satu periode). Hanya isian pelapor + periode + pegawai yang dilaporkan + tindak lanjut —
+ * tanpa penanda pelapor & tanpa waktu kirim. Hanya dipanggil lib/violation-access.ts, yang menyaringnya per pembaca,
+ * dengan klien service_role. Gangguan baca dilempar (halaman gagal utuh, bukan data terpotong diam-diam).
  */
 export async function loadViolationReports(admin: SB, periodId?: string | null): Promise<ViolationRow[]> {
   return readViolations(admin, (q) => (periodId ? q.eq('period_id', periodId) : q));
@@ -194,8 +185,9 @@ export async function loadViolationReports(admin: SB, periodId?: string | null):
  */
 export async function loadMyViolationReports(admin: SB, ref: string): Promise<ViolationRow[]> {
   try {
+    // Kolom 0062 saja (indeks 1): Laporan Saya tak butuh for_leader dan tetap jalan sebelum 0074.
     const rows = await fetchAllPaged<Partial<ViolationRow>>((from, to) =>
-      admin.from('outside_mapping_notes').select(READ_COLUMNS[0]).eq('reporter_ref', ref).order('id').range(from, to));
+      admin.from('outside_mapping_notes').select(READ_COLUMNS[1]).eq('reporter_ref', ref).order('id').range(from, to));
     return readViolationsFromRows(rows);
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
@@ -215,21 +207,27 @@ function readViolationsFromRows(raw: Partial<ViolationRow>[]): ViolationRow[] {
     incident_date: r.incident_date ?? null,
     body: String(r.body ?? '').trim(),
     note: typeof r.note === 'string' && r.note.trim() ? r.note.trim() : null,
+    for_leader: r.for_leader === true,
     status: asStatus(r.status),
     hrd_response: typeof r.hrd_response === 'string' && r.hrd_response.trim() ? r.hrd_response.trim() : null,
     responded_at: r.responded_at ?? null,
   }));
 }
 
-/** Pegawai terlapor satu laporan (untuk menolak HRD menindaklanjuti laporan tentang dirinya). Tak ada → null. */
-export async function loadViolationTarget(admin: SB, id: string): Promise<string | null> {
-  const { data } = await admin.from('outside_mapping_notes').select('target_id').eq('id', id).maybeSingle();
-  return data?.target_id ? String(data.target_id) : null;
+/** Terlapor + sasaran pembaca satu laporan, untuk menghitung hak penyimpan. Tak ada → null; gagal baca = dilempar. */
+export async function loadViolationTarget(admin: SB, id: string): Promise<Pick<ViolationRow, 'target_id' | 'for_leader'> | null> {
+  const { data, error } = await admin.from('outside_mapping_notes').select('target_id, for_leader').eq('id', id).maybeSingle();
+  if (!error) return data?.target_id ? { target_id: String(data.target_id), for_leader: data.for_leader === true } : null;
+  if (!columnMissing(`${error.code ?? ''} ${error.message ?? ''}`)) throw new Error('Gagal membaca laporan');
+  // Kolom 0074 belum ada → semua laporan diperlakukan sebagai laporan lama (hanya Direksi).
+  const { data: old, error: e2 } = await admin.from('outside_mapping_notes').select('target_id').eq('id', id).maybeSingle();
+  if (e2) throw new Error('Gagal membaca laporan');
+  return old?.target_id ? { target_id: String(old.target_id), for_leader: false } : null;
 }
 
 /**
- * Simpan tindak lanjut HRD (status + tanggapan untuk pelapor). Dipanggil Server Action SETELAH gerbang HRD
- * (bukan Direksi), dengan klien service_role. Hanya kolom tindak lanjut yang diubah — isian pelapor tak tersentuh.
+ * Simpan tindak lanjut (status + tanggapan untuk pelapor). Dipanggil Server Action SETELAH hak penanggung jawab
+ * dipastikan (`violationAccessFor`), dengan klien service_role. Hanya kolom tindak lanjut yang diubah — isian pelapor tak tersentuh.
  */
 export async function saveViolationFollowUp(
   admin: SB, id: string, status: ViolationStatus, response: string | null,

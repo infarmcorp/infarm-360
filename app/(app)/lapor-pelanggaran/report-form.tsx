@@ -26,7 +26,7 @@ const REQ = <span className="text-danger-ink">*</span>;
  * "Tulis Laporan" — Laporkan Pelanggaran (tabel catatan 0054 + 0058 + 0061). Pola sama dengan Ajukan Penilaian
  * (request-assessment-form.tsx): pop-up, SearchableSelect rekan, validasi ulang di server.
  * Sesudah terkirim: konfirmasi + arahan ke tab Laporan Saya (0062: laporan dikenali lewat penanda tersembunyi,
- * bukan nama pengirim; HRD tak melihat pengirimnya).
+ * bukan nama pengirim; pembacanya tak melihat pengirimnya).
  */
 export function OutsideNoteButton({ candidates, categories }: { candidates: Candidate[]; categories: string[] }) {
   const [open, setOpen] = useState(false);
@@ -66,8 +66,8 @@ export function OutsideNoteButton({ candidates, categories }: { candidates: Cand
       <Modal open={open} title={sent ? 'Laporan Terkirim' : 'Laporkan Pelanggaran'} size="xl" busy={busy} onClose={close}>
         {sent ? (
           <>
-            <p className="flex items-center gap-2 text-[13px] font-bold text-brand-ink"><CheckCircle2 className="w-4 h-4 shrink-0" /> Laporan terkirim ke HRD</p>
-            <p className="text-[13px] text-ink-soft">Terima kasih. Identitas Anda tidak ditampilkan kepada HRD. Pantau status dan tanggapan HRD di tab Laporan Saya.</p>
+            <p className="flex items-center gap-2 text-[13px] font-bold text-brand-ink"><CheckCircle2 className="w-4 h-4 shrink-0" /> Laporan terkirim</p>
+            <p className="text-[13px] text-ink-soft">Terima kasih. Nama Anda tidak ditampilkan kepada pembaca laporan. Pantau status dan tanggapannya di tab Laporan Saya.</p>
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={close} className={BTN_GHOST}>Tutup</button>
               <button type="button" onClick={reset} className={BTN_PRIMARY}>Tulis Laporan Lain</button>
@@ -88,8 +88,8 @@ export function OutsideNoteButton({ candidates, categories }: { candidates: Cand
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.06em] text-infarm-soil mb-1">Kerahasiaan</p>
                   <p className="text-xs leading-relaxed text-ink">
-                    Identitas Anda tidak ditampilkan dalam laporan. Laporan hanya dapat diakses oleh HRD untuk keperluan
-                    verifikasi dan tindak lanjut, serta tidak dapat dilihat oleh rekan yang dilaporkan maupun karyawan lain.
+                    Laporan dibaca oleh atasan rekan yang dilaporkan (koordinator dan SPV-nya) serta Direksi. Rekan itu
+                    sendiri tidak dapat melihatnya. Nama Anda tidak ditampilkan; hindari menulis hal yang menunjukkan siapa Anda.
                   </p>
                 </div>
               </div>
@@ -147,7 +147,7 @@ export function OutsideNoteButton({ candidates, categories }: { candidates: Cand
                 )}
               </label>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} disabled={busy} rows={2}
-                maxLength={OUTSIDE_NOTE_EXTRA_MAX} placeholder="Informasi tambahan untuk HRD, misalnya bukti yang Anda punya"
+                maxLength={OUTSIDE_NOTE_EXTRA_MAX} placeholder="Informasi tambahan, misalnya bukti yang Anda punya"
                 className={FIELD_AREA} />
             </div>
 

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarDays, MessageSquareReply, Search } from 'lucide-react';
+import { CalendarDays, FileText, MessageSquareReply, Search } from 'lucide-react';
 import { CARD, FIELD, FIELD_LABEL } from '@/components/infarm-ui';
 import { Button } from '@/components/button';
 import { StatusChip } from '@/components/status-chip';
@@ -142,14 +142,20 @@ export function ViolationBoard({ people, categories }: { people: BoardPerson[]; 
                     </span>
                     <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full ${r.isOther ? 'bg-infarm-cream text-infarm-soil' : 'bg-brand-tint text-brand-ink'}`}>{r.category}</span>
                   </div>
+                  {/* Isi laporan = fokus kartu: satu blok beraksen; catatan pelapor menyatu di bawahnya, bukan kotak tersendiri. */}
+                  <div className="rounded-xl border border-line border-l-4 border-l-brand bg-infarm-cream px-4 py-3.5">
+                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.06em] text-brand-ink mb-1.5">
+                      <FileText className="w-4 h-4" aria-hidden /> Isi laporan
+                    </p>
+                    <p className="text-[15px] font-medium leading-relaxed text-ink whitespace-pre-line break-words">{r.body}</p>
+                    {r.note && (
+                      <div className="border-t border-line-strong mt-3 pt-2.5">
+                        <p className="text-xs font-bold text-ink-soft mb-0.5">Catatan tambahan dari pelapor</p>
+                        <p className="text-[13px] leading-relaxed text-ink whitespace-pre-line break-words">{r.note}</p>
+                      </div>
+                    )}
+                  </div>
                   <p className="text-xs text-ink-soft">Penanggung jawab: <span className="font-semibold text-ink">{r.handler}</span></p>
-                  <p className="text-[13px] leading-relaxed text-ink whitespace-pre-line">{r.body}</p>
-                  {r.note && (
-                    <div className="bg-neutral-tint rounded-xl px-3 py-2.5">
-                      <p className="text-xs font-bold text-ink-soft mb-0.5">Catatan pelapor</p>
-                      <p className="text-[13px] leading-relaxed text-ink whitespace-pre-line">{r.note}</p>
-                    </div>
-                  )}
                   {/* key ikut status/tanggapan tersimpan → isian editor kembali ke data terbaru setelah disimpan. */}
                   <FollowUp key={`${r.id}:${r.status}:${r.respondedAt ?? ''}`} report={r} />
                 </article>

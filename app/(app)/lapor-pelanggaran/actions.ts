@@ -12,7 +12,7 @@ import {
 
 /**
  * LAPORKAN PELANGGARAN (tabel `outside_mapping_notes`, migrasi 0054 + 0058 + 0061 + 0062; dulu "Catatan di Luar Pemetaan") —
- * pegawai melaporkan kejadian kepada HRD tentang rekan: rekan + tanggal kejadian + kategori (nama aspek budaya kerja
+ * pegawai melaporkan kejadian tentang rekan kepada atasan rekan itu & Direksi (0074): rekan + tanggal kejadian + kategori (nama aspek budaya kerja
  * atau "Lainnya") + isi laporan (≥ 20 karakter) + catatan opsional. Tanpa rating.
  *
  * LEPAS DARI 360° (0061, pemilik 2026-11-16): gerbang = periode aktif + saklar Laporkan Pelanggaran periode itu
@@ -23,8 +23,8 @@ import {
  * jadi tak pernah masuk Skor 360°, Progress 360, Kepatuhan, potongan keterlambatan, atau angka "x dari y".
  *
  * ANONIM TERSEMBUNYI (0062, pemilik 2026-11-16): id pengirim TIDAK ditulis ke tabel. Yang ditulis hanya penanda
- * `reporter_ref` = HMAC(kunci rahasia server, id) agar pelapor bisa melihat "Laporan Saya" & tanggapan HRD; penanda tak
- * pernah keluar ke HRD/Direksi. Identitas & penanda tidak ke Log Aktivitas, console, pesan error, atau notifikasi;
+ * `reporter_ref` = HMAC(kunci rahasia server, id) agar pelapor bisa melihat "Laporan Saya" & tanggapannya; penanda tak
+ * pernah keluar ke pembaca laporan. Identitas & penanda tidak ke Log Aktivitas, console, pesan error, atau notifikasi;
  * tetap tanpa waktu kirim. `incident_date` = tanggal KEJADIAN yang diisi pelapor, bukan waktu kirim. Insert lewat service_role
  * karena tabel tanpa policy (RLS tertutup untuk anon/authenticated).
  */
@@ -88,7 +88,7 @@ export async function submitOutsideNote(
   if (target.is_external) return { ok: false, error: 'Pegawai eksternal tidak dapat dipilih' };
 
   // Rekan di daftar penilaian pelapor SENGAJA boleh dilaporkan (pemilik 2026-11-16, membalik keputusan 2026-11-10):
-  // penilaian 360° = kinerja satu periode, laporan = satu kejadian untuk HRD. Mengecualikan rekan yang dinilai juga
+  // penilaian 360° = kinerja satu periode, laporan = satu kejadian. Mengecualikan rekan yang dinilai juga
   // membocorkan petunjuk "pelapor bukan penilai rekan ini" — jangan pasang lagi pengecualian berdasarkan mappings.
 
   // Kategori budaya kerja = nama aspek dari daftar baku (tak terikat ke aspek periode aktif).
@@ -103,12 +103,14 @@ export async function submitOutsideNote(
   const admin = createAdminClient();
   const row = { period_id: ap.id, target_id: targetId, incident_date: incidentDate, body, note: note || null };
   const ref = reporterRef(user.id);
-  const insert0061 = () => admin.from('outside_mapping_notes').insert({ ...row, aspect_id: null, category: categoryName, is_other: isOther });
-  let { error } = ref
-    ? await admin.from('outside_mapping_notes').insert({ ...row, aspect_id: null, category: categoryName, is_other: isOther, reporter_ref: ref })
-    : await insert0061();
-  // Kolom penanda (0062) belum ada → kirim tanpa penanda (laporan tetap masuk; tak tampil di Laporan Saya).
-  if (error && columnMissing(error) && /reporter_ref/i.test(error.message ?? '')) ({ error } = await insert0061());
+  // for_leader (0074): laporan yang pelapornya sudah tahu dibaca atasan rekan itu. Bukan penanda pelapor.
+  const extra: { for_leader?: boolean; reporter_ref?: string } = { for_leader: true, ...(ref ? { reporter_ref: ref } : {}) };
+  const insert = () => admin.from('outside_mapping_notes').insert({ ...row, aspect_id: null, category: categoryName, is_other: isOther, ...extra });
+  let { error } = await insert();
+  // Kolom belum ada → kirim tanpa kolom itu: tanpa for_leader laporan hanya dibaca Direksi; tanpa penanda tak tampil di Laporan Saya.
+  for (const col of ['for_leader', 'reporter_ref'] as const) {
+    if (error && columnMissing(error) && (error.message ?? '').includes(col)) { delete extra[col]; ({ error } = await insert()); }
+  }
   // Kolom kategori (0061) belum ada → cara lama: rujukan aspek periode laporan dengan nama yang sama.
   if (error && columnMissing(error) && /category/i.test(error.message ?? '')) {
     let aspectId: string | null = null;

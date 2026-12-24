@@ -8,7 +8,7 @@ import { TABLE_HEAD } from '@/components/infarm-ui';
  * Anonim: TIDAK menampilkan nama/identitas penilai. Per aspek → per indikator, tabel pasangan
  * Rating | Komentar per penilai (urut rating) untuk kalibrasi. Esai dikelompokkan per pertanyaan.
  * Laporan pelanggaran (dulu Catatan di Luar Pemetaan) TIDAK tampil di sini sejak 2026-11-10 — pindah ke
- * halaman HRD "Laporan Pelanggaran".
+ * halaman "Laporan Pelanggaran".
  */
 const sortEntries = (xs: RawEntry[]) =>
   [...xs].sort((a, b) => (a.rating ?? 99) - (b.rating ?? 99)); // tanpa rating → paling bawah

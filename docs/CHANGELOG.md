@@ -8,6 +8,17 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD
+- Keputusan pemilik: laporan masuk ke atasan langsung pegawai yang dilaporkan. Pegawai berkoordinator → koordinatornya, pegawai tanpa
+  koordinator → SPV-nya, koordinator → SPV-nya, SPV → Direksi. SPV ikut membaca laporan pegawai berkoordinator tanpa bisa mengubah.
+- Atasan mendapat menu **Laporan Pelanggaran Tim** untuk mengisi status dan tanggapan. Direksi melihat semua laporan beserta
+  penanggung jawab dan statusnya (belum ditangani, sedang ditindaklanjuti, selesai).
+- HRD tidak lagi bisa membaca: halamannya ditutup dan lembar Laporan Pelanggaran di Ekspor Dataset dihapus. HRD tetap membuka dan
+  menutup pengiriman laporan di Kelola Periode.
+- Laporan lama tidak dibuka ke atasan karena pelapornya dulu dijanjikan "hanya HRD". Laporan itu dilanjutkan Direksi. Laporan
+  tentang pegawai yang tidak punya atasan aktif juga masuk ke Direksi.
+- Teks kerahasiaan di formulir diganti: menyebut siapa pembacanya dan mengingatkan agar tidak menulis hal yang menunjukkan pelapor.
+
 ### 2026-12-24 — Masuk dengan Google
 - Halaman login mendapat pilihan **Masuk dengan Google** di atas cara masuk yang sekarang (keputusan pemilik: masa transisi, dua-duanya
   bisa dipakai). Keduanya membuka akun yang sama, jadi data dan hak akses tidak berubah.

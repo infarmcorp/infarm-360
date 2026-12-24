@@ -1,57 +1,56 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
-import { Flag, Hourglass, Info, Users } from 'lucide-react';
+import { CircleCheck, Flag, Hourglass, Inbox } from 'lucide-react';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { fetchAllByIds } from '@/lib/supabase/paginate';
 import { CARD, Note, PageTitle, StatCard, pillCls } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
-import { loadViolationReports, loadViolationCategories, sortViolations, violationPageAllowed, violationCategoryLabel, OTHER_CATEGORY_LABEL } from '@/lib/outside-notes';
+import { loadViolationCategories, sortViolations, violationCategoryLabel, OTHER_CATEGORY_LABEL } from '@/lib/outside-notes';
+import { loadVisibleViolations, violationPageAllowed, type ViolationHandler } from '@/lib/violation-access';
 import { ViolationBoard, type BoardPerson } from './violation-board';
 
+const KIND_LABEL: Record<ViolationHandler['kind'], string> = { coordinator: 'Koordinator', spv: 'SPV', direksi: 'Direksi' };
+
 /**
- * LAPORAN PELANGGARAN (HRD) — pemantauan laporan pegawai tentang rekan (tabel catatan 0054 + 0058 + 0061).
- *
- * Akses (`violationPageAllowed`): HRD berbagian Review & Finalisasi di Mode Admin, atau Direksi (semua laporan, hanya
- * baca; keputusan pemilik 2026-11-11). Tidak masuk katalog grant halaman. Tautan Ekspor hanya untuk HRD.
- * Anonim: tabel tak menyimpan pelapor maupun waktu kirim; halaman hanya menampilkan pegawai yang DILAPORKAN dan
- * isian pelapor (tanggal kejadian, kategori, laporan, catatan), satu kartu per laporan. Urutan = tanggal kejadian
- * terbaru, lalu abjad isi (`sortViolations`) — bukan id/urutan masuk. Termasuk laporan tentang HRD sendiri.
- * Baca via service_role (tabel tanpa policy) SETELAH gerbang di bawah.
+ * LAPORAN PELANGGARAN — halaman atasan (koordinator / SPV / HRD Mode SPV: laporan tentang timnya) dan Direksi (semua
+ * laporan + sudah ditangani atau belum). HRD Mode Admin tidak punya akses (pemilik 2026-12-24). Siapa melihat dan
+ * menindaklanjuti apa = lib/violation-access.ts; laporan di luar haknya dibuang di server.
+ * Anonim: tanpa pelapor & waktu kirim. Urutan = tanggal kejadian terbaru, lalu abjad isi (`sortViolations`).
  */
 export default async function LaporanPelanggaranPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
-  const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, hrd_sections').eq('id', user.id).maybeSingle();
+  const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, is_coordinator').eq('id', user.id).maybeSingle();
   const hrdMode = (await cookies()).get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
-  if (!violationPageAllowed(me, hrdMode)) {
-    return <Shell><p className="text-[13px] text-ink-soft">Halaman ini untuk Direksi dan HRD di Mode Admin dengan akses Review &amp; Finalisasi.</p></Shell>;
+  if (!me || !violationPageAllowed(me, hrdMode)) {
+    return <Shell><p className="text-[13px] text-ink-soft">Halaman ini untuk Koordinator, SPV, dan Direksi. Laporan ditangani atasan langsung pegawai yang dilaporkan.</p></Shell>;
   }
-  const isDireksi = me?.role === 'direksi';
+  const isDireksi = me.role === 'direksi';
 
   const admin = createAdminClient();
+  const db = admin as unknown as Parameters<typeof loadVisibleViolations>[0];
   const { period: periodParam } = await searchParams;
   const { data: periodRows } = await admin.from('periods').select('id, label, status, start_date').order('start_date', { ascending: false });
   const periods = periodRows ?? [];
   const sel = periods.find((p) => p.id === periodParam) ?? periods.find((p) => p.status === 'active') ?? periods[0];
   if (!sel) return <Shell><p className="text-[13px] text-ink-soft">Belum ada periode.</p></Shell>;
 
-  const reports = sortViolations(await loadViolationReports(admin as unknown as Parameters<typeof loadViolationReports>[0], sel.id));
-  const targetIds = [...new Set(reports.map((r) => r.target_id))];
-  const [emps, { data: aspects }, baseCategories] = await Promise.all([
-    targetIds.length
-      ? fetchAllByIds<{ id: string; name: string; dept: string; is_active: boolean }>(targetIds, (chunk, from, to) =>
-        admin.from('employees').select('id, name, dept, is_active').in('id', chunk).order('id').range(from, to))
-      : Promise.resolve([]),
+  const [{ reports: all, people: empById }, { data: aspects }, baseCategories] = await Promise.all([
+    loadVisibleViolations(db, { ...me, id: user.id }),
     admin.from('culture_aspects').select('id, name, order_idx').eq('period_id', sel.id).order('order_idx'),
-    loadViolationCategories(admin as unknown as Parameters<typeof loadViolationCategories>[0]),
+    loadViolationCategories(db),
   ]);
-  const empById = new Map(emps.map((e) => [e.id, e]));
+  // Laporan belum selesai di tiap periode, agar yang tertinggal di periode lama tidak terlewat.
+  const openByPeriod = new Map<string, number>();
+  all.filter((r) => r.status !== 'done').forEach((r) => openByPeriod.set(r.period_id, (openByPeriod.get(r.period_id) ?? 0) + 1));
+  const reports = sortViolations(all.filter((r) => r.period_id === sel.id));
   const aspectName = new Map((aspects ?? []).map((a) => [a.id, a.name]));
+  const handlerLabel = (h: ViolationHandler) =>
+    h.ids.length ? `${h.ids.map((id) => empById.get(id)?.name ?? '—').join(', ')} (${KIND_LABEL[h.kind]})` : KIND_LABEL[h.kind];
 
   const byTarget = new Map<string, BoardPerson>();
-  reports.forEach((r, i) => {
+  for (const r of reports) {
     const e = empById.get(r.target_id);
     let p = byTarget.get(r.target_id);
     if (!p) {
@@ -59,7 +58,6 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
       byTarget.set(r.target_id, p);
     }
     p.reports.push({
-      key: r.id || String(i),
       id: r.id,
       status: r.status,
       response: r.hrd_response,
@@ -69,23 +67,26 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
       isOther: r.is_other,
       body: r.body,
       note: r.note,
+      handler: handlerLabel(r.handler),
+      canEdit: r.access === 'handle',
     });
-  });
-  const people = [...byTarget.values()]
-    .sort((a, b) => b.reports.length - a.reports.length || a.name.localeCompare(b.name, 'id'));
+  }
+  const people = [...byTarget.values()];
   // Filter kategori: nama aspek baku + kategori yang muncul di laporan periode ini (laporan lama / nama lama), lalu Lainnya.
   const categories = [...new Set([
     ...baseCategories,
     ...(aspects ?? []).map((a) => a.name),
     ...people.flatMap((p) => p.reports.filter((r) => !r.isOther).map((r) => r.category)),
   ])].filter((c) => c !== '—' && c !== OTHER_CATEGORY_LABEL).concat(OTHER_CATEGORY_LABEL);
-  const otherCount = reports.filter((r) => r.is_other).length;
-  const openCount = reports.filter((r) => r.status !== 'done').length;
+  const count = (s: (typeof reports)[number]['status']) => String(reports.filter((r) => r.status === s).length);
 
   return (
     <Shell>
-      <PageTitle title="Laporan Pelanggaran">
-        Laporan pegawai tentang rekan kerja. Pelapor tidak ditampilkan dan waktu kirim tidak disimpan.
+      <PageTitle title={isDireksi ? 'Laporan Pelanggaran' : 'Laporan Pelanggaran Tim'}>
+        {isDireksi
+          ? 'Semua laporan pegawai tentang rekan kerja dan tindak lanjut atasannya.'
+          : 'Laporan pegawai tentang anggota tim Anda.'}
+        {' '}Pelapor tidak ditampilkan dan waktu kirim tidak disimpan.
       </PageTitle>
 
       <div className="space-y-4">
@@ -94,7 +95,7 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
             <span className="text-[13px] font-semibold text-ink-soft mr-1">Periode:</span>
             {periods.map((p) => (
               <Link key={p.id} prefetch={false} href={`/admin/pelanggaran?period=${p.id}`} className={`${pillCls(p.id === sel.id)} shrink-0`}>
-                {p.label}
+                {p.label}{openByPeriod.get(p.id) ? ` · ${openByPeriod.get(p.id)} belum selesai` : ''}
               </Link>
             ))}
           </div>
@@ -102,29 +103,23 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard item={{ icon: Flag, tone: 'brand', value: String(reports.length), label: 'Total laporan' }} />
-          <StatCard item={{ icon: Users, tone: 'danger', value: String(people.length), label: 'Pegawai terlapor' }} />
-          <StatCard item={{ icon: Info, tone: 'soil', value: String(otherCount), label: `Kategori ${OTHER_CATEGORY_LABEL}` }} />
-          <StatCard item={{ icon: Hourglass, tone: 'warn', value: String(openCount), label: 'Belum selesai' }} />
+          <StatCard item={{ icon: Inbox, tone: 'danger', value: count('received'), label: 'Belum ditangani' }} />
+          <StatCard item={{ icon: Hourglass, tone: 'warn', value: count('in_progress'), label: 'Sedang ditindaklanjuti' }} />
+          <StatCard item={{ icon: CircleCheck, tone: 'neutral', value: count('done'), label: 'Selesai' }} />
         </div>
 
         {people.length === 0 ? (
           <div className={CARD}><p className="text-[13px] text-ink-soft">Belum ada laporan di {sel.label}.</p></div>
         ) : (
-          <ViolationBoard people={people} categories={categories} canEdit={!isDireksi} selfId={user.id} />
+          <ViolationBoard people={people} categories={categories} />
         )}
 
         <Note>
-          Laporan tidak memengaruhi skor dan tidak tampil di laporan pegawai. Status dan tanggapan untuk pelapor dibaca
-          pelapor di menu Laporkan Pelanggaran → Laporan Saya; tulis tanggapan seperlunya (pelapor bisa menunjukkannya ke orang
-          lain). Laporan lama tanpa tanggal kejadian
-          ditandai &quot;—&quot;.
-          {!isDireksi && (
-            <>
-              {' '}Unduh semua laporan:{' '}
-              <Link prefetch={false} href="/admin/ekspor" className="font-semibold text-brand-ink hover:underline">Ekspor Dataset</Link>
-              {' '}→ Bahan Laporan per Pegawai, lembar Laporan Pelanggaran.
-            </>
-          )}
+          Laporan tidak memengaruhi skor. Status dan tanggapan dibaca pelapor di menu Laporkan Pelanggaran → Laporan Saya;
+          tulis seperlunya karena pelapor bisa menunjukkannya ke orang lain.
+          {isDireksi
+            ? ' Laporan tentang SPV, pegawai tanpa atasan aktif, dan laporan yang masuk sebelum perubahan alur ditindaklanjuti Direksi.'
+            : ' Jaga kerahasiaan isi laporan dan jangan mencari tahu siapa pelapornya. Direksi melihat semua laporan beserta statusnya.'}
         </Note>
       </div>
     </Shell>

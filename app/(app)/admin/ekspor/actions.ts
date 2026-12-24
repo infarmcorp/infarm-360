@@ -7,7 +7,6 @@ import { finalScoreOf, kpiAvgOf, displayedFinalOf, playerClassOf, playerLabelOf,
 import { classOf, avg, weightedScore360, effectiveModel, type Groups360, type Model360 } from '@/lib/score360';
 import type { RelationKind, WeightValues } from '@/lib/database.types';
 import { cookies } from 'next/headers';
-import { loadViolationReports, sortViolations, violationCategoryLabel, VIOLATION_STATUS_LABEL } from '@/lib/outside-notes';
 import { tableMissing } from '@/lib/report-folder';
 import { formatDateTimeWib } from '@/lib/datetime';
 import { SUMMARY_KIND_LABEL } from '@/lib/import/summaries';
@@ -822,8 +821,7 @@ function periodRangeLabel(label: string, start: string, end: string): string {
  *                      skor tiap aspek budaya, masing-masing + kategori (perfLabelOf, pita PDF).
  *  2. Komentar Aspek — raw komentar per aspek × indikator (rating + komentar + kelas penilai).
  *  3. Komentar Esai  — raw jawaban umpan balik kualitatif per pertanyaan.
- *  4. Laporan Pelanggaran (0054 + 0058) — tanggal kejadian, kategori, laporan, catatan; tanpa pelapor/relasi/waktu
- *     kirim. Hanya bila pengekspor di Mode Admin (aturan baca laporan).
+ * Laporan pelanggaran TIDAK diekspor: HRD tak lagi membacanya (pemilik 2026-12-24).
  * ANONIM penilai (hanya kelas relasi, tanpa nama); penilaian Self DIKECUALIKAN dari lembar 2–3
  * (selaras raw feedback di Laporan). Angka lembar 1 memakai ekspor resmi yang sama (exportRekap,
  * exportAspectScores) agar identik dengan Rekap/Rekap Aspek.
@@ -963,40 +961,12 @@ async function exportReportMaterialsImpl(periodId?: string | null): Promise<Conf
   komentar.sort(cmp);
   esai.sort(cmp);
 
-  // ── Lembar 4: Laporan Pelanggaran (0054 + 0058 + 0061; dulu Catatan di Luar Pemetaan) — hanya HRD di Mode Admin.
-  // Isian pelapor (tanggal kejadian, kategori, laporan, catatan) + tindak lanjut HRD (status, tanggapan; 0062) — TANPA
-  // pelapor/penanda pelapor/relasi/waktu kirim. Urut periode → pegawai → tanggal kejadian terbaru → abjad isi (sortViolations + sort stabil).
-  const jar = await cookies();
-  const catatan: Sorted[] = [];
-  const withNotes = jar.get('hrd_mode')?.value === 'admin';
-  if (withNotes) {
-    const aspectNameById = new Map([...aspectMeta].map(([id, m]) => [id, m.name] as const));
-    const reports = sortViolations(await loadViolationReports(admin as unknown as Parameters<typeof loadViolationReports>[0], periodId));
-    for (const n of reports) {
-      const h = head(n);
-      catatan.push({
-        key: [h.periode, h.nama],
-        row: {
-          ...h,
-          tanggal_kejadian: n.incident_date ?? '',
-          kategori: (() => { const k = violationCategoryLabel(n, aspectNameById); return k === '—' ? '' : k; })(),
-          laporan: n.body,
-          catatan: n.note ?? '',
-          status: VIOLATION_STATUS_LABEL[n.status],
-          tanggapan_hrd: n.hrd_response ?? '',
-        },
-      });
-    }
-    catatan.sort(cmp);
-  }
-
   return {
     ok: true,
     sheets: [
       { name: 'Skor', rows: skor },
       { name: 'Komentar Aspek', rows: komentar.map((k) => k.row) },
       { name: 'Komentar Esai', rows: esai.map((k) => k.row) },
-      ...(withNotes ? [{ name: 'Laporan Pelanggaran', rows: catatan.map((k) => k.row) }] : []),
     ],
   };
 }

@@ -346,7 +346,7 @@ export default async function LaporanDetailPage({
   // jadi tak boleh ikut terkirim ke browser. Komentar mentah ANONIM tetap (HRD meringkas, termasuk laporannya sendiri).
   const loadedFull = await loadReport(supabase, employeeId, ap);
   // Laporan pelanggaran (dulu Catatan di Luar Pemetaan) TIDAK dimuat di sini sejak 2026-11-10 — pindah ke
-  // halaman HRD "Laporan Pelanggaran" (admin/pelanggaran).
+  // halaman "Laporan Pelanggaran" (admin/pelanggaran).
   const data = loadedFull ? withoutNamedFeedback(loadedFull) : null;
   if (!data) {
     return <Shell><p className={MSG}>Data tidak ditemukan atau di luar lingkup akses Anda.</p></Shell>;

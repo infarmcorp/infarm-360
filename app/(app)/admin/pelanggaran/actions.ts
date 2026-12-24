@@ -4,19 +4,19 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { logHrdAction } from '@/lib/audit/log';
+import { logAuditAsService } from '@/lib/audit/log';
 import {
-  violationPageAllowed, loadViolationTarget, saveViolationFollowUp,
-  VIOLATION_STATUSES, VIOLATION_STATUS_LABEL, VIOLATION_RESPONSE_MAX,
+  loadViolationTarget, saveViolationFollowUp, VIOLATION_STATUSES, VIOLATION_STATUS_LABEL, VIOLATION_RESPONSE_MAX,
 } from '@/lib/outside-notes';
+import { violationAccessFor, violationPageAllowed, type ViolationAccess } from '@/lib/violation-access';
 
 /**
- * Tindak lanjut Laporan Pelanggaran (migrasi 0062, pemilik 2026-11-16): HRD mengubah status (Diterima → Sedang
- * ditindaklanjuti → Selesai) dan menulis tanggapan satu arah yang dibaca pelapor di "Laporan Saya".
+ * Tindak lanjut Laporan Pelanggaran (0062; penanggung jawab diubah pemilik 2026-12-24, 0074): status (Diterima → Sedang
+ * ditindaklanjuti → Selesai) + tanggapan satu arah yang dibaca pelapor di "Laporan Saya".
  *
- * Penulis = HRD Mode Admin berbagian Tinjauan & Finalisasi (gerbang halaman tanpa Direksi — Direksi hanya baca).
- * Laporan tentang diri sendiri ditolak (benturan kepentingan; HRD lain yang menindaklanjuti). Log Aktivitas mencatat
- * pelaku HRD + status saja — tanpa isi tanggapan, tanpa nama pegawai terlapor, dan tentu tanpa pelapor.
+ * Penulis = penanggung jawab laporan (koordinator / SPV / Direksi, lib/violation-access.ts), dihitung ulang di sini; SPV
+ * dari pegawai berkoordinator & Direksi atas laporan yang ditangani atasan hanya membaca. HRD Mode Admin ditolak. Log
+ * Aktivitas dibaca HRD: hanya pelaku + status, tanpa isi tanggapan, tanpa nama terlapor, tanpa pelapor.
  */
 type Result = { ok: true } | { ok: false; error: string };
 
@@ -34,26 +34,32 @@ export async function setViolationFollowUp(rawId: string, rawStatus: string, raw
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
-  const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, hrd_sections').eq('id', user.id).maybeSingle();
+  const { data: me } = await supabase.from('employees').select('name, role, is_hrd_admin, is_coordinator').eq('id', user.id).maybeSingle();
   const hrdMode = (await cookies()).get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
-  if (!me || me.role === 'direksi' || !violationPageAllowed(me, hrdMode)) {
-    return { ok: false, error: 'Hanya HRD di Mode Admin yang dapat menindaklanjuti laporan' };
-  }
+  if (!me || !violationPageAllowed(me, hrdMode)) return { ok: false, error: 'Anda tidak berwenang menindaklanjuti laporan' };
 
   const admin = createAdminClient();
-  const target = await loadViolationTarget(admin as unknown as Parameters<typeof loadViolationTarget>[0], id);
-  if (!target) return { ok: false, error: 'Laporan tidak ditemukan' };
-  if (target === user.id) return { ok: false, error: 'Laporan tentang diri Anda ditindaklanjuti HRD lain' };
+  const db = admin as unknown as Parameters<typeof loadViolationTarget>[0];
+  let access: ViolationAccess;
+  try {
+    const report = await loadViolationTarget(db, id);
+    access = report ? await violationAccessFor(db, { ...me, id: user.id }, report) : null;
+  } catch {
+    return { ok: false, error: 'Gagal membaca laporan, coba lagi' };
+  }
+  // Di luar lingkup = jawaban yang sama dengan "tidak ada", agar keberadaan laporan tak terbaca.
+  if (!access) return { ok: false, error: 'Laporan tidak ditemukan' };
+  if (access !== 'handle') return { ok: false, error: 'Laporan ini ditindaklanjuti atasan langsung pegawai tersebut' };
 
-  const res = await saveViolationFollowUp(admin as unknown as Parameters<typeof saveViolationFollowUp>[0], id, status, response || null);
+  const res = await saveViolationFollowUp(db, id, status, response || null);
   if (!res.ok) {
     return { ok: false, error: res.missing ? 'Fitur tindak lanjut belum aktif. Hubungi admin aplikasi.' : 'Gagal menyimpan tindak lanjut, coba lagi' };
   }
-  await logHrdAction({
+  await logAuditAsService({
     action: 'violation.followUp', category: 'laporan',
     summary: `Memperbarui tindak lanjut sebuah laporan pelanggaran (status: ${VIOLATION_STATUS_LABEL[status]})`,
     targetType: 'violation_report', targetId: id, targetLabel: null, meta: { status },
-  });
+  }, { id: user.id, name: me.name });
   revalidatePath('/admin/pelanggaran');
   return { ok: true };
 }

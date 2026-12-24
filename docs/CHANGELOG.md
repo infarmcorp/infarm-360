@@ -8,6 +8,10 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-24 — Direksi bisa dilaporkan
+- Keputusan pemilik: Direksi bisa dipilih di Laporkan Pelanggaran, dan laporannya dibaca serta ditindaklanjuti Direksi sendiri.
+- Saat pelapor memilih Direksi, teks kerahasiaan di formulir memberi tahu hal itu sebelum laporan dikirim.
+
 ### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD (di `dev`, belum dirilis)
 - Keputusan pemilik: laporan masuk ke atasan langsung pegawai yang dilaporkan. Pegawai berkoordinator → koordinatornya, pegawai tanpa
   koordinator → SPV-nya, koordinator → SPV-nya, SPV → Direksi. SPV ikut membaca laporan pegawai berkoordinator tanpa bisa mengubah.

@@ -136,7 +136,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   - **Ditangani atasan, bukan HRD** (0074, pemilik 2026-12-24): aturan tunggal `lib/violation-access.ts` (satu-satunya pemanggil
     `loadViolationReports`, urutan atasan = `resolveSupervisor`): koordinator menangani, SPV-nya **hanya baca** · tanpa koordinator → SPV
     (= HRD Mode SPV) · SPV/pemimpin tim & pegawai tanpa atasan aktif → Direksi · Direksi membaca semua. **HRD Mode Admin tidak punya
-    akses** (halaman, aksi, ekspor) — jangan dibuka lagi tanpa permintaan. Terlapor tak pernah melihat laporannya. Laporan sebelum
+    akses** (halaman, aksi, ekspor) — jangan dibuka lagi tanpa permintaan. Terlapor tak melihat laporannya, **kecuali Direksi**
+    (boleh dilaporkan, dibuka Direksi sendiri — keputusan pemilik; teks pop-up memberi tahu pelapor, jangan dihilangkan). Laporan sebelum
     0074 (`for_leader=false`, pelapornya dijanjikan "hanya HRD") hanya Direksi — jangan dibuka ke atasan.
   - **Tindak lanjut** (0062): status Diterima → Sedang ditindaklanjuti → Selesai + tanggapan satu arah (`setViolationFollowUp`), hanya
     penanggung jawab, haknya dihitung ulang saat menyimpan; Log Aktivitas tanpa isi tanggapan & tanpa nama terlapor. Tanpa notifikasi

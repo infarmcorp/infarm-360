@@ -12,7 +12,8 @@ type SB = Awaited<ReturnType<typeof createClient>>;
  *  - punya koordinator → koordinatornya menangani, SPV-nya hanya membaca;
  *  - hanya punya SPV (termasuk koordinator) → SPV-nya; HRD Mode-SPV sama dengan SPV (paritas);
  *  - SPV / pemimpin tim, tanpa atasan aktif, dan laporan sebelum 0074 → Direksi;
- *  - Direksi membaca semuanya. HRD Mode Admin tidak punya akses. Orang yang dilaporkan tak pernah melihat laporannya.
+ *  - Direksi membaca semuanya. HRD Mode Admin tidak punya akses. Orang yang dilaporkan tak melihat laporannya,
+ *    KECUALI Direksi (tak ada atasannya; pemilik 2026-12-24: dibuka Direksi sendiri, pelapor diberi tahu di formulir).
  * Urutan atasan = `resolveSupervisor` (Rencana Pengembangan), dihitung dari tim terkini.
  */
 export type ViolationHandler = { kind: 'coordinator' | 'spv' | 'direksi'; ids: string[]; viewerIds: string[] };
@@ -51,8 +52,8 @@ export function violationHandler(
 
 /** Hak satu pengguna atas satu laporan. Pemanggil sudah lolos `violationPageAllowed`. */
 export function violationAccess(h: ViolationHandler, actor: ViolationActor, targetId: string): ViolationAccess {
-  if (actor.id === targetId) return null;
   if (actor.role === 'direksi') return h.kind === 'direksi' ? 'handle' : 'view';
+  if (actor.id === targetId) return null;
   if (h.ids.includes(actor.id)) return 'handle';
   return h.viewerIds.includes(actor.id) ? 'view' : null;
 }

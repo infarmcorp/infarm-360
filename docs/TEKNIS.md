@@ -447,14 +447,15 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 - **Tulis** `submitOutsideNote(target, kategori, tanggal, isi, catatan)` (`lapor-pelanggaran/actions.ts`): Zod
   (tanggal ISO valid & tidak setelah hari ini WIB, kategori = nama aspek atau `other`) → login → periode aktif +
   saklar terbuka (status 360°, formulir & tenggat tidak dicek) → pengirim bukan eksternal → target bukan diri/
-  Direksi/eksternal/nonaktif (rekan di `mappings` pelapor **boleh**, pemetaan tak dibaca — pemilik 2026-11-16) → kategori
+  eksternal/nonaktif (Direksi **boleh**, pemilik 2026-12-24; rekan di `mappings` pelapor **boleh**, pemetaan tak dibaca — pemilik 2026-11-16) → kategori
   cocok dengan daftar (dilewati bila Lainnya) → insert service_role. Kolom 0058 belum ada → pesan "sedang diperbarui"
   (tidak menyimpan tanpa tanggal). Identitas
   pengirim **hanya** untuk validasi: tak ditulis ke tabel, `hrd_audit_log`, `console`, pesan error, atau notifikasi.
 - **Baca & tindak lanjut (0074, pemilik 2026-12-24 — menggantikan HRD Mode Admin):** aturan tunggal di `lib/violation-access.ts`,
   satu-satunya pemanggil `loadViolationReports`. Penanggung jawab = `resolveSupervisor` (tim terkini): koordinator (SPV-nya `view`)
   → SPV / HRD Mode SPV → Direksi untuk SPV/pemimpin tim, pegawai tanpa atasan aktif, atau atasan yang tak bisa membuka
-  halamannya (`canLead`). Direksi membaca semua (`handle` hanya bila ia penanggung jawab). Terlapor tak melihat laporannya.
+  halamannya (`canLead`). Direksi membaca semua (`handle` hanya bila ia penanggung jawab). Terlapor tak melihat laporannya, kecuali Direksi (tak ada
+  atasannya: dibaca & ditindaklanjuti sendiri; formulir memberi tahu pelapor saat Direksi dipilih).
   HRD Mode Admin ditolak di halaman & aksi. `for_leader=false` (sebelum 0074; pelapor dijanjikan "hanya HRD") → hanya
   Direksi. Halaman `admin/pelanggaran` memakai `loadVisibleViolations` (disaring di server), urut `sortViolations`; menu Supervisor,
   Koordinator, Direksi. Ekspor lembar "Laporan Pelanggaran" dicabut. Kolom 0074 belum ada → laporan dianggap lama (Direksi saja).

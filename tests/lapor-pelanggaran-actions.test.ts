@@ -129,7 +129,6 @@ describe('submitOutsideNote — kandidat (divalidasi ulang di server)', () => {
   });
 
   it.each([
-    ['Direksi', { role: 'direksi', is_external: false, is_active: true }, /Direksi/],
     ['pegawai eksternal', { role: 'employee', is_external: true, is_active: true }, /eksternal/],
     ['pegawai nonaktif', { role: 'employee', is_external: false, is_active: false }, /nonaktif/],
   ])('tolak target %s', async (_l, row, msg) => {
@@ -139,6 +138,12 @@ describe('submitOutsideNote — kandidat (divalidasi ulang di server)', () => {
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(msg);
     expect(admin.calls).toHaveLength(0);
+  });
+
+  it('TERIMA Direksi sebagai terlapor (pemilik 2026-12-24)', async () => {
+    svc(makeClient({ tables: { outside_mapping_notes: [{ data: null }] } }));
+    happy({ employees: [ME, { data: { id: TARGET, role: 'direksi', is_external: false, is_active: true } }] });
+    expect(await submitOutsideNote(TARGET, CAT, DATE, BODY, '')).toEqual({ ok: true });
   });
 
   it('tolak target tak dikenal', async () => {

@@ -15,9 +15,11 @@ import type { Database } from '@/lib/database.types';
  *
  * `/api/version` (cocok PERSIS) hanya mengembalikan id build (SHA commit repo publik) dan dicek
  * ActionGuard tiap 5 menit per tab — bila digate, tiap cek = 1 panggilan Auth Supabase (kuota log).
+ *
+ * `/privasi` (cocok PERSIS) = teks statis kebijakan privasi, dibuka Google & orang tanpa login.
  */
 const PUBLIC_PREFIXES = ['/login', '/auth', '/legacy', '/api/cron/'];
-const PUBLIC_EXACT = ['/', '/api/version'];
+const PUBLIC_EXACT = ['/', '/api/version', '/privasi'];
 
 export function isPublicPath(path: string): boolean {
   return PUBLIC_EXACT.includes(path) || PUBLIC_PREFIXES.some((p) => path.startsWith(p));

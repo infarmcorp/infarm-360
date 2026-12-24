@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { safeNext } from '@/lib/safe-next';
+import { afterLoginPath, safeNext } from '@/lib/safe-next';
+
+describe('afterLoginPath — tujuan setelah login', () => {
+  it('rute admin → gerbang (mode posisi asli); lainnya tetap; alamat luar ditolak', () => {
+    expect(afterLoginPath('/admin/dashboard')).toBe('/');
+    expect(afterLoginPath('/penilaian?x=1')).toBe('/penilaian?x=1');
+    expect(afterLoginPath('//evil.com')).toBe('/');
+    expect(afterLoginPath(undefined)).toBe('/');
+  });
+});
 
 describe('safeNext — cegah open redirect', () => {
   it('terima jalur internal', () => {

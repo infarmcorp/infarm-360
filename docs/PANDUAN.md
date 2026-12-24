@@ -172,7 +172,7 @@ penilaian 360°**: HRD membuka dan menutupnya sendiri, jadi laporan bisa dikirim
 ditutup atau periode itu tidak memakai penilaian 360°.
 1. Buka menu **Laporkan Pelanggaran**, lalu klik **Tulis Laporan**. Di bagian atas pop-up ada **Panduan** (jelaskan
    waktu, tempat, pihak yang terlibat, kronologi kejadian, dan dampaknya) dan penjelasan **Kerahasiaan**.
-2. **Rekan yang dilaporkan** (wajib): pegawai aktif, bukan Direksi, bukan penilai eksternal, dan bukan Anda sendiri.
+2. **Rekan yang dilaporkan** (wajib): pegawai aktif, termasuk Direksi, bukan penilai eksternal, dan bukan Anda sendiri.
    Rekan yang ada di daftar penilaian Anda juga bisa dipilih. Penilaian kinerjanya tetap lewat form penilaian;
    laporan ini untuk kejadian pelanggaran.
 3. **Laporan Anda** (wajib): minimal 20 karakter. Penghitung karakter ada di bawah kotak. Hanya teks, tanpa lampiran.
@@ -184,7 +184,8 @@ ditutup atau periode itu tidak memakai penilaian 360°.
 
 Yang perlu diketahui:
 - **Nama Anda tidak ditampilkan kepada siapa pun**, dan waktu kirimnya tidak disimpan. Laporan dibaca oleh atasan rekan
-  yang dilaporkan (koordinator dan SPV-nya) serta Direksi. Rekan yang dilaporkan tidak dapat melihatnya. Atasan mengenal
+  yang dilaporkan (koordinator dan SPV-nya) serta Direksi. Rekan yang dilaporkan tidak dapat melihatnya,
+  **kecuali Direksi**: laporan tentang Direksi dibaca dan ditindaklanjuti Direksi sendiri. Atasan mengenal
   timnya, jadi hindari menulis detail yang bisa menunjukkan siapa Anda.
 - Laporan **tanpa nilai** dan **tidak memengaruhi** Skor 360°, Skor Akhir, maupun hitungan "X dari Y" penilaian
   wajib Anda. Tidak ada potongan keterlambatan untuk fitur ini.
@@ -1142,7 +1143,7 @@ flowchart TD
   disimpan; laporan tanpa nilai dan tidak memengaruhi skor. Status dan tanggapannya terlihat di tab **Laporan Saya**. Laporan semacam ini **tidak** tampil di Laporan Kinerja Tim maupun Tinjauan Hasil Akhir.
 - **Laporan Pelanggaran** (Menu Direksi) — **semua** laporan yang masuk, per periode, beserta **penanggung jawab** dan statusnya:
   Belum ditangani, Sedang ditindaklanjuti, atau Selesai. Gunakan filter **Status** untuk mencari yang belum ditangani.
-  Direksi menindaklanjuti sendiri laporan tentang **SPV** dan pemimpin tim, laporan pegawai yang **tidak punya atasan aktif**, dan
+  Direksi menindaklanjuti sendiri laporan tentang **Direksi**, **SPV** dan pemimpin tim, laporan pegawai yang **tidak punya atasan aktif**, dan
   laporan yang masuk **sebelum alur ini berubah**. Laporan lain ditangani koordinator atau SPV; Direksi hanya membaca.
   Nama pelapor tidak pernah terlihat.
 - **Rencana Pengembangan** — Direksi adalah **atasan** rencana pengembangan para **SPV** dan HRD/pegawai yang

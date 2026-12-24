@@ -48,7 +48,7 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 
 ### Rilis & operasional
 - 🔑⬜ **Peran Manager** (2026-12-24, di `dev`):
-  - 🔑 jalankan perubahan database **0075** di staging, lalu uji dengan data contoh; production **sebelum** kodenya dirilis;
+  - perubahan database **0075** sudah di staging (2026-12-24) dan data contoh sudah diisi; 🔑 uji oleh pemilik, lalu jalankan 0075 di production **sebelum** kodenya dirilis;
   - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web saat rilis;
   - ⬜ saat rilis, tambahkan manager ke panduan Notion 2A–2F dan ambil ulang gambar layarnya.
 - 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24, di `dev`):

@@ -706,7 +706,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0072 | Keterangan "TIDAK DIPAKAI" pada kolom dorman `mcp_access.hrd_access`/`hrd_can_write` (hanya komentar kolom, tak menghapus). **Staging; production bersama 0067–0071** |
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). **Belum diterapkan** — staging lalu production, sebelum Google diaktifkan |
 | 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). **Belum diterapkan** — staging lalu production, **sebelum** kodenya dirilis |
-| 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). **Belum diterapkan** — staging lalu production, **sebelum** kodenya dirilis dan sebelum HRD memilih peran Manager |
+| 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). **Staging sudah (2026-12-24)**; production **sebelum** kodenya dirilis. Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
 
 ---
 

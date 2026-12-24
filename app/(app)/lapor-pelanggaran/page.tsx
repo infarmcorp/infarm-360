@@ -21,7 +21,7 @@ import { OutsideNoteButton } from './report-form';
  *    Kandidat = pegawai aktif selain diri, Direksi, dan eksternal — TERMASUK rekan di daftar penilaian pelapor
  *    (pemilik 2026-11-16: penilaian kinerja ≠ laporan kejadian); server menegakkan aturan yang sama.
  *  - Laporan Saya (0062): laporan milik pelapor, dicari lewat penanda tersembunyi `reporterRef(user.id)` di server,
- *    lengkap dengan status & tanggapan HRD. Selalu tersedia (tak bergantung saklar/periode). Penanda tak pernah
+ *    lengkap dengan status & tanggapan. Selalu tersedia (tak bergantung saklar/periode). Penanda tak pernah
  *    dikirim ke klien. Laporan sebelum 0062 tak punya penanda → tak tampil (diterima pemilik).
  * Penilai eksternal tak bisa mengirim (pemilik 2026-11-03).
  */
@@ -108,14 +108,14 @@ async function WriteTab({ userId, period }: { userId: string; period: Awaited<Re
         </div>
       </section>
       <Note>
-        Laporan tidak memengaruhi Skor 360° dan tidak bisa diubah atau dihapus setelah dikirim. Identitas Anda tidak
-        ditampilkan kepada HRD. Pantau tindak lanjutnya di tab <strong>Laporan Saya</strong>.
+        Laporan tidak memengaruhi Skor 360° dan tidak bisa diubah atau dihapus setelah dikirim. Nama Anda tidak
+        ditampilkan kepada pembaca laporan. Pantau tindak lanjutnya di tab <strong>Laporan Saya</strong>.
       </Note>
     </>
   );
 }
 
-/** Tab Laporan Saya: laporan milik pelapor + status & tanggapan HRD. */
+/** Tab Laporan Saya: laporan milik pelapor + status & tanggapan. */
 async function MineTab({ rows, active }: { rows: Awaited<ReturnType<typeof loadMyViolationReports>>; active: boolean }) {
   if (!active) {
     return (
@@ -126,7 +126,7 @@ async function MineTab({ rows, active }: { rows: Awaited<ReturnType<typeof loadM
   if (rows.length === 0) {
     return (
       <EmptyState icon={<Inbox className="w-6 h-6" />} title="Belum ada laporan"
-        description="Laporan yang Anda kirim akan tampil di sini beserta status dan tanggapan HRD." />
+        description="Laporan yang Anda kirim akan tampil di sini beserta status dan tanggapannya." />
     );
   }
   const admin = createAdminClient();
@@ -143,8 +143,8 @@ async function MineTab({ rows, active }: { rows: Awaited<ReturnType<typeof loadM
   return (
     <>
       <Note>
-        Hanya Anda yang melihat daftar ini. HRD tidak melihat siapa pengirim laporan. Status dan tanggapan diisi HRD
-        setelah laporan diperiksa.
+        Hanya Anda yang melihat daftar ini. Pembaca laporan tidak melihat siapa pengirimnya. Status dan tanggapan diisi
+        atasan rekan yang dilaporkan atau Direksi.
       </Note>
       {rows.map((r) => {
         const e = empById.get(r.target_id);
@@ -173,7 +173,7 @@ async function MineTab({ rows, active }: { rows: Awaited<ReturnType<typeof loadM
             )}
             <div className="border-t border-line-soft pt-2.5">
               <p className="flex items-center gap-1.5 text-xs font-bold text-ink-soft mb-1">
-                <MessageSquareReply className="w-3.5 h-3.5" aria-hidden /> Tanggapan HRD
+                <MessageSquareReply className="w-3.5 h-3.5" aria-hidden /> Tanggapan
                 {r.responded_at && <span className="font-normal font-mono">· {formatDateTimeWib(r.responded_at)}</span>}
               </p>
               <p className="text-[13px] leading-relaxed text-ink whitespace-pre-line">

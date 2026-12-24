@@ -9,19 +9,18 @@ import { makeClient } from './helpers/mock-supabase';
  * Laporkan Pelanggaran (tabel catatan 0054 + 0058; dulu Catatan di Luar Pemetaan) — sisi BACA & isolasi.
  *
  * Yang dikunci:
- *  1. Halaman Laporan Pelanggaran hanya untuk HRD berbagian Review & Finalisasi di Mode Admin, atau Direksi.
+ *  1. Hak baca/tindak lanjut (atasan & Direksi, 0074) → tests/violation-access.test.ts.
  *  2. Semua loader laporan (SPV, Koordinator, HRD Mode-SPV, Direksi, Tinjauan Hasil Akhir, grant Review, pegawai)
  *     tak pernah menyentuh tabel laporan — sejak 2026-11-10 laporan juga TIDAK lagi tampil di rincian komentar HRD.
  *  3. Pembacaan: isian pelapor saja (tanpa penulis/waktu kirim), cadangan bila kolom 0058 belum ada, urutan tampil
  *     = tanggal kejadian terbaru lalu abjad isi (bukan urutan masuk).
- *  4. Tabel hanya disentuh dua file; pembacanya hanya halaman Laporan Pelanggaran & ekspor Bahan Laporan.
+ *  4. Tabel hanya disentuh dua file; pembacanya hanya lib/violation-access.ts (penyaring per pembaca).
  */
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 
 import { createAdminClient } from '@/lib/supabase/server';
-import type { ActorRow } from '@/lib/auth/roles';
 import {
-  violationPageAllowed, loadViolationReports, sortViolations, loadViolationPeriod, loadViolationCategories, matchCategory,
+  loadViolationReports, sortViolations, loadViolationPeriod, loadViolationCategories, matchCategory,
   violationCategoryLabel, loadMyViolationReports, saveViolationFollowUp,
 } from '@/lib/outside-notes';
 import {
@@ -32,25 +31,6 @@ import { RawFeedback } from '@/app/(app)/laporan/raw-feedback';
 
 const mockAdmin = vi.mocked(createAdminClient);
 beforeEach(() => { vi.clearAllMocks(); });
-
-// ── 1. Gerbang halaman ─────────────────────────────────────────────────────────────────────────
-describe('violationPageAllowed — HRD (bagian Review & Finalisasi) di Mode Admin, atau Direksi', () => {
-  const cases: [string, ActorRow, 'admin' | 'spv', boolean][] = [
-    ['HRD Mode Admin', { role: 'hrd' }, 'admin', true],
-    ['pegawai ber-izin HRD Mode Admin', { role: 'employee', is_hrd_admin: true }, 'admin', true],
-    ['HRD Mode-SPV', { role: 'hrd' }, 'spv', false],
-    ['HRD tanpa bagian Laporan', { role: 'hrd', hrd_sections: ['pegawai'] }, 'admin', false],
-    ['HRD dengan bagian Laporan saja', { role: 'hrd', hrd_sections: ['laporan'] }, 'admin', true],
-    ['SPV', { role: 'spv' }, 'admin', false],
-    ['Koordinator', { role: 'employee', is_coordinator: true }, 'admin', false],
-    ['Direksi', { role: 'direksi' }, 'admin', true],
-    ['Direksi (cookie mode apa pun)', { role: 'direksi' }, 'spv', true],
-    ['pegawai biasa', { role: 'employee' }, 'admin', false],
-  ];
-  it.each(cases)('%s', (_l, actor, mode, expected) => {
-    expect(violationPageAllowed(actor, mode)).toBe(expected);
-  });
-});
 
 // ── Klien palsu permisif (service_role) untuk menjalankan loader penuh ────────────────────────
 type Call = { table: string; filters: unknown[][] };
@@ -142,24 +122,26 @@ describe('loadViolationReports', () => {
     const c = makeClient({ tables: { outside_mapping_notes: [{ data: [{ ...ROW, reporter_ref: 'f'.repeat(64) }] }] } });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = await loadViolationReports(c as any, 'p4');
-    expect(rows).toEqual([{ ...ROW, body: 'Isi laporan yang cukup panjang.', note: null, hrd_response: 'Sedang diperiksa.' }]);
+    expect(rows).toEqual([{ ...ROW, body: 'Isi laporan yang cukup panjang.', note: null, for_leader: false, hrd_response: 'Sedang diperiksa.' }]);
     expect(JSON.stringify(rows)).not.toContain('reporter_ref');
     expect(c.calls[0].filters).toEqual(expect.arrayContaining([['eq', 'period_id', 'p4']]));
   });
 
   it('kolom 0061 (kategori) belum ada → baca kolom 0058', async () => {
     const c = makeClient({ tables: { outside_mapping_notes: [
+      { error: { code: '42703', message: 'column outside_mapping_notes.for_leader does not exist' } },
       { error: { code: '42703', message: 'column outside_mapping_notes.status does not exist' } },
       { error: { code: '42703', message: 'column outside_mapping_notes.category does not exist' } },
       { data: [{ id: 'r2', period_id: 'p4', target_id: EMP, aspect_id: 'a1', is_other: false, incident_date: '2026-10-01', body: 'Laporan sebelum 0061.', note: null }] },
     ] } });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = await loadViolationReports(c as any, 'p4');
-    expect(rows).toEqual([{ id: 'r2', period_id: 'p4', target_id: EMP, aspect_id: 'a1', category: null, is_other: false, incident_date: '2026-10-01', body: 'Laporan sebelum 0061.', note: null, status: 'received', hrd_response: null, responded_at: null }]);
+    expect(rows).toEqual([{ id: 'r2', period_id: 'p4', target_id: EMP, aspect_id: 'a1', category: null, is_other: false, incident_date: '2026-10-01', body: 'Laporan sebelum 0061.', note: null, for_leader: false, status: 'received', hrd_response: null, responded_at: null }]);
   });
 
   it('kolom 0058 belum ada → baca kolom lama (tanpa tanggal/Lainnya/catatan)', async () => {
     const c = makeClient({ tables: { outside_mapping_notes: [
+      { error: { code: '42703', message: 'column outside_mapping_notes.for_leader does not exist' } },
       { error: { code: '42703', message: 'column outside_mapping_notes.status does not exist' } },
       { error: { code: '42703', message: 'column outside_mapping_notes.category does not exist' } },
       { error: { code: '42703', message: 'column outside_mapping_notes.is_other does not exist' } },
@@ -167,7 +149,7 @@ describe('loadViolationReports', () => {
     ] } });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const rows = await loadViolationReports(c as any, 'p4');
-    expect(rows).toEqual([{ id: 'r3', period_id: 'p4', target_id: EMP, aspect_id: 'a1', category: null, is_other: false, incident_date: null, body: 'Laporan lama sebelum pembaruan.', note: null, status: 'received', hrd_response: null, responded_at: null }]);
+    expect(rows).toEqual([{ id: 'r3', period_id: 'p4', target_id: EMP, aspect_id: 'a1', category: null, is_other: false, incident_date: null, body: 'Laporan lama sebelum pembaruan.', note: null, for_leader: false, status: 'received', hrd_response: null, responded_at: null }]);
   });
 
   it('tabel belum ada (0054) → kosong; gangguan lain dilempar', async () => {
@@ -267,17 +249,14 @@ describe('tabel laporan terisolasi dari skor, progress, kepatuhan, potongan tela
       .sort();
     expect(files).toEqual(['app/(app)/lapor-pelanggaran/actions.ts', 'lib/outside-notes.ts']);
   });
-  it('loadViolationReports hanya dipanggil halaman Laporan Pelanggaran & ekspor Bahan Laporan', () => {
+  it('loadViolationReports hanya dipanggil penyaring hak baca; halaman memeriksa gerbang sebelum memuat', () => {
     const callers = src()
       .filter((p) => !p.endsWith('outside-notes.ts') && readFileSync(p, 'utf8').includes('loadViolationReports('))
-      .map((p) => relative(ROOT, p).replace(/\\/g, '/'))
-      .sort();
-    expect(callers).toEqual(['app/(app)/admin/ekspor/actions.ts', 'app/(app)/admin/pelanggaran/page.tsx']);
-  });
-  it('halaman Laporan Pelanggaran memeriksa gerbang sebelum membaca', () => {
+      .map((p) => relative(ROOT, p).replace(/\\/g, '/'));
+    expect(callers).toEqual(['lib/violation-access.ts']);
     const page = readFileSync(join(ROOT, 'app/(app)/admin/pelanggaran/page.tsx'), 'utf8');
     expect(page.indexOf('violationPageAllowed(')).toBeGreaterThan(-1);
-    expect(page.indexOf('violationPageAllowed(')).toBeLessThan(page.indexOf('loadViolationReports('));
+    expect(page.indexOf('violationPageAllowed(')).toBeLessThan(page.indexOf('loadVisibleViolations(db'));
   });
   it('detail laporan pegawai tak lagi memuat laporan pelanggaran', () => {
     const detail = readFileSync(join(ROOT, 'app/(app)/laporan/[employeeId]/page.tsx'), 'utf8');

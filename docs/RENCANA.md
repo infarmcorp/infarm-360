@@ -47,6 +47,13 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24, di `dev`):
+  - 🔑 jalankan perubahan database **0074** di staging lalu production, **sebelum** kodenya dirilis;
+  - 🔑 uji di Preview `dev` sebagai koordinator, SPV, Direksi, dan HRD (HRD di Mode Admin harus ditolak);
+  - 🔑 sebelum rilis: beri tahu HRD bahwa akses bacanya berakhir, dan HRD/Direksi menyelesaikan serah terima laporan lama yang belum selesai;
+  - saat rilis: perbarui halaman Notion per peran (2A–2F) dan catat di Daily Report. Sengaja belum diubah karena halaman itu
+    dibaca pegawai, sedangkan aplikasi yang mereka pakai masih alur lama. Gambar layar yang usang: pop-up Laporkan Pelanggaran,
+    Laporan Saya, halaman Laporan Pelanggaran, dan menu samping SPV/Koordinator/HRD.
 - 🔑⬜ **Masuk dengan Google** (2026-12-24, di `dev`, belum aktif). Langkah di [TEKNIS.md](TEKNIS.md) §3.6. Tahapannya:
   - 🔑 aktifkan dan uji di staging (perubahan database **0073**, pengaturan Supabase dan Google);
   - 🔑 pastikan email tiap pegawai di Kelola Pegawai sama dengan Gmail yang dipakainya;

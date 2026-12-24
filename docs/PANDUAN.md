@@ -160,7 +160,7 @@ sendiri yang meminta, mulai Q3 2026 penilaian ini wajib dikirim sebelum deadline
 menampilkan semua pengajuan (koreksi, hapus, tambah) beserta status dan alasan penolakan HRD.
 
 **Menu Laporkan Pelanggaran** (mulai Q4 2026; menu sendiri di Menu Utama)
-Gunanya: melaporkan kepada HRD kejadian yang Anda alami dan amati secara langsung terkait seorang rekan. Rekan ini
+Gunanya: melaporkan kejadian yang Anda alami dan amati secara langsung terkait seorang rekan. Laporan masuk ke **atasan rekan itu**. Rekan ini
 tidak harus rekan yang berhubungan atau berkoordinasi langsung dengan Anda. Fitur ini **tidak bergantung pada
 penilaian 360°**: HRD membuka dan menutupnya sendiri, jadi laporan bisa dikirim walaupun form penilaian sedang
 ditutup atau periode itu tidak memakai penilaian 360°.
@@ -173,19 +173,19 @@ ditutup atau periode itu tidak memakai penilaian 360°.
 4. **Tanggal kejadian** (wajib): tidak boleh setelah hari ini.
 5. **Kategori** (wajib): pilih budaya kerja yang dilanggar (aspek budaya kerja Infarm), atau
    **Lainnya (di luar budaya kerja)**.
-6. **Catatan** (opsional): informasi tambahan untuk HRD. Bila memilih Lainnya, sebutkan jenis pelanggarannya di sini.
-7. Klik **Kirim Laporan**. Muncul "Laporan terkirim ke HRD" dengan tombol **Tutup** dan **Tulis Laporan Lain**.
+6. **Catatan** (opsional): informasi tambahan. Bila memilih Lainnya, sebutkan jenis pelanggarannya di sini.
+7. Klik **Kirim Laporan**. Muncul "Laporan terkirim" dengan tombol **Tutup** dan **Tulis Laporan Lain**.
 
 Yang perlu diketahui:
-- **Identitas Anda tidak ditampilkan kepada HRD** maupun siapa pun, dan waktu kirimnya tidak disimpan. Laporan hanya
-  dibaca HRD untuk verifikasi dan tindak lanjut; tidak dapat dilihat rekan yang dilaporkan maupun karyawan lain.
-  Hindari menulis detail yang bisa menunjukkan siapa Anda.
+- **Nama Anda tidak ditampilkan kepada siapa pun**, dan waktu kirimnya tidak disimpan. Laporan dibaca oleh atasan rekan
+  yang dilaporkan (koordinator dan SPV-nya) serta Direksi. Rekan yang dilaporkan tidak dapat melihatnya. Atasan mengenal
+  timnya, jadi hindari menulis detail yang bisa menunjukkan siapa Anda.
 - Laporan **tanpa nilai** dan **tidak memengaruhi** Skor 360°, Skor Akhir, maupun hitungan "X dari Y" penilaian
   wajib Anda. Tidak ada potongan keterlambatan untuk fitur ini.
 - Laporan **tidak bisa diubah atau dihapus** setelah dikirim. Anda boleh mengirim lebih dari satu laporan.
 - **Tab Laporan Saya** menampilkan semua laporan yang pernah Anda kirim (rekan, tanggal kejadian, kategori, isi, catatan),
-  hanya untuk Anda. Tiap laporan punya **status** dari HRD — **Diterima**, **Sedang ditindaklanjuti**, atau **Selesai** —
-  dan **Tanggapan HRD** bila HRD menuliskannya. Tidak ada pemberitahuan; buka tab ini untuk memantau. Tanggapan bersifat
+  hanya untuk Anda. Tiap laporan punya **status** — **Diterima**, **Sedang ditindaklanjuti**, atau **Selesai** —
+  dan **Tanggapan** bila atasan rekan itu atau Direksi menuliskannya. Tidak ada pemberitahuan; buka tab ini untuk memantau. Tanggapan bersifat
   satu arah (tidak bisa dibalas). Tab ini tetap bisa dibuka walaupun pengiriman laporan sedang ditutup.
 - Bisa dikirim selama HRD membuka **Laporkan Pelanggaran** untuk periode berjalan. Bila sedang ditutup, halaman hanya
   berisi keterangan "Laporkan Pelanggaran sedang ditutup".
@@ -289,14 +289,26 @@ Notifikasi. Aplikasi hanya mencatat: tidak ada penanda terlambat.
 SPV memakai semua menu Pegawai, ditambah menu di bawah ini. HRD yang sedang di **Mode SPV** mendapat
 pengalaman yang sama persis, dengan lingkup pegawai sedivisinya (termasuk dirinya).
 
-**Laporkan Pelanggaran** (menu sendiri di Menu Utama): SPV bisa melaporkan kepada HRD kejadian yang dialami atau
+**Laporkan Pelanggaran** (menu sendiri di Menu Utama): SPV bisa melaporkan kejadian yang dialami atau
 diamati langsung terkait seorang rekan. Klik **Tulis Laporan**, lalu isi rekan yang dilaporkan, isi laporan (minimal
 20 karakter), tanggal kejadian, kategori (budaya kerja yang dilanggar atau Lainnya), dan catatan bila perlu. Identitas
-pelapor tidak ditampilkan kepada HRD dan waktu kirim tidak disimpan; laporan tanpa nilai, tidak memengaruhi skor apa
-pun, dan tidak bisa diubah setelah dikirim. Status dan tanggapan HRD bisa dipantau di tab **Laporan Saya**. Bisa dikirim selama HRD membuka Laporkan Pelanggaran, tidak bergantung pada form penilaian 360°.
+pelapor tidak ditampilkan dan waktu kirim tidak disimpan; laporan tanpa nilai, tidak memengaruhi skor apa
+pun, dan tidak bisa diubah setelah dikirim. Status dan tanggapannya bisa dipantau di tab **Laporan Saya**. Bisa dikirim selama HRD membuka Laporkan Pelanggaran, tidak bergantung pada form penilaian 360°.
 Rekan di daftar penilaian SPV juga bisa dilaporkan; penilaian kinerjanya tetap lewat form penilaian.
-Laporan yang ditulis orang lain tentang anggota tim **tidak** tampil di Laporan Kinerja Tim maupun Monitor; hanya HRD
-di Mode Admin yang membacanya.
+Laporan yang ditulis orang lain tentang anggota tim dibaca di menu **Laporan Pelanggaran Tim** (di bawah).
+
+**Laporan Pelanggaran Tim** (Menu Supervisor; juga ada di Menu Koordinator)
+- Berisi laporan tentang anggota tim Anda. Yang menindaklanjuti adalah atasan langsungnya: **koordinator** bila pegawai itu punya
+  koordinator, selain itu **SPV**. Laporan tentang koordinator masuk ke SPV, laporan tentang SPV masuk ke Direksi.
+- SPV juga melihat laporan pegawai yang punya koordinator, tetapi **hanya baca**.
+- Kartu ringkas: **Total laporan**, **Belum ditangani**, **Sedang ditindaklanjuti**, **Selesai**. Kiri daftar pegawai, kanan satu
+  kartu per laporan (tanggal kejadian, kategori, penanggung jawab, isi, catatan pelapor). Bisa disaring menurut divisi, status,
+  kategori, dan nama. Tombol periode menampilkan jumlah laporan yang belum selesai.
+- **Tindak lanjut**: pilih **Status**, tulis **Tanggapan untuk pelapor** bila perlu, lalu **Simpan Tindak Lanjut**. Pelapor langsung
+  melihatnya di Laporan Saya dan bisa menunjukkannya ke orang lain, jadi hindari rincian sanksi.
+- Nama pelapor tidak ditampilkan. Jangan mencari tahu siapa pelapornya. Laporan tentang Anda sendiri tidak tampil di sini.
+- Tidak ada pemberitahuan laporan baru; buka halaman ini secara berkala. Perubahan status tercatat di Log Aktivitas tanpa isi
+  tanggapan dan tanpa nama pegawai yang dilaporkan.
 
 ### 3.1 Input KPI Anggota (bulanan)
 - Daftar berisi anggota tim **dan SPV sendiri**. SPV hanya bisa menulis KPI timnya dan dirinya, bukan KPI tim SPV lain.
@@ -407,6 +419,9 @@ sebagai "Atasan"** dalam bobot 360°. Menu ada di grup **"Menu Koordinator"**, k
   di antara binaan yang disimpan ada satu saja yang Final, **seluruh** simpanan ditolak. Simpan tanpa binaan itu,
   atau minta HRD menekan **Buka Kembali (ke Draf)** pada laporannya dulu.
 - **Monitor Kinerja** — memantau binaan (tanpa dirinya).
+
+- **Laporan Pelanggaran Tim** — laporan tentang pegawai binaan, ditindaklanjuti koordinator. Cara pakainya sama dengan SPV
+  (lihat bagian SPV).
 
 Koordinator **tidak bisa** memfinalisasi laporan, melihat pegawai di luar binaannya, atau mengatur 360°.
 Daftar binaan diatur HRD (Manajemen Akses → **Kelola Tim**) dan harus sedivisi dengan koordinatornya.
@@ -909,32 +924,9 @@ hanya ada untuk periode aktif.
 - Di layar lebar (laptop/monitor), halaman ini **terbagi dua**: kiri laporan dan kotak ringkasan, kanan **Rincian
   Komentar Asli** yang bisa digulir sendiri. Jadi komentar bisa dibaca sambil menulis ringkasan tanpa menggulir ke
   bawah halaman. Di HP/tablet dan saat dicetak, susunannya tetap bertumpuk (komentar di bawah).
-- **Laporan pelanggaran** dari pegawai **tidak** tampil di Rincian Komentar Asli. Laporan dibaca di halaman
-  tersendiri, **Laporan Pelanggaran** (lihat di bawah).
-
-**Laporan Pelanggaran** (menu Hasil & Tindak Lanjut, mulai Q4 2026; HRD di Mode Admin yang punya akses Tinjauan &
-Finalisasi. Direksi juga bisa membuka halaman ini dari Menu Direksi.)
-- Isinya laporan dari pegawai tentang rekan kerja (menu **Laporkan Pelanggaran** pegawai, dibuka/ditutup HRD di Kelola
-  Periode). Kategori budaya kerja tercatat menurut nama aspek, jadi laporan dari periode mana pun masuk ke kategori
-  yang sama.
-  **Pelapor anonim**: aplikasi tidak menampilkan siapa pelapornya kepada HRD maupun Direksi, dan waktu kirim tidak
-  disimpan. Pelapor sendiri bisa melihat laporannya di tab Laporan Saya.
-- **Periode** dipilih di bagian atas. Kartu ringkas: **Total laporan**, **Pegawai terlapor**, **Kategori Lainnya**, dan
-  **Belum selesai**.
-- Kiri: daftar **Nama Pegawai** dan **Jumlah Laporan**, yang laporannya terbanyak di atas, dengan kategori laporannya. Kanan:
-  laporan pegawai yang dipilih, **satu kartu per laporan** berisi tanggal kejadian, kategori, isi laporan, dan catatan
-  pelapor (bila ada). Urutannya menurut tanggal kejadian terbaru, bukan urutan kirim.
-- Filter **Divisi**, **Kategori**, dan **cari nama pegawai** hanya menyaring tampilan.
-- **Tindak lanjut** (di bawah tiap kartu laporan): pilih **Status** — Diterima, Sedang ditindaklanjuti, atau Selesai —
-  dan tulis **Tanggapan untuk pelapor** bila perlu, lalu klik **Simpan Tindak Lanjut**. Status dan tanggapan langsung
-  terlihat oleh pelapor di tab Laporan Saya miliknya; waktu perubahan terakhir tercatat. Tulis tanggapan seperlunya,
-  misalnya "Laporan sudah ditindaklanjuti sesuai peraturan perusahaan" — pelapor bisa menunjukkannya ke orang lain, jadi
-  hindari rincian sanksi. Laporan tentang diri Anda sendiri tidak bisa Anda tindak lanjuti; HRD lain yang menanganinya.
-  Perubahan tercatat di Log Aktivitas tanpa isi tanggapan. Laporan baru berstatus **Diterima**.
-- Laporan yang masuk sebelum form diperbarui tidak punya tanggal kejadian (tampil "—").
-- Laporan tidak memengaruhi angka apa pun dan tidak terlihat oleh SPV, Koordinator, pemegang akses halaman, maupun
-  HRD di Mode SPV. HRD juga melihat laporan tentang dirinya sendiri (tetap tanpa nama pelapor).
-- Untuk diunduh: **Ekspor Dataset → Bahan Laporan per Pegawai**, lembar **Laporan Pelanggaran**.
+- **Laporan pelanggaran** dari pegawai tidak tampil di sini dan **tidak lagi dibaca HRD**. Laporan masuk ke atasan pegawai yang
+  dilaporkan dan Direksi. HRD tetap membuka atau menutup pengirimannya di Kelola Periode. SPV HRD melihat laporan tentang
+  timnya sendiri di Mode SPV, sama seperti SPV lain.
 - Kedua ringkasan **tersimpan otomatis** (sekitar 5 detik setelah berhenti mengetik dan saat pindah kotak),
   dengan status "belum disimpan / menyimpan… / ✓ tersimpan otomatis". Tidak ada tombol simpan manual. Saat
   Final, ringkasan terkunci.
@@ -1076,7 +1068,7 @@ berperiode. Nama file menyertakan periode. Data ini sensitif — simpan dan bagi
 | **Konfigurasi Periode Lengkap** | 6 lembar: Ringkasan · Bobot Penilai · Bulan KPI · Aspek & Indikator · Pertanyaan Esai · Pemetaan 360° (siapa menilai siapa — hanya untuk HRD) |
 | **Kinerja Lengkap per Periode** | 4 lembar: Rekap (KPI rerata · Skor 360° · potongan telat · Skor Akhir · kategori · 4-Box) · KPI Bulanan · Audit KPI · Potongan Keterlambatan (nilai, otomatis/diubah/dikecualikan, skor sebelum & sesudah, alasan) |
 | **Penilaian 360° Lengkap** | 5 lembar, tanpa nama penilai: Ringkasan per Pegawai (per kelas penilai + nilai 360° & selisih) · Rekap Aspek (skor terbobot per aspek, cocok dengan radar) · Kuantitatif · Kualitatif · Ringkasan Naratif HRD (termasuk Kesimpulan & Masukan Lain dari Penilai) |
-| **Bahan Laporan per Pegawai** | 4 lembar, tanpa nama penilai dan tanpa penilaian diri: Skor (Skor Akhir · KPI · 360° · potongan · skor tiap aspek + kategori) · Komentar Aspek (nilai & komentar per indikator) · Komentar Esai · **Laporan Pelanggaran** (tanggal kejadian, kategori, isi laporan, dan catatan; tanpa nama pelapor, hubungan kerja, atau waktu kirim; hanya ikut bila diekspor dari Mode Admin). Disertai divisi & rentang periode |
+| **Bahan Laporan per Pegawai** | 3 lembar, tanpa nama penilai dan tanpa penilaian diri: Skor (Skor Akhir · KPI · 360° · potongan · skor tiap aspek + kategori) · Komentar Aspek (nilai & komentar per indikator) · Komentar Esai. Disertai divisi & rentang periode |
 | **Rencana Pengembangan & Sesi 1-on-1** | 3 lembar, **bernama**, disaring menurut periode laporan asal rencana: Rencana (per prioritas) · Komentar & Persetujuan (komentar atasan, alasan perbaikan, siapa menyetujui dan kapan) · Sesi & Tinjauan (sesi 1-on-1, tinjauan bulanan HRD, kemajuan per prioritas, tanggapan pegawai) |
 | **Log Aktivitas HRD** | 1 lembar, lintas periode: waktu · pelaku · kategori · aksi · ringkasan · target · detail, terbaru di atas |
 
@@ -1135,17 +1127,16 @@ flowchart TD
   ulang dengan skor berbeda.
 - **Tinjauan Hasil Akhir** — hanya baca: hasil **semua pegawai** (termasuk yang masih draf) dengan umpan balik
   tanpa nama, tanpa Hitung Ulang / Rilis / Finalisasi / persetujuan / edit ringkasan.
-- **Laporkan Pelanggaran** — Direksi bisa melaporkan kepada HRD kejadian yang dialami atau diamati langsung terkait
+- **Laporkan Pelanggaran** — Direksi bisa melaporkan kejadian yang dialami atau diamati langsung terkait
   seorang pegawai (menu **Laporkan Pelanggaran** → **Tulis Laporan**, selama HRD membukanya; pegawai di daftar
   penilaian Direksi juga bisa dilaporkan, penilaian kinerjanya tetap lewat form penilaian): pilih pegawai, tulis laporan (minimal 20 karakter), isi tanggal kejadian dan kategori (budaya kerja yang dilanggar atau
-  Lainnya), tambahkan catatan bila perlu. Identitas pelapor tidak ditampilkan kepada HRD dan waktu kirim tidak
-  disimpan; laporan tanpa nilai dan tidak memengaruhi skor. Status dan tanggapan HRD terlihat di tab **Laporan Saya**. Laporan semacam ini **tidak** tampil di Laporan Kinerja Tim maupun Tinjauan Hasil Akhir.
-- **Laporan Pelanggaran** (Menu Direksi) — hanya baca: **semua** laporan pelanggaran yang masuk, per periode,
-  termasuk laporan tentang Direksi sendiri. Tampilannya sama dengan halaman HRD: daftar pegawai yang dilaporkan di
-  kiri, satu kartu per laporan di kanan (tanggal kejadian, kategori, isi laporan, catatan pelapor), dengan filter
-  Divisi, Kategori, dan cari nama. Status dan tanggapan HRD ikut terlihat (hanya baca; yang
-  mengubahnya HRD). Nama pelapor tidak pernah terlihat. Unduhan Excel
-  laporan ini hanya tersedia untuk HRD.
+  Lainnya), tambahkan catatan bila perlu. Identitas pelapor tidak ditampilkan dan waktu kirim tidak
+  disimpan; laporan tanpa nilai dan tidak memengaruhi skor. Status dan tanggapannya terlihat di tab **Laporan Saya**. Laporan semacam ini **tidak** tampil di Laporan Kinerja Tim maupun Tinjauan Hasil Akhir.
+- **Laporan Pelanggaran** (Menu Direksi) — **semua** laporan yang masuk, per periode, beserta **penanggung jawab** dan statusnya:
+  Belum ditangani, Sedang ditindaklanjuti, atau Selesai. Gunakan filter **Status** untuk mencari yang belum ditangani.
+  Direksi menindaklanjuti sendiri laporan tentang **SPV** dan pemimpin tim, laporan pegawai yang **tidak punya atasan aktif**, dan
+  laporan yang masuk **sebelum alur ini berubah**. Laporan lain ditangani koordinator atau SPV; Direksi hanya membaca.
+  Nama pelapor tidak pernah terlihat.
 - **Rencana Pengembangan** — Direksi adalah **atasan** rencana pengembangan para **SPV** dan HRD/pegawai yang
   memimpin tim: menu **Rencana Pengembangan** → tab **Tim Saya** → **Buka**. Saat status **Menunggu Atasan**, isi
   **Komentar Atasan Langsung** (Konfirmasi Kinerja dan Dukungan yang Diberikan wajib; Konteks Tambahan dan Harapan
@@ -1257,9 +1248,9 @@ flowchart TD
 4. **Siapa menilai siapa** — **hanya HRD**, lewat Pemetaan dan Progress 360 Feedback. Tidak pernah ke SPV, Koordinator,
    Direksi, atau pegawai. Komentar bernama per penilai tidak ditampilkan di layar laporan mana pun.
 
-**Laporan pelanggaran** berada di luar empat lapis ini: hanya **HRD di Mode Admin** dan **Direksi** yang membacanya,
-di halaman Laporan Pelanggaran, kapan pun. Aplikasi tidak menampilkan siapa pelapornya kepada siapa pun,
-termasuk HRD; hanya pelapor sendiri yang melihat laporannya (tab Laporan Saya).
+**Laporan pelanggaran** berada di luar empat lapis ini: dibaca atasan pegawai yang dilaporkan (koordinator dan SPV-nya) serta
+Direksi. HRD di Mode Admin tidak membacanya. Aplikasi tidak menampilkan siapa pelapornya kepada siapa pun; hanya pelapor
+sendiri yang melihat laporannya (tab Laporan Saya).
 
 ---
 

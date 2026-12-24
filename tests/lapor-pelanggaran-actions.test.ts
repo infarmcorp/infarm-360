@@ -189,7 +189,7 @@ describe('submitOutsideNote — tersimpan ANONIM', () => {
     expect(writes[0].table).toBe('outside_mapping_notes');
     expect(writes[0].op).toBe('insert');
     expect(writes[0].payload).toEqual({
-      period_id: 'p1', target_id: TARGET, aspect_id: null, category: CAT, is_other: false, incident_date: DATE, body: BODY, note: null,
+      period_id: 'p1', target_id: TARGET, aspect_id: null, category: CAT, is_other: false, incident_date: DATE, body: BODY, note: null, for_leader: true,
     });
     // Id pengirim tak muncul di mana pun dalam baris yang ditulis.
     expect(JSON.stringify(writes[0].payload)).not.toContain(UID);
@@ -242,7 +242,7 @@ describe('submitOutsideNote — tanggal, kategori Lainnya, catatan', () => {
     expect(r).toEqual({ ok: true });
     expect(c.calls.some((x) => x.table === 'culture_aspects')).toBe(false);
     const w = admin.calls.find((x) => x.op === 'insert')!;
-    expect(w.payload).toEqual({ period_id: 'p1', target_id: TARGET, aspect_id: null, category: null, is_other: true, incident_date: DATE, body: BODY, note: 'Pelanggaran jam kerja.' });
+    expect(w.payload).toEqual({ period_id: 'p1', target_id: TARGET, aspect_id: null, category: null, is_other: true, incident_date: DATE, body: BODY, note: 'Pelanggaran jam kerja.', for_leader: true });
     expect(JSON.stringify(w.payload)).not.toContain(UID);
   });
 
@@ -276,7 +276,19 @@ describe('submitOutsideNote — penanda tersembunyi pelapor (0062)', () => {
     const p = admin.calls.find((x) => x.op === 'insert')!.payload as Record<string, unknown>;
     expect(p.reporter_ref).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(p)).not.toContain(UID);
-    expect(Object.keys(p).sort()).toEqual(['aspect_id', 'body', 'category', 'incident_date', 'is_other', 'note', 'period_id', 'reporter_ref', 'target_id']);
+    expect(Object.keys(p).sort()).toEqual(['aspect_id', 'body', 'category', 'for_leader', 'incident_date', 'is_other', 'note', 'period_id', 'reporter_ref', 'target_id']);
+  });
+
+  it('kolom 0074 belum ada → tetap terkirim, tanpa for_leader (hanya Direksi), penanda pelapor dipertahankan', async () => {
+    const admin = svc(makeClient({ tables: { outside_mapping_notes: [
+      { error: { code: 'PGRST204', message: "Could not find the 'for_leader' column" } }, { data: null },
+    ] } }));
+    happy();
+    expect(await submitOutsideNote(TARGET, CAT, DATE, BODY, '')).toEqual({ ok: true });
+    const inserts = admin.calls.filter((x) => x.op === 'insert');
+    expect(inserts).toHaveLength(2);
+    expect(inserts[1].payload).not.toHaveProperty('for_leader');
+    expect(inserts[1].payload).toHaveProperty('reporter_ref');
   });
 
   it('kolom penanda belum ada → laporan tetap terkirim tanpa penanda', async () => {

@@ -430,6 +430,8 @@ sebagai "Atasan"** dalam bobot 360°. Menu ada di grup **"Menu Koordinator"**, k
 
 Koordinator **tidak bisa** memfinalisasi laporan, melihat pegawai di luar binaannya, atau mengatur 360°.
 Daftar binaan diatur HRD (Manajemen Akses → **Kelola Tim**) dan harus sedivisi dengan koordinatornya.
+Satu pegawai hanya boleh punya **satu koordinator**. Pegawai yang sudah di tim koordinator lain tampil dengan nama koordinatornya dan
+tidak bisa dipilih; lepaskan dulu dari tim itu bila ingin memindahkannya.
 Untuk pegawai berkoordinator, supervisor **tidak** lagi menyetujui maupun mengisi KPI.
 
 **Rencana Pengembangan binaan.** Menu **Rencana Pengembangan** → tab **Tim Saya** memuat binaan Anda yang laporannya
@@ -488,8 +490,7 @@ Mengelola akun dan data pegawai. Pemberian izin dan akses **tidak** di sini, tet
   dipilih sebagai "Yang Dinilai". Nilai mereka tetap masuk Skor 360° lewat bobot Lintas Divisi. Berlabel **"Eksternal"**.
 - **Nonaktifkan**: akun terkunci (tak bisa login), riwayat tetap ada, dan **pemetaannya ikut nonaktif** (keluar
   dari siklus) — hanya di periode yang **belum berakhir** pada tanggal itu; pemetaan kuartal yang sudah lewat tidak
-  diubah. Bila dia **koordinator**, anggota timnya otomatis kembali ke supervisor masing-masing (kecuali yang masih punya
-  koordinator lain). Bila dia **supervisor**, anak buahnya (termasuk koordinator) otomatis menjadi tanggung jawab **manager supervisor itu**, atau
+  diubah. Bila dia **koordinator**, anggota timnya otomatis kembali ke supervisor masing-masing. Bila dia **supervisor**, anak buahnya (termasuk koordinator) otomatis menjadi tanggung jawab **manager supervisor itu**, atau
   **supervisor HRD dan Direksi** bila tidak punya manager, sampai HRD memilih supervisor baru di kolom Atasan langsung (lihat §9.2). **Aktifkan** menghidupkan lagi pemetaannya, juga hanya di periode yang belum berakhir pada tanggal
   diaktifkan, dan tidak menghidupkan pasangan yang dulu dihapus lewat permohonan. Tim koordinator **tidak** kembali
   otomatis — tetapkan ulang di Manajemen Akses bila perlu. Di halaman pelaporan (Dashboard, Rekap, Monitor, Laporan
@@ -576,7 +577,7 @@ flowchart TD
 | Label izin (👁 Lihat / ✎ Meringkas / ✎ Finalisasi) | Putar tingkat izin | Halaman Review & Finalisasi | — |
 | Beri/Cabut **HRD Admin** | Izin HRD | Beri: hanya divisi HRD | — |
 | **Atur Akses** | Batasi rekan HRD | Pemegang izin HRD, bukan akun sendiri | — |
-| Beri/Cabut **Koordinator** · **Kelola Tim** | Izin + daftar binaan sedivisi | Pegawai berperan Pegawai | — |
+| Beri/Cabut **Koordinator** · **Kelola Tim** | Izin + daftar binaan sedivisi (satu pegawai satu koordinator) | Pegawai berperan Pegawai | — |
 | **Bidang Koordinator** + **Simpan** | Keterangan bidang koordinator | Koordinator | — |
 | Cabut satu akses | Cabut | Per akses | — |
 | Cabut semua (per halaman / per pegawai) | Cabut massal | Ada pemegang | Ya |
@@ -1313,7 +1314,7 @@ flowchart TD
    tengah periode — itu menyetel ulang sandi semua orang.
 3. Minta pegawai mengganti sandi lewat **Akun Saya**.
 4. Pastikan Atasan langsung benar (menentukan siapa mengisi KPI dan menyetujui).
-5. Bila dibawahi Koordinator: **Manajemen Akses → Seorang pegawai → pilih koordinatornya → Kelola Tim** (harus sedivisi).
+5. Bila dibawahi Koordinator: **Manajemen Akses → Seorang pegawai → pilih koordinatornya → Kelola Tim** (harus sedivisi dan belum di tim koordinator lain).
 6. Bila ada periode aktif ber-360°: tambahkan di **Pemetaan 360°** — siapa menilai dia dan dia menilai siapa.
    Tanpa ini dia tidak dinilai. Aplikasi sengaja tidak menambahkannya otomatis.
 7. Supervisor/Koordinator mulai mengisi KPI. Bulan yang belum terisi tidak dihitung.

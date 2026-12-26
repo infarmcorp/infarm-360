@@ -312,7 +312,7 @@ export function AssessForm({
         </div>
         <h2 className="text-lg font-bold text-ink">Penilaian Terkirim</h2>
         <p className="text-[13px] text-ink-soft mt-1.5 max-w-md leading-relaxed">
-          Penilaian untuk <span className="font-bold text-ink">{targetName}</span> berhasil dikirim.
+          Penilaian untuk <span className="font-bold text-ink">{targetName}</span> berhasil dikirim.{' '}
           {deadlinePassed
             ? <>Deadline sudah lewat, sehingga penilaian ini <span className="font-semibold">tidak dapat diubah lagi</span>.</>
             : <>Anda masih bisa <span className="font-semibold">mengeditnya sampai deadline</span> dari Daftar Penilaian.</>}

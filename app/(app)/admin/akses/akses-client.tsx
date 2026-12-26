@@ -770,7 +770,7 @@ export function AksesClient({
       <ConfirmDialog open={!!coordDlg} icon="👥" title={coordDlg ? `Tim Koordinasi — ${coordDlg.r.name}` : ''} tone="primary"
         confirmLabel={coordDlg ? `Simpan (${coordDlg.selected.size})` : 'Simpan'} busy={pending}
         onConfirm={submitCoord} onCancel={() => { if (!pending) setCoordDlg(null); }}>
-        <p>Pilih pegawai yang dinaungi koordinator ini — hanya pegawai <strong>sedivisi</strong> ({coordDlg?.r.dept}).</p>
+        <p>Pilih pegawai yang dinaungi koordinator ini — hanya pegawai <strong>sedivisi</strong> ({coordDlg?.r.dept}) yang belum punya koordinator lain.</p>
         <input value={coordDlg?.q ?? ''} onChange={(e) => setCoordDlg((c) => (c ? { ...c, q: e.target.value } : c))}
           placeholder="Cari nama / divisi…" className={`${FIELD} w-full`} />
         <div className="max-h-64 overflow-y-auto border border-line rounded-control divide-y divide-line-soft">
@@ -782,17 +782,31 @@ export function AksesClient({
               && (r.dept === coordDlg.r.dept || coordDlg.selected.has(r.id))
               && (!term || `${r.name} ${r.dept}`.toLowerCase().includes(term)));
             if (cands.length === 0) return <p className="text-xs text-ink-soft italic p-3">Tidak ada pegawai cocok.</p>;
+            // Satu pegawai satu koordinator (ditegakkan juga di server): yang sudah di tim lain tak bisa dicentang.
+            const ownerOf = new Map<string, string>();
+            for (const [cid, ids] of Object.entries(teams)) {
+              if (cid === coordDlg.r.id) continue;
+              const name = rows.find((x) => x.id === cid)?.name ?? 'koordinator lain';
+              for (const id of ids) ownerOf.set(id, name);
+            }
             return cands.map((r) => {
               const checked = coordDlg.selected.has(r.id);
+              const owner = ownerOf.get(r.id);
+              const locked = !!owner && !checked;
               const outside = r.dept !== coordDlg.r.dept;
               return (
-                <label key={r.id} className={`flex items-center gap-2 px-2.5 py-1.5 cursor-pointer hover:bg-neutral-tint ${checked ? 'bg-brand-tint/60' : ''}`}>
-                  <input type="checkbox" checked={checked} onChange={() => setCoordDlg((c) => {
+                <label key={r.id} className={`flex items-center gap-2 px-2.5 py-1.5 ${locked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-neutral-tint'} ${checked ? 'bg-brand-tint/60' : ''}`}>
+                  <input type="checkbox" checked={checked} disabled={locked} onChange={() => setCoordDlg((c) => {
                     if (!c) return c; const s = new Set(c.selected); if (s.has(r.id)) s.delete(r.id); else s.add(r.id); return { ...c, selected: s };
                   })} className="accent-brand" />
                   <span className="text-xs text-ink font-semibold">{r.name}</span>
                   <span className="text-[11px] text-ink-faint">{r.dept}</span>
                   {outside && <span className="ml-auto text-[11px] font-semibold text-danger-ink bg-danger-tint px-2 py-0.5 rounded-full">berbeda divisi — lepaskan</span>}
+                  {owner && !outside && (
+                    <span className={`ml-auto text-[11px] font-semibold px-2 py-0.5 rounded-full ${checked ? 'text-danger-ink bg-danger-tint' : 'text-ink-soft bg-neutral-tint'}`}>
+                      {checked ? `juga di tim ${owner} — lepaskan` : `di tim ${owner}`}
+                    </span>
+                  )}
                 </label>
               );
             });

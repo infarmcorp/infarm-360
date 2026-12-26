@@ -8,6 +8,13 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-26 — Satu pegawai satu koordinator (rilis 2026-12-26)
+- Keputusan pemilik: seorang pegawai hanya boleh berada di satu tim koordinator, supaya jelas siapa yang mengisi KPI, menyetujui
+  laporan, dan menangani laporan pelanggarannya. Sebelumnya aplikasi membiarkan dua koordinator sekaligus.
+- Di **Kelola Tim**, pegawai yang sudah di tim lain tampil dengan nama koordinatornya dan tidak bisa dipilih. Bila tetap dikirim,
+  simpanan ditolak dan tim lama tidak berubah.
+- Data yang sudah terlanjur ganda tidak diubah otomatis: HRD melepasnya dari salah satu tim.
+
 ### 2026-12-26 — Perbaikan keamanan dan kenyamanan
 - Kerangka website (Next.js) dinaikkan ke versi terbaru karena ada celah keamanan yang sudah diumumkan.
 - **Komentar anonim** di laporan tidak lagi mengikuti urutan penilai (rating sama → menurut abjad; jawaban esai menurut abjad), supaya penilainya

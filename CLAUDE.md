@@ -193,6 +193,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   hanya `resolveSupervisor` + `loadTeamGraph`; `spv_team_members.spv_id` = atasan langsung apa pun perannya (jangan buat tabel tim manager). Jangkauan
   Manager/Direksi untuk KPI, ACC, laporan, Monitor = `lib/team-reach.ts` (`handle` bertindak, `view` hanya baca) — jangan hitung ulang di halaman. ACC cukup
   **satu tahap**. Atasan manager hanya Direksi. Jangan pakai `'manager'` di filter kueri (saring di JS, `belowManager`).
+- **Satu pegawai satu koordinator** (pemilik 2026-12-26): `setCoordinatorTeam` menolak pegawai yang sudah di tim koordinator lain.
 - Pegawai berkoordinator: ACC & input KPI oleh **koordinator**; SPV/HRD Mode-SPV hanya lihat status.
   Koordinator dinonaktifkan → baris `coordinator_team_members`-nya dihapus (anggota kembali ke SPV; pemilik 2026-11-09).
 - **SPV nonaktif → anak buahnya (termasuk koordinator) diurus manager-nya; tanpa manager: HRD posisi Mode SPV & Direksi** (pemilik 2026-12-07,

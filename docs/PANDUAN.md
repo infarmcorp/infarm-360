@@ -162,7 +162,7 @@ Fitur "Hak Penilaian Ad-Hoc Mandiri" (menambah rekan langsung) **sudah tidak ada
 4. Pilih alasan. Pilihan "Lainnya" wajib keterangan minimal 5 karakter.
 5. Kirim. Permohonan menunggu keputusan HRD.
 
-Bila disetujui, rekan itu masuk daftar sebagai **Opsional** berlabel **"Ajuan · wajib selesai"**. Karena Anda
+Bila disetujui, rekan itu masuk daftar berlabel **"Ajuan · wajib selesai"**. Karena Anda
 sendiri yang meminta, mulai Q3 2026 penilaian ini wajib dikirim sebelum deadline. Panel **Permohonan Saya**
 menampilkan semua pengajuan (koreksi, hapus, tambah) beserta status dan alasan penolakan HRD.
 

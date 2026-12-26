@@ -48,7 +48,7 @@ export type ReportData = {
 };
 
 /**
- * Hasil query, atau lempar bila gagal. Gagal membaca TIDAK boleh tampak sebagai "tidak ada data" (audit MCP temuan 6):
+ * Hasil query, atau lempar bila gagal. Gagal membaca TIDAK boleh tampak sebagai "tidak ada data":
  * KPI yang gagal dibaca membuat Skor Akhir tampak sah padahal hanya dari 360°. Pesan umum; rincian database tak ikut.
  */
 function must<T extends { error: unknown }>(r: T): T {
@@ -58,7 +58,7 @@ function must<T extends { error: unknown }>(r: T): T {
 
 const byText = (a: string, b: string) => a.localeCompare(b, 'id');
 /**
- * Urutan komentar anonim TIDAK boleh mengikuti urutan penilai (audit MCP temuan 5): bila sama di tiap indikator, semua
+ * Urutan komentar anonim TIDAK boleh mengikuti urutan penilai: bila sama di tiap indikator, semua
  * "komentar ke-1" bisa dirangkai menjadi satu orang lalu dikenali dari gaya bahasanya. Diurutkan dari isinya (rating
  * tertinggi, lalu abjad komentar) — tetap sama saat dimuat ulang, dan tak bisa dibalik ke urutan penilai.
  */

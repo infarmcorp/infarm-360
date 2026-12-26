@@ -63,8 +63,10 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 - ⬜ **Tugas penilaian 360° di Infarm Task Manager** (setelah login Google). Disepakati 2026-12-24: tampil di bagian tersendiri "Dari
   Infarm 360" yang hanya dilihat pemiliknya, berisi jumlah penilaian dan deadline saja, tanpa nama dan tanpa sisa. Selesai otomatis, dan
   hilang saat periode penilaian ditutup.
-- 🔑🔄 **Pengetatan keamanan** (di `dev`, kodenya belum dirilis): perubahan database **0066** sudah terpasang di staging dan
-  production (2026-12-21). Sisa: buka halaman utama tiap peran di production, lalu rilis kodenya.
+- 🔑🔄 **Pengetatan keamanan** (kodenya dirilis 2026-12-26; perubahan database **0066** sudah di production sejak 2026-12-21).
+  Sisa: buka halaman utama tiap peran di production.
+- 🔑⬜ **Satu pegawai satu koordinator** (2026-12-26, di `dev`, belum dirilis, tanpa perubahan database): sebelum rilis, periksa di
+  production apakah ada pegawai yang terlanjur punya dua koordinator, lalu lepaskan dari salah satunya.
 - 🔑🔄 **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): perubahan database **0065** sudah terpasang di staging
   dan production (2026-12-21). Setelah kodenya dirilis, HRD boleh mengisi bidang tiap koordinator (keterangan saja).
 - 🔑⬜ **PDF Pegawai** (2026-11-17, di `dev`, belum dirilis): jalankan perubahan database **0063** di staging lalu

@@ -47,24 +47,17 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
-- 🔑⬜ **Istilah "supervisor"** (2026-12-26, menunggu persetujuan pemilik): saat rilis, ganti "SPV" di panduan Notion 2A–2G dan ambil ulang gambar
-  layar yang memuat "Mode SPV" atau "Rilis ke SPV". Sengaja belum diubah karena aplikasi yang dipakai pegawai masih menulis "SPV".
-- 🔑⬜ **Peran Manager** (2026-12-24, di `dev`):
-  - perubahan database **0075** sudah di staging (2026-12-24) dan data contoh sudah diisi; 🔑 uji oleh pemilik, lalu jalankan 0075 di production **sebelum** kodenya dirilis;
-  - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web saat rilis;
-  - ⬜ saat rilis, tambahkan manager ke panduan Notion 2A–2F dan ambil ulang gambar layarnya.
-- 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24, di `dev`):
-  - 🔑 jalankan perubahan database **0074** di staging lalu production, **sebelum** kodenya dirilis;
-  - 🔑 uji di Preview `dev` sebagai koordinator, SPV, Direksi, dan HRD (HRD di Mode Admin harus ditolak);
-  - 🔑 sebelum rilis: beri tahu HRD bahwa akses bacanya berakhir, dan HRD/Direksi menyelesaikan serah terima laporan lama yang belum selesai;
-  - saat rilis: perbarui halaman Notion per peran (2A–2F) dan catat di Daily Report. Sengaja belum diubah karena halaman itu
-    dibaca pegawai, sedangkan aplikasi yang mereka pakai masih alur lama. Gambar layar yang usang: pop-up Laporkan Pelanggaran,
-    Laporan Saya, halaman Laporan Pelanggaran, dan menu samping SPV/Koordinator/HRD.
-- 🔑⬜ **Masuk dengan Google** (2026-12-24, di `dev`, belum aktif). Langkah di [TEKNIS.md](TEKNIS.md) §3.6. Tahapannya:
-  - 🔑 aktifkan dan uji di staging (perubahan database **0073**, pengaturan Supabase dan Google);
+- 🔑⬜ **Setelah rilis 2026-12-26** (istilah "supervisor", peran Manager, Direksi bisa dilaporkan; perubahan database 0074 & 0075 sudah di production):
+  - 🔑 pasangkan manager di Kelola Pegawai, dan periksa pegawai yang kolom Atasannya kosong (kini langsung ke Direksi);
+  - ⬜ panduan Notion 2A–2G: ganti "SPV" menjadi "supervisor", tambahkan manager dan Direksi bisa dilaporkan, lalu catat di Daily Report;
+  - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web;
+  - ⬜ ambil ulang gambar layar yang usang: pop-up Laporkan Pelanggaran, Laporan Saya, Laporan Pelanggaran, menu samping, "Mode SPV", "Rilis ke SPV";
+  - 🔑 beri tahu HRD bahwa akses baca laporan pelanggaran sudah berakhir; laporan lama dilanjutkan Direksi.
+- 🔑🔄 **Masuk dengan Google** (2026-12-24, kodenya sudah di production). Langkah di [TEKNIS.md](TEKNIS.md) §3.6:
+  - 🔑 backup, lalu jalankan perubahan database **0073** di production bila belum;
+  - 🔑 isi alamat Kebijakan Privasi di Google Cloud Console, publikasikan, baru nyalakan Google di Supabase;
   - 🔑 pastikan email tiap pegawai di Kelola Pegawai sama dengan Gmail yang dipakainya;
-  - 🔑 rilis di luar masa pengisian penilaian Q4. Sebelum diumumkan: perbarui PANDUAN dan halaman Notion per peran (bagian cara
-    masuk, ambil ulang gambar halaman login). Sengaja belum diubah supaya pegawai tidak mencari tombol yang belum ada;
+  - perbarui PANDUAN dan halaman Notion per peran (bagian cara masuk, ambil ulang gambar halaman login), lalu umumkan ke pegawai;
   - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login. Yang harus
     diputuskan saat itu: pegawai tanpa akun Google, dan menyambungkan Claude yang masih memakai sandi.
 - ⬜ **Tugas penilaian 360° di Infarm Task Manager** (setelah login Google). Disepakati 2026-12-24: tampil di bagian tersendiri "Dari

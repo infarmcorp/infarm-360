@@ -17,9 +17,10 @@ import type { Database } from '@/lib/database.types';
  * ActionGuard tiap 5 menit per tab — bila digate, tiap cek = 1 panggilan Auth Supabase (kuota log).
  *
  * `/api/mcp` (cocok PERSIS) memeriksa token OAuth-nya sendiri (lib/mcp/auth.ts); `/.well-known/` hanya alamat login.
+ * `/privasi` (cocok PERSIS) = teks statis kebijakan privasi, dibuka Google & orang tanpa login.
  */
 const PUBLIC_PREFIXES = ['/login', '/auth', '/legacy', '/api/cron/', '/.well-known/'];
-const PUBLIC_EXACT = ['/', '/api/version', '/api/mcp'];
+const PUBLIC_EXACT = ['/', '/api/version', '/api/mcp', '/privasi'];
 
 export function isPublicPath(path: string): boolean {
   return PUBLIC_EXACT.includes(path) || PUBLIC_PREFIXES.some((p) => path.startsWith(p));

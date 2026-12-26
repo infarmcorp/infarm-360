@@ -19,7 +19,7 @@ export type ImportSummaryEmp = SummaryEmp & {
   pdfNotes: Record<string, string>;
 };
 
-const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau SPV', finalized: 'Final' };
+const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau Supervisor', finalized: 'Final' };
 
 /**
  * Impor Ringkasan Aspek, Pertanyaan Kualitatif & Isian PDF Pegawai (Kesimpulan, Masukan Lain) dari Excel (format lembar "Ringkasan Naratif" Ekspor).

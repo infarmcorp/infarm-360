@@ -91,7 +91,7 @@ export function OutsideNoteButton({ candidates, categories }: { candidates: Cand
                   <p className="text-xs leading-relaxed text-ink">
                     {aboutDireksi
                       ? <strong>Laporan tentang Direksi dibaca dan ditindaklanjuti oleh Direksi sendiri.</strong>
-                      : 'Laporan dibaca oleh atasan rekan yang dilaporkan (koordinator, SPV, dan managernya) serta Direksi. Rekan itu sendiri tidak dapat melihatnya.'}
+                      : 'Laporan dibaca oleh atasan rekan yang dilaporkan (koordinator, supervisor, dan managernya) serta Direksi. Rekan itu sendiri tidak dapat melihatnya.'}
                     {' '}Nama Anda tidak ditampilkan; hindari menulis hal yang menunjukkan siapa Anda.
                   </p>
                 </div>

@@ -161,7 +161,7 @@ function roleGuide(role: string, isHrdAdmin: boolean): string[] {
   if (role === 'manager') return [
     'Isi KPI Anda sendiri dan staf yang langsung di bawah Anda setiap bulan.',
     'Isi Daftar Penilaian Saya (penilaian 360°) seperti pegawai lain.',
-    'Setujui laporan SPV di Laporan Kinerja Tim, dan pantau timnya di Monitor Kinerja.',
+    'Setujui laporan supervisor di Laporan Kinerja Tim, dan pantau timnya di Monitor Kinerja.',
   ];
   if (role === 'direksi') return [
     'Lihat Dashboard eksekutif untuk ringkasan kinerja organisasi.',

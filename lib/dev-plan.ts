@@ -166,7 +166,7 @@ export function planStatusLabel(status: DevPlanStatus | null, ownerRole: string 
 }
 
 export const SUPERVISOR_KIND_LABEL: Record<SupervisorKind, string> = {
-  none: '—', direksi: 'Direksi', manager: 'Manager', coordinator: 'Koordinator', spv: 'SPV', caretaker: 'SPV HRD / Direksi',
+  none: '—', direksi: 'Direksi', manager: 'Manager', coordinator: 'Koordinator', spv: 'Supervisor', caretaker: 'Supervisor HRD / Direksi',
 };
 
 /** "Q3 2026" → "Q4 2026"; "Q4 2026" → "Q1 2027". Label lain → "setelah <label>". */

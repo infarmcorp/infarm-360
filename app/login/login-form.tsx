@@ -17,7 +17,7 @@ import { signInWithLoginId } from './actions';
 const PW_RESET_ON = process.env.NEXT_PUBLIC_ENABLE_PW_RESET === 'true';
 
 const ROLE_LABEL: Record<string, string> = {
-  employee: 'Pegawai', spv: 'Supervisor (SPV)', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direktur',
+  employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direktur',
 };
 const ROLE_ORDER = ['employee', 'spv', 'manager', 'hrd', 'direksi'];
 

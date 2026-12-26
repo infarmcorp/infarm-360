@@ -12,7 +12,7 @@ import { ClaudeCard, type ClaudeConnection } from './claude-card';
 import { usedSince } from '@/lib/mcp/used-since';
 
 const ROLE_LABEL: Record<string, string> = {
-  employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
+  employee: 'Pegawai Operasional', spv: 'Supervisor', hrd: 'HRD Admin', direksi: 'Direktur',
 };
 
 /** Akun Saya — info akun + ganti sandi mandiri (semua peran). Tampilan: Design System Infarm. */

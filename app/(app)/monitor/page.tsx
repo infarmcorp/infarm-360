@@ -58,7 +58,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
   const managerView = !adminView && role === 'manager';
   if (!supervisorView && !coordinatorView && !managerView) {
     return <Shell><div className={CARD}>
-      <p className="text-[13px] text-ink-soft">Halaman ini untuk SPV, Manager, Koordinator, atau HRD dalam Mode SPV.</p></div></Shell>;
+      <p className="text-[13px] text-ink-soft">Halaman ini untuk Supervisor, Manager, Koordinator, atau HRD dalam Mode Supervisor.</p></div></Shell>;
   }
 
   const { data: periodRows } = await supabase

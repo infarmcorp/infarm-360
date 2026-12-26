@@ -246,8 +246,8 @@ async function UpperTeamReport({ managerId, periodParam }: { managerId: string |
       <PageTitle title="Laporan Kinerja Tim">
         {periodActive
           ? <>Periode aktif: <span className="font-semibold text-ink">{ap.label}</span> · {managerId
-              ? 'tinjau & setujui laporan SPV dan staf yang langsung di bawah Anda. Laporan tim SPV disetujui SPV atau koordinatornya; Anda hanya melihat.'
-              : 'tinjau & setujui laporan manager, SPV tanpa manager, dan pegawai tanpa atasan. Laporan SPV yang punya manager disetujui managernya; Anda melihat statusnya.'}</>
+              ? 'tinjau & setujui laporan supervisor dan staf yang langsung di bawah Anda. Laporan tim supervisor disetujui supervisor atau koordinatornya; Anda hanya melihat.'
+              : 'tinjau & setujui laporan manager, supervisor tanpa manager, dan pegawai tanpa atasan. Laporan supervisor yang punya manager disetujui managernya; Anda melihat statusnya.'}</>
           : <>Meninjau periode lampau: <span className="font-semibold text-ink">{ap.label}</span> · lihat-saja.</>}
       </PageTitle>
       <div className="mb-4"><PeriodFilter periods={periods} current={ap.id} basePath="/laporan-tim" /></div>

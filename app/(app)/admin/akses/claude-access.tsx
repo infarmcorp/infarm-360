@@ -25,7 +25,7 @@ const toggled = (set: Set<string>, id: string) => {
   return next;
 };
 /** Urutan peran di filter: dari jangkauan terluas. Peran lain (bila ada) menyusul menurut abjad. */
-const ROLE_ORDER = ['Direksi', 'HRD', 'SPV', 'Koordinator', 'Pegawai berizin HRD', 'Pegawai'];
+const ROLE_ORDER = ['Direksi', 'HRD', 'Supervisor', 'Koordinator', 'Pegawai berizin HRD', 'Pegawai'];
 /** Opsi filter + jumlah orang per nilai. */
 function optionsOf(values: string[], order: string[] = []) {
   const count = new Map<string, number>();
@@ -85,7 +85,7 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
         <CardTitle icon={Plug}>Koneksi Claude</CardTitle>
         <p className="mt-1 max-w-3xl text-xs text-ink-soft">
           Orang yang diberi akses dapat menyambungkan akun Claude-nya dari Akun Saya. Yang bisa dibaca mengikuti aksesnya di
-          website: pegawai hanya dirinya, SPV dan koordinator juga timnya, HRD juga data HRD sesuai bagiannya. Bila akses di website
+          website: pegawai hanya dirinya, supervisor dan koordinator juga timnya, HRD juga data HRD sesuai bagiannya. Bila akses di website
           dicabut atau orangnya dinonaktifkan, Claude langsung ikut tertutup. Pertanyaan dan jawabannya tidak dicatat di sini.
         </p>
       </div>

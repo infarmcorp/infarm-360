@@ -77,7 +77,7 @@ export default async function LaporanDetailPage({
   // posisi-asli tak lagi mendapat tampilan HRD penuh (sisa temuan no. 11, Gelombang 3).
   const route = reportDetailRoute(me, hrdModeEarly, !!reviewGrant);
   if (route === 'denied') {
-    return <Shell><p className={MSG}>Halaman ini untuk SPV / Manager / HRD / Direksi.</p></Shell>;
+    return <Shell><p className={MSG}>Halaman ini untuk Supervisor / Manager / HRD / Direksi.</p></Shell>;
   }
 
   // Jalur "seperti SPV": SPV biasa ATAU HRD-posisi di mode posisi-asli (dibatasi setara SPV, tanpa raw 360°).
@@ -97,7 +97,7 @@ export default async function LaporanDetailPage({
   const periodActive = ap.status === 'active';
 
   // Penyetuju laporan ini, untuk label tombol HRD ("Rilis ke …").
-  const reviewer = (await upperApprovers()).get(employeeId) ?? 'SPV';
+  const reviewer = (await upperApprovers()).get(employeeId) ?? 'Supervisor';
 
   // ── Jalur GRANT "Review & Finalisasi" (Manajemen Akses, Tahap 2) ─────────────────────────────
   // Pemegang grant 'review' (non-HRD-penuh) membuka detail pegawai DALAM LINGKUP-nya. Diprioritaskan
@@ -241,7 +241,7 @@ export default async function LaporanDetailPage({
           <BackLink href="/laporan-tim">Laporan Kinerja Tim</BackLink>
           <p className={MSG}>
             Laporan belum dirilis HRD untuk ditinjau, atau di luar lingkup Anda.
-            {route === 'direksi' && ' Direksi meninjau manager, SPV, dan pegawai tanpa atasan di sini; laporan lain ada di Tinjauan Hasil Akhir.'}
+            {route === 'direksi' && ' Direksi meninjau manager, supervisor, dan pegawai tanpa atasan di sini; laporan lain ada di Tinjauan Hasil Akhir.'}
           </p>
         </Shell>
       );
@@ -319,7 +319,7 @@ export default async function LaporanDetailPage({
           {data.has360 && <AspectSummaryView summaries={data.aspectSummaries} />}
           {data.has360 && <AspectSummaryView summaries={data.qualSummaries} title={QUAL_TITLE} intro={QUAL_INTRO} />}
           {/* Laporan diri sendiri: raw sudah dibuang loader (withoutRaw) → jangan tampilkan seksinya. */}
-          {data.has360 && employeeId !== user.id && <RawFeedback byAspect={data.byAspect} essays={data.essays} badge={role === 'spv' ? 'SPV' : 'HRD (MODE SPV)'} />}
+          {data.has360 && employeeId !== user.id && <RawFeedback byAspect={data.byAspect} essays={data.essays} badge={role === 'spv' ? 'SUPERVISOR' : 'HRD (MODE SUPERVISOR)'} />}
         </div>
       </Shell>
     );

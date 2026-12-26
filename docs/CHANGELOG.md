@@ -8,14 +8,14 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
-### 2026-12-26 — Istilah "SPV" menjadi "supervisor" (belum dirilis)
+### 2026-12-26 — Istilah "SPV" menjadi "supervisor" (rilis 2026-12-26)
 - Semua teks yang dibaca pengguna kini menulis **supervisor**, sama dengan video panduan pegawai. Termasuk nama peran di halaman login,
   tombol **Mode Supervisor** dan **Rilis ke Supervisor**, pesan, email, serta PANDUAN.
 - Hak akses, alur persetujuan, dan angka tidak berubah. Berkas impor lama yang berisi "SPV" tetap diterima.
 - Hasil ekspor: status laporan "Ditinjau SPV" kini tertulis "Ditinjau Supervisor".
 - Catatan lama di Log Aktivitas dan di dokumen ini tetap memakai "SPV".
 
-### 2026-12-24 — Peran Manager (di `dev`, belum dirilis)
+### 2026-12-24 — Peran Manager (rilis 2026-12-26)
 - Keputusan pemilik: ada tingkat Manager di antara SPV dan Direksi. Urutannya Pegawai → Koordinator → SPV → Manager → Direksi, dan
   tingkat yang tidak ada dilewati.
 - Laporan dan Rencana Pengembangan SPV yang punya manager disetujui manager saja. Direksi melihat statusnya tanpa menyetujui lagi.
@@ -27,11 +27,11 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - HRD memasangkan manager di Kelola Pegawai lewat kolom Atasan/SPV. Berlaku sejak dipasangkan, termasuk untuk laporan yang belum disetujui.
 - Rumus dan bobot nilai tidak berubah.
 
-### 2026-12-24 — Direksi bisa dilaporkan
+### 2026-12-24 — Direksi bisa dilaporkan (rilis 2026-12-26)
 - Keputusan pemilik: Direksi bisa dipilih di Laporkan Pelanggaran, dan laporannya dibaca serta ditindaklanjuti Direksi sendiri.
 - Saat pelapor memilih Direksi, teks kerahasiaan di formulir memberi tahu hal itu sebelum laporan dikirim.
 
-### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD (di `dev`, belum dirilis)
+### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD (rilis 2026-12-24)
 - Keputusan pemilik: laporan masuk ke atasan langsung pegawai yang dilaporkan. Pegawai berkoordinator → koordinatornya, pegawai tanpa
   koordinator → SPV-nya, koordinator → SPV-nya, SPV → Direksi. SPV ikut membaca laporan pegawai berkoordinator tanpa bisa mengubah.
 - Atasan mendapat menu **Laporan Pelanggaran Tim** untuk mengisi status dan tanggapan. Direksi melihat semua laporan beserta
@@ -42,7 +42,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   tentang pegawai yang tidak punya atasan aktif juga masuk ke Direksi.
 - Teks kerahasiaan di formulir diganti: menyebut siapa pembacanya dan mengingatkan agar tidak menulis hal yang menunjukkan pelapor.
 
-### 2026-12-24 — Masuk dengan Google (di `dev`, belum aktif)
+### 2026-12-24 — Masuk dengan Google (rilis 2026-12-24)
 - Halaman login mendapat pilihan **Masuk dengan Google** di atas cara masuk yang sekarang (keputusan pemilik: masa transisi, dua-duanya
   bisa dipakai). Keduanya membuka akun yang sama, jadi data dan hak akses tidak berubah.
 - Alasannya: sandi awal dan sandi reset diisi HRD, sedangkan lewat Google tidak ada sandi yang diketahui orang lain.
@@ -50,6 +50,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - Hanya Gmail yang sama dengan email pegawai aktif yang bisa masuk. Yang lain ditolak dengan pesan untuk menghubungi HRD.
 - Bila HRD mengganti email pegawai, Gmail lama langsung dilepas dan pegawai itu keluar dari semua perangkat.
 - Menyambungkan Claude tetap wajib login dengan sandi, karena lewat Google cukup memilih akun tanpa mengetik sandi.
+- Halaman baru **Kebijakan Privasi**, bisa dibuka tanpa login. Google memintanya sebelum login Google boleh dipakai semua pegawai.
 
 ### 2026-12-22 — Koneksi Claude: jelas akun mana yang tersambung (di `dev`, belum dirilis)
 - Saat menguji, website login sebagai satu akun sementara Claude masih memakai koneksi akun lain. Putuskan akses hanya memutus

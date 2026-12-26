@@ -243,7 +243,8 @@ tidak tampil di alur itu. Diuji `tests/google-login.test.ts`.
 3. Google Cloud Console → Google Auth Platform → Clients → Create client → Web application. Authorized redirect URI:
    `https://<ref-project>.supabase.co/auth/v1/callback`. Pakai client berbeda untuk staging dan production.
 4. Audience: staging boleh **Testing** (Gmail penguji didaftarkan di Test users); production wajib **In production**, kalau
-   tidak pegawai di luar Test users ditolak Google.
+   tidak pegawai di luar Test users ditolak Google. Tombol Publish butuh Branding lengkap, termasuk
+   Privacy policy link = `https://<domain>/privasi` (`app/privasi/page.tsx`).
 5. Supabase → Authentication → URL Configuration → Redirect URLs: tambah `https://<domain>/auth/google`
    (staging: alamat Preview `dev`, dan `http://localhost:3000/auth/google` bila perlu).
 6. Supabase → Sign In / Providers → **Google** → isi Client ID & secret → Save. Tombol tampil dalam ±5 menit.
@@ -705,8 +706,8 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0071 | Koneksi Claude, pengaman sebelum production: `mcp_usage.subject_id` + indeks per orang, `mcp_settings` (saklar darurat), `plan_proposals` (usulan rencana). Hanya service_role + `no_oauth_token`. **Staging; production sebelum fitur dirilis** |
 | 0072 | Keterangan "TIDAK DIPAKAI" pada kolom dorman `mcp_access.hrd_access`/`hrd_can_write` (hanya komentar kolom, tak menghapus). **Staging; production bersama 0067–0071** |
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). **Belum diterapkan** — staging lalu production, sebelum Google diaktifkan |
-| 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). **Belum diterapkan** — staging lalu production, **sebelum** kodenya dirilis |
-| 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). **Staging sudah (2026-12-24)**; production **sebelum** kodenya dirilis. Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
+| 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). Staging & production sudah (2026-12-26) |
+| 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
 
 ---
 

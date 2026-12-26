@@ -60,7 +60,7 @@ export default async function ReviewHasilDireksiPage() {
         totalMonths: 0, missingMonths: [],
         final, storedFinal: rep?.final_score ?? null,
         status: rep?.status ?? null, spvAcc: !!rep?.spv_acc,
-        isSpvSubject: false,
+        approver: null,
         ratedDone: 0, ratedTotal: 0,
       };
     })

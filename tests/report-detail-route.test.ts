@@ -49,6 +49,15 @@ describe('reportDetailRoute — mode posisi-asli (Gelombang 3)', () => {
   });
 });
 
+describe('reportDetailRoute — Manager', () => {
+  it('jalur Manager, juga bila berizin HRD di mode posisi-asli; Mode Admin → HRD penuh', () => {
+    expect(reportDetailRoute({ role: 'manager' }, 'spv', false)).toBe('manager');
+    expect(reportDetailRoute({ role: 'manager' }, 'admin', false)).toBe('manager');
+    expect(reportDetailRoute({ role: 'manager', is_hrd_admin: true }, 'spv', false)).toBe('manager');
+    expect(reportDetailRoute({ role: 'manager', is_hrd_admin: true }, 'admin', false)).toBe('hrd');
+  });
+});
+
 describe('reportDetailRoute — peran tanpa izin HRD (tak berubah)', () => {
   it('SPV → jalur SPV, apa pun nilai cookie mode', () => {
     expect(reportDetailRoute(spv, 'spv', false)).toBe('spv');

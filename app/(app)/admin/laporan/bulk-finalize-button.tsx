@@ -10,7 +10,7 @@ import { callAction } from '@/lib/call-action';
 
 /**
  * "Finalisasi Semua yang Ber-ACC" — memfinalisasi sekaligus laporan yang sudah di-ACC
- * (SPV/Koordinator/Direksi) & masih `in_review`, agar HRD tak finalisasi satu per satu.
+ * (Supervisor/Koordinator/Direksi) & masih `in_review`, agar HRD tak finalisasi satu per satu.
  * `count` = jumlah kandidat (spv_acc & in_review); `staleCount` = di antaranya yang skor 360°-nya
  * perlu dihitung ulang (peringatan agar HRD Hitung Ulang dulu supaya skor tersimpan benar).
  * Langkah ② kokpit: hijau bila `primary` (langkah yang sedang perlu dikerjakan); tanpa kandidat →
@@ -51,7 +51,7 @@ export function BulkFinalizeButton({ count, staleCount, primary, idleLabel }: { 
         confirmLabel={`Ya, finalisasi ${count}`} busy={busy}
         onConfirm={run} onCancel={() => setOpen(false)}
       >
-        <p>Semua laporan yang <strong>sudah di-ACC</strong> (SPV/Koordinator/Direksi) & masih direview akan
+        <p>Semua laporan yang <strong>sudah di-ACC</strong> (Supervisor/Koordinator/Direksi) & masih direview akan
           <strong> difinalisasi</strong> — langsung <strong>terlihat oleh pegawai</strong> di &quot;Laporan Hasil Saya&quot;.</p>
         {staleCount > 0 && (
           <p className="text-warn-ink font-semibold"><AlertTriangle className="mr-1 inline w-3.5 h-3.5 -mt-0.5" aria-hidden />{staleCount} di antaranya <strong>perlu dihitung ulang</strong>.

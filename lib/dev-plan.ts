@@ -11,26 +11,29 @@ import type { DevPlanStatus } from '@/lib/database.types';
  * dikembalikan siapa pun (HRD tak punya "Buka Kembali" — keputusan pemilik 2026-11-03). Rencana Direksi tanpa alur.
  *
  * PEMISAHAN MODE (keputusan pemilik 2026-11-03): pemegang izin HRD di Mode Admin HANYA memakai wewenang HRD
- * (pantauan, Setujui (HRD), tinjauan bulanan, atasan cadangan, atur periode); tindakan pemilik rencana & atasan
+ * (pantauan, Setujui (HRD), tinjauan bulanan, atur periode); tindakan pemilik rencana & atasan
  * SPV/Koordinator hanya di mode posisi asli (Mode SPV). Lihat `inAdminView`.
  * Isi hanya bisa diubah di draft/revision — persetujuan selalu atas isi yang sama dengan yang dibaca.
  */
 
-export type SupervisorKind = 'none' | 'direksi' | 'coordinator' | 'spv' | 'caretaker' | 'hrd';
+export type SupervisorKind = 'none' | 'direksi' | 'manager' | 'coordinator' | 'spv' | 'caretaker';
 /**
- * Atasan yang berkomentar & menyetujui. `ids` = pegawai yang boleh bertindak (kosong untuk direksi/hrd: siapa pun
- * berperan itu); `viewerIds` = SPV dari pegawai berkoordinator (hanya melihat, paritas aturan ACC/KPI).
+ * Atasan yang berkomentar & menyetujui. `ids` = pegawai yang boleh bertindak (kosong untuk direksi/caretaker: siapa
+ * pun berperan itu); `viewerIds` = atasan di atasnya yang hanya melihat (SPV dari pegawai berkoordinator, manager dari SPV-nya).
  */
 export type SupervisorInfo = { kind: SupervisorKind; ids: string[]; viewerIds: string[] };
 
 /**
- * Siapa atasan rencana pegawai (keputusan pemilik 2026-11-03), urutan pertama yang cocok menang:
+ * Siapa atasan pegawai: Pegawai → Koordinator → SPV → Manager → Direksi, tingkat yang tidak ada (atau nonaktif) dilewati
+ * (keputusan pemilik 2026-11-03, 2026-12-07, 2026-12-24). Urutan pertama yang cocok menang:
  *  1. Direksi → tidak ada atasan (rencana tanpa persetujuan).
- *  2. SPV, atau pegawai/HRD yang memimpin tim SPV → Direksi.
- *  3. Anggota tim koordinator → koordinatornya (SPV-nya hanya melihat).
- *  4. Anggota tim SPV (termasuk koordinator, dan tim HRD Mode SPV) → SPV-nya.
- *  5. Semua SPV-nya sudah nonaktif → HRD posisi (Mode SPV) atau Direksi (`caretaker`, keputusan pemilik 2026-12-07).
- *  6. Selain itu → HRD (posisi HRD, Mode Admin).
+ *  2. Manager → Direksi.
+ *  3. SPV, atau pegawai/HRD yang memimpin tim → manager-nya; tanpa manager → Direksi.
+ *  4. Anggota tim koordinator → koordinatornya (SPV & manager hanya melihat).
+ *  5. Anggota tim SPV (termasuk koordinator, dan tim HRD Mode SPV) → SPV-nya (manager hanya melihat).
+ *  6. Tanpa koordinator & SPV aktif → manager (atasannya langsung, atau manager dari SPV yang keluar).
+ *  7. Semua SPV-nya nonaktif dan tanpa manager → HRD posisi (Mode SPV) atau Direksi (`caretaker`).
+ *  8. Selain itu → Direksi.
  * Pegawai tak pernah menjadi atasan dirinya sendiri.
  */
 export function resolveSupervisor(input: {
@@ -39,18 +42,24 @@ export function resolveSupervisor(input: {
   leadsTeam: boolean;
   coordinatorIds: string[];
   spvIds: string[];
+  /** Manager aktif di atasnya, langsung atau lewat SPV/koordinatornya. */
+  managerIds?: string[];
   /** Punya SPV, tetapi semuanya sudah nonaktif. */
   spvLeft?: boolean;
 }): SupervisorInfo {
   const notSelf = (ids: string[]) => [...new Set(ids)].filter((id) => id !== input.employeeId);
   if (input.role === 'direksi') return { kind: 'none', ids: [], viewerIds: [] };
-  if (input.role === 'spv' || input.leadsTeam) return { kind: 'direksi', ids: [], viewerIds: [] };
+  const direksi: SupervisorInfo = { kind: 'direksi', ids: [], viewerIds: [] };
+  if (input.role === 'manager') return direksi;
+  const managers = notSelf(input.managerIds ?? []);
+  if (input.role === 'spv' || input.leadsTeam) return managers.length ? { kind: 'manager', ids: managers, viewerIds: [] } : direksi;
   const coords = notSelf(input.coordinatorIds);
   const spvs = notSelf(input.spvIds);
-  if (coords.length) return { kind: 'coordinator', ids: coords, viewerIds: spvs };
-  if (spvs.length) return { kind: 'spv', ids: spvs, viewerIds: [] };
+  if (coords.length) return { kind: 'coordinator', ids: coords, viewerIds: notSelf([...spvs, ...managers]) };
+  if (spvs.length) return { kind: 'spv', ids: spvs, viewerIds: managers };
+  if (managers.length) return { kind: 'manager', ids: managers, viewerIds: [] };
   if (input.spvLeft) return { kind: 'caretaker', ids: [], viewerIds: [] };
-  return { kind: 'hrd', ids: [], viewerIds: [] };
+  return direksi;
 }
 
 export type PlanActor = ActorRow & { id: string };
@@ -76,17 +85,17 @@ export function canActAsSupervisor(info: SupervisorInfo, actor: PlanActor | null
   if (!actor || actor.id === employeeId) return false;
   switch (info.kind) {
     case 'direksi': return actor.role === 'direksi';
+    case 'manager':
     case 'coordinator':
-    case 'spv': return info.ids.includes(actor.id) && !inAdminView(actor, mode); // atasan SPV/Koordinator hanya di Mode SPV
+    case 'spv': return info.ids.includes(actor.id) && !inAdminView(actor, mode); // atasan bernama hanya di luar Mode Admin
     case 'caretaker': return actor.role === 'direksi' || (actor.role === 'hrd' && !inAdminView(actor, mode));
-    case 'hrd': return canHrdSign(actor, mode);
     default: return false;
   }
 }
 
 /**
- * Boleh MELIHAT rencana: pemilik, atasan, SPV-pengamat, HRD (Mode Admin). Direksi hanya rencananya sendiri & rencana
- * yang ia atasi (SPV/pemimpin tim) — tanpa pantauan semua pegawai (keputusan pemilik 2026-11-11).
+ * Boleh MELIHAT rencana: pemilik, atasan, SPV/manager pengamat, HRD (Mode Admin). Direksi hanya rencananya sendiri & rencana
+ * yang ia atasi (manager, SPV tanpa manager, pegawai tanpa atasan) — tanpa pantauan semua pegawai (keputusan pemilik 2026-11-11).
  */
 export function canViewPlan(info: SupervisorInfo, actor: PlanActor | null | undefined, employeeId: string, mode: HrdMode): boolean {
   if (!actor) return false;
@@ -157,7 +166,7 @@ export function planStatusLabel(status: DevPlanStatus | null, ownerRole: string 
 }
 
 export const SUPERVISOR_KIND_LABEL: Record<SupervisorKind, string> = {
-  none: '—', direksi: 'Direksi', coordinator: 'Koordinator', spv: 'SPV', caretaker: 'SPV HRD / Direksi', hrd: 'HRD',
+  none: '—', direksi: 'Direksi', manager: 'Manager', coordinator: 'Koordinator', spv: 'Supervisor', caretaker: 'Supervisor HRD / Direksi',
 };
 
 /** "Q3 2026" → "Q4 2026"; "Q4 2026" → "Q1 2027". Label lain → "setelah <label>". */
@@ -184,7 +193,7 @@ export function sessionsOpen(status: DevPlanStatus | null, ownerRole: string | n
   return status === 'agreed' && ownerRole !== 'direksi';
 }
 
-/** Pencatat sesi: 1-on-1 = atasan rencana (termasuk HRD cadangan); tinjauan bulanan = HRD Mode Admin berbagian Rencana. */
+/** Pencatat sesi: 1-on-1 = atasan rencana; tinjauan bulanan = HRD Mode Admin berbagian Rencana. */
 export function canRecordSession(
   kind: SessionKind, info: SupervisorInfo, actor: PlanActor | null | undefined, employeeId: string, mode: HrdMode,
 ): boolean {

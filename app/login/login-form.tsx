@@ -17,9 +17,9 @@ import { signInWithLoginId } from './actions';
 const PW_RESET_ON = process.env.NEXT_PUBLIC_ENABLE_PW_RESET === 'true';
 
 const ROLE_LABEL: Record<string, string> = {
-  employee: 'Pegawai', spv: 'Supervisor (SPV)', hrd: 'HRD Admin', direksi: 'Direktur',
+  employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direktur',
 };
-const ROLE_ORDER = ['employee', 'spv', 'hrd', 'direksi'];
+const ROLE_ORDER = ['employee', 'spv', 'manager', 'hrd', 'direksi'];
 
 export function LoginForm({ next, users }: { next: string; users: LoginOption[] }) {
   const router = useRouter();

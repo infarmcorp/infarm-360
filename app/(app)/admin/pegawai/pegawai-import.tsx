@@ -14,7 +14,7 @@ type ParsedRow = {
 
 const ROLE_ALIASES: Record<string, Role> = {
   employee: 'employee', pegawai: 'employee', staff: 'employee', operasional: 'employee',
-  spv: 'spv', supervisor: 'spv', atasan: 'spv',
+  spv: 'spv', supervisor: 'spv', atasan: 'spv', manager: 'manager', manajer: 'manager',
   hrd: 'hrd', 'hrd admin': 'hrd', admin: 'hrd',
   direksi: 'direksi', direktur: 'direksi', direction: 'direksi',
 };
@@ -158,7 +158,7 @@ export function PegawaiImport({ rows }: { rows: EmpRow[] }) {
         <button type="button" onClick={() => { setOpen(false); setParsed(null); setMsg(null); }} className="inline-flex items-center gap-1 text-ink-faint hover:text-ink-soft text-xs font-semibold">Tutup <X className="w-3.5 h-3.5" /></button>
       </div>
       <p className="text-xs text-ink-soft leading-relaxed">
-        Kolom: <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">nama</code>, <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">kode</code>, <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">divisi</code>, <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">peran</code> (employee/spv/hrd/direksi),
+        Kolom: <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">nama</code>, <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">kode</code>, <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">divisi</code>, <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">peran</code> (employee/spv/manager/hrd/direksi),
         <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded"> email</code> (opsional), <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">sandi</code> (opsional → Sandi Default), <code className="data-value text-ink-soft bg-neutral-tint px-1 rounded">atasan</code> (kode pegawai, opsional).
         {' '}<button type="button" onClick={template} className="text-brand-ink font-semibold hover:underline">Unduh template</button>.
       </p>

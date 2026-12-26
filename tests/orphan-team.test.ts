@@ -4,7 +4,6 @@ import { makeClient } from './helpers/mock-supabase';
 // Anak buah SPV yang keluar → HRD posisi (Mode SPV) & Direksi (keputusan pemilik 2026-12-07).
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
-vi.mock('@/lib/report', () => ({ isDireksiReviewSubject: vi.fn(async () => false) }));
 vi.mock('@/lib/audit/log', () => ({ logAuditAsService: vi.fn(async () => {}) }));
 vi.mock('@/lib/final-lock', () => ({ finalLockErrorForMonths: vi.fn(async () => 'LOLOS-LINGKUP') }));
 
@@ -26,6 +25,11 @@ describe('orphansOf', () => {
   it('masih ada SPV lain yang aktif → tidak', () =>
     expect(ids([...links, { spv_id: 'T', employee_id: 'A' }], [p('S', false, 'spv'), p('T', true, 'spv'), p('A')])).toEqual([]));
   it('tak pernah punya SPV → tidak', () => expect(ids([], [p('A')])).toEqual([]));
+  it('SPV yang keluar punya manager aktif → tidak (diurus manager)', () => {
+    const l = [...links, { spv_id: 'M', employee_id: 'S' }];
+    expect(ids(l, [p('S', false, 'spv'), p('M', true, 'manager'), p('A')])).toEqual([]);
+    expect(ids(l, [p('S', false, 'spv'), p('M', false, 'manager'), p('A')])).toEqual(['A']);
+  });
   it('SPV, Direksi, dan eksternal dikecualikan', () => {
     for (const x of [p('A', true, 'spv'), p('A', true, 'direksi'), p('A', true, 'employee', true)]) {
       expect(ids(links, [p('S', false, 'spv'), x])).toEqual([]);
@@ -62,8 +66,8 @@ function setup(role: string, o: { spvActive?: boolean; coordinated?: boolean; fi
   vi.mocked(createClient).mockResolvedValue(makeClient({ user: { id: UID }, tables: { employees: [{ data: me }], periods: [{ data: { id: 'p1' } }] } }) as any);
   const admin = makeClient({ tables: {
     spv_team_members: [{ data: [{ spv_id: 'S', employee_id: EMP }] }],
-    coordinator_team_members: [{ data: o.coordinated ? [{ employee_id: EMP }] : [] }, { data: null }],
-    employees: [...(o.first ?? []).map((data) => ({ data })), { data: [p('S', !!o.spvActive, 'spv'), p(EMP)] }, { data: [] }],
+    coordinator_team_members: [{ data: o.coordinated ? [{ coordinator_id: 'C', employee_id: EMP }] : [] }, { data: null }],
+    employees: [...(o.first ?? []).map((data) => ({ data })), { data: [p('S', !!o.spvActive, 'spv'), p('C'), p(EMP)] }, { data: [] }],
     final_reports: [{ data: { status: 'in_review' } }, { data: [{ employee_id: EMP }] }],
   } });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -19,6 +19,11 @@ describe('guidesFor — panduan di Akun Saya mengikuti izin terkini', () => {
     expect(guidesFor({ role: 'direksi' }, false)).toEqual(['2E']);
   });
 
+  it('Manager → 2G; Manager berizin HRD Admin → 2D + 2G', () => {
+    expect(guidesFor({ role: 'manager' }, false)).toEqual(['2G']);
+    expect(guidesFor({ role: 'manager', is_hrd_admin: true }, false)).toEqual(['2D', '2G']);
+  });
+
   it('flag koordinator pada SPV diabaikan (sama dengan gerbang menu)', () => {
     expect(guidesFor({ role: 'spv', is_coordinator: true }, false)).toEqual(['2B']);
   });

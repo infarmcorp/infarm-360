@@ -9,7 +9,7 @@ import { loadVisibleViolations, violationPageAllowed, type ViolationHandler } fr
 import { PeriodPicker } from '../../pengembangan/period-picker';
 import { ViolationBoard, type BoardPerson } from './violation-board';
 
-const KIND_LABEL: Record<ViolationHandler['kind'], string> = { coordinator: 'Koordinator', spv: 'SPV', direksi: 'Direksi' };
+const KIND_LABEL: Record<ViolationHandler['kind'], string> = { coordinator: 'Koordinator', spv: 'Supervisor', manager: 'Manager', direksi: 'Direksi' };
 
 /**
  * LAPORAN PELANGGARAN — halaman atasan (koordinator / SPV / HRD Mode SPV: laporan tentang timnya) dan Direksi (semua
@@ -24,7 +24,7 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
   const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, is_coordinator').eq('id', user.id).maybeSingle();
   const hrdMode = (await cookies()).get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
   if (!me || !violationPageAllowed(me, hrdMode)) {
-    return <Shell><p className="text-[13px] text-ink-soft">Halaman ini untuk Koordinator, SPV, dan Direksi. Laporan ditangani atasan langsung pegawai yang dilaporkan.</p></Shell>;
+    return <Shell><p className="text-[13px] text-ink-soft">Halaman ini untuk Koordinator, Supervisor, Manager, dan Direksi. Laporan ditangani atasan langsung pegawai yang dilaporkan.</p></Shell>;
   }
   const isDireksi = me.role === 'direksi';
 
@@ -109,7 +109,7 @@ export default async function LaporanPelanggaranPage({ searchParams }: { searchP
           Laporan tidak memengaruhi skor. Status dan tanggapan dibaca pelapor di menu Laporkan Pelanggaran → Laporan Saya;
           tulis seperlunya karena pelapor bisa menunjukkannya ke orang lain.
           {isDireksi
-            ? ' Laporan tentang SPV, pegawai tanpa atasan aktif, dan laporan yang masuk sebelum perubahan alur ditindaklanjuti Direksi.'
+            ? ' Laporan tentang Direksi, supervisor, pegawai tanpa atasan aktif, dan laporan yang masuk sebelum perubahan alur ditindaklanjuti Direksi.'
             : ' Jaga kerahasiaan isi laporan dan jangan mencari tahu siapa pelapornya. Direksi melihat semua laporan beserta statusnya.'}
         </Note>
       </div>

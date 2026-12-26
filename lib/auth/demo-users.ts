@@ -9,7 +9,7 @@
  *  - ganti password tiap user, jangan pakai password bersama;
  *  - jangan commit password asli — buat user via Supabase Auth, bukan file ini.
  */
-export type UserRole = 'employee' | 'spv' | 'hrd' | 'direksi';
+export type UserRole = 'employee' | 'spv' | 'manager' | 'hrd' | 'direksi';
 
 export interface DemoUser {
   emp_code: string;

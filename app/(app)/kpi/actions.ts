@@ -6,6 +6,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { rpcMissing } from '@/lib/supabase/rpc';
 import { finalLockErrorForMonths } from '@/lib/final-lock';
 import { loadManagedOrphans } from '@/lib/orphan-team';
+import { direksiReach, kpiHandled, managerReach } from '@/lib/team-reach';
 
 /**
  * Input KPI bulanan (peran SPV). PANDUAN: "Pengisian Manual Apps".
@@ -14,8 +15,8 @@ import { loadManagedOrphans } from '@/lib/orphan-team';
  *  - KPI HANYA bisa diubah LEWAT UI (Server Action ini). RLS tak lagi memberi hak tulis
  *    kpi_scores/kpi_audit ke pengguna mana pun (termasuk HRD) → API langsung ditolak.
  *  - Karena itu LINGKUP ditegakkan DI SINI (`assertKpiScope`), SAMA dengan daftar yang tampil di UI:
- *    HRD (posisi, Mode SPV) → pegawai se-divisinya + diri; SPV → tim + diri; Koordinator → tim
- *    naungannya. Lalu tulis via service_role.
+ *    HRD (posisi, Mode SPV) → pegawai se-divisinya + diri + anak buah SPV yang keluar; Direksi → anak buah SPV
+ *    yang keluar + pegawai tanpa atasan; Manager → diri + staf tanpa SPV/koordinator; SPV → tim + diri; Koordinator → tim naungannya. Lalu tulis via service_role.
  *  - Skor + jejak audit ditulis dalam SATU transaksi (fungsi DB kpi_save_with_audit /
  *    kpi_delete_with_audit) → tak mungkin ada skor tanpa Komentar Audit.
  */
@@ -29,21 +30,26 @@ type Me = { role: string | null; is_coordinator: boolean | null; is_hrd_admin: b
  */
 async function assertKpiScope(svc: Svc, me: Me, userId: string, empIds: string[]): Promise<string | null> {
   if (me?.role === 'hrd') {
-    // HRD posisi (Mode SPV) → pegawai se-divisinya (bukan Direksi) + dirinya sendiri.
+    // HRD posisi (Mode SPV) → pegawai se-divisinya (bukan Direksi/Manager) + dirinya sendiri.
     const { data, error } = await svc.from('employees').select('id, dept, role').in('id', empIds);
     if (error) return 'Gagal memeriksa divisi pegawai: ' + error.message;
     const byId = new Map((data ?? []).map((e) => [e.id, e]));
     const outside = empIds.filter((id) => {
       const e = byId.get(id);
-      return !(e && (id === userId || (e.dept === me.dept && e.role !== 'direksi')));
+      return !(e && (id === userId || (e.dept === me.dept && e.role !== 'direksi' && e.role !== 'manager')));
     });
     // Di luar divisi: hanya anak buah SPV yang keluar (lib/orphan-team.ts).
     return await allManagedOrphans(outside) ? null : 'Sebagian pegawai berada di luar divisi Anda.';
   }
   if (me?.role === 'direksi') {
-    return await allManagedOrphans(empIds) ? null : 'Direksi hanya dapat mengisi KPI pegawai yang SPV-nya sudah keluar.';
+    const mine = new Set(kpiHandled(await direksiReach()).map((p) => p.id));
+    return empIds.every((id) => mine.has(id)) ? null : 'Direksi hanya dapat mengisi KPI pegawai yang tidak punya koordinator, supervisor, atau manager.';
   }
-  if (me?.role !== 'spv') return 'Hanya SPV, Koordinator, atau HRD (Mode SPV) yang dapat mengubah KPI.';
+  if (me?.role === 'manager') {
+    const mine = new Set([userId, ...kpiHandled(await managerReach(userId)).map((p) => p.id)]);
+    return empIds.every((id) => mine.has(id)) ? null : 'Manager hanya dapat mengisi KPI dirinya dan pegawai yang tidak punya koordinator atau supervisor.';
+  }
+  if (me?.role !== 'spv') return 'Hanya Supervisor, Manager, Koordinator, atau HRD (Mode Supervisor) yang dapat mengubah KPI.';
   const { data: team, error } = await svc.from('spv_team_members')
     .select('employee_id').eq('spv_id', userId).in('employee_id', empIds);
   if (error) return 'Gagal memeriksa tim: ' + error.message;
@@ -104,7 +110,7 @@ export async function saveKpiScores(raw: unknown): Promise<SaveKpiResult> {
   if (!auth.user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
   const { data: me } = await supabase.from('employees').select('role, is_coordinator, is_hrd_admin, dept').eq('id', auth.user.id).maybeSingle();
   const empIds = rows.map((r) => r.employeeId);
-  const isPureCoordinator = !!me?.is_coordinator && me.role !== 'spv' && me.role !== 'hrd' && me.role !== 'direksi';
+  const isPureCoordinator = !!me?.is_coordinator && me.role === 'employee';
 
   // PERAN & LINGKUP DULU — sebelum membaca data pegawai via service_role, agar pemanggil tak
   // berwenang (mis. memanggil action langsung dgn UUID acak) tak bisa mengetahui nama pegawai dari
@@ -162,7 +168,7 @@ export async function saveKpiScores(raw: unknown): Promise<SaveKpiResult> {
       .from('coordinator_team_members').select('employee_id').in('employee_id', empIds);
     const coordinated = new Set((ct ?? []).map((r) => r.employee_id));
     if (empIds.some((id) => coordinated.has(id))) {
-      return { ok: false, error: 'Sebagian pegawai dikoordinasikan oleh Koordinator — KPI mereka diinput koordinatornya, bukan SPV.' };
+      return { ok: false, error: 'Sebagian pegawai dikoordinasikan oleh Koordinator — KPI mereka diinput koordinatornya, bukan supervisor.' };
     }
   }
 
@@ -273,7 +279,7 @@ export async function deleteKpiScore(raw: unknown): Promise<DeleteKpiResult> {
   const { data: me } = await supabase.from('employees').select('role, is_coordinator, is_hrd_admin, dept').eq('id', auth.user.id).maybeSingle();
 
   // KOORDINATOR "murni": hapus KPI HANYA pegawai naungannya, via service_role (RLS menolaknya).
-  const isCoord = me?.is_coordinator && me.role !== 'spv' && me.role !== 'hrd' && me.role !== 'direksi';
+  const isCoord = me?.is_coordinator && me.role === 'employee';
   const svc = createAdminClient();
   if (isCoord) {
     const { data: link } = await svc.from('coordinator_team_members')

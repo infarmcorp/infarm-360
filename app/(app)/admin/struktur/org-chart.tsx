@@ -6,11 +6,12 @@ import type { Person } from './struktur-view';
 
 export type OrgNode = Person & { children: OrgNode[] };
 
-const ROLE_LABEL: Record<Person['role'], string> = { employee: 'STAF', spv: 'SUPERVISOR', hrd: 'HRD ADMIN', direksi: 'DIREKSI' };
+const ROLE_LABEL: Record<Person['role'], string> = { employee: 'STAF', spv: 'SUPERVISOR', manager: 'MANAGER', hrd: 'HRD ADMIN', direksi: 'DIREKSI' };
 // Kotak per peran (Design System Infarm): puncak (Direksi) hijau tua solid → pemimpin (SPV/HRD) hijau pucat
 // → staf kartu putih bergaris. Koordinator (staf) ditandai krem agar lapisan koordinasi terbaca.
 const ROLE_BOX: Record<Person['role'], string> = {
   direksi: 'bg-infarm-dark text-white border-infarm-dark',
+  manager: 'bg-infarm-light text-ink border-infarm-light',
   hrd: 'bg-brand-tint text-ink border-infarm-light',
   spv: 'bg-brand-tint text-ink border-infarm-light',
   employee: 'bg-surface text-ink border-line',

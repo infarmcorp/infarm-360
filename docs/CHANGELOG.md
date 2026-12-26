@@ -8,6 +8,29 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-26 — Istilah "SPV" menjadi "supervisor"
+- Semua teks yang dibaca pengguna kini menulis **supervisor**, sama dengan video panduan pegawai. Termasuk nama peran di halaman login,
+  tombol **Mode Supervisor** dan **Rilis ke Supervisor**, pesan, email, serta PANDUAN.
+- Hak akses, alur persetujuan, dan angka tidak berubah. Berkas impor lama yang berisi "SPV" tetap diterima.
+- Hasil ekspor: status laporan "Ditinjau SPV" kini tertulis "Ditinjau Supervisor".
+- Catatan lama di Log Aktivitas dan di dokumen ini tetap memakai "SPV".
+
+### 2026-12-24 — Peran Manager
+- Keputusan pemilik: ada tingkat Manager di antara SPV dan Direksi. Urutannya Pegawai → Koordinator → SPV → Manager → Direksi, dan
+  tingkat yang tidak ada dilewati.
+- Laporan dan Rencana Pengembangan SPV yang punya manager disetujui manager saja. Direksi melihat statusnya tanpa menyetujui lagi.
+- Manager melihat tim SPV-nya hanya baca, dan menangani sendiri staf yang tidak punya koordinator atau SPV. Satu manager boleh
+  membawahi SPV dari beberapa divisi.
+- Pegawai yang tidak punya koordinator, SPV, maupun manager kini langsung ke Direksi (sebelumnya rencananya diurus HRD).
+- Bila SPV keluar dan punya manager, timnya diurus manager itu. Tanpa manager, tetap SPV HRD dan Direksi.
+- Laporan pelanggaran mengikuti urutan yang sama. Teks kerahasiaan di formulir kini menyebut manager.
+- HRD memasangkan manager di Kelola Pegawai lewat kolom Atasan/SPV. Berlaku sejak dipasangkan, termasuk untuk laporan yang belum disetujui.
+- Rumus dan bobot nilai tidak berubah.
+
+### 2026-12-24 — Direksi bisa dilaporkan
+- Keputusan pemilik: Direksi bisa dipilih di Laporkan Pelanggaran, dan laporannya dibaca serta ditindaklanjuti Direksi sendiri.
+- Saat pelapor memilih Direksi, teks kerahasiaan di formulir memberi tahu hal itu sebelum laporan dikirim.
+
 ### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD
 - Keputusan pemilik: laporan masuk ke atasan langsung pegawai yang dilaporkan. Pegawai berkoordinator → koordinatornya, pegawai tanpa
   koordinator → SPV-nya, koordinator → SPV-nya, SPV → Direksi. SPV ikut membaca laporan pegawai berkoordinator tanpa bisa mengubah.

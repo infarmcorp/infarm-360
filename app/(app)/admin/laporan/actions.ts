@@ -232,7 +232,7 @@ export async function releaseToSpv(employeeId: string): Promise<FinalizeResult> 
   const actor = await resolveReportWriteActor(supabase, employeeId);
   if (!actor.ok) return { ok: false, error: actor.error };
   // Rilis ke SPV mengubah status = tingkat FINALISASI (bukan "Meringkas").
-  if (!actor.canFinalize) return { ok: false, error: 'Akses Anda hanya mencakup meringkas, bukan merilis laporan ke SPV.' };
+  if (!actor.canFinalize) return { ok: false, error: 'Akses Anda hanya mencakup meringkas, bukan merilis laporan ke supervisor.' };
   const db = actor.db;
 
   const { data: ap } = await db
@@ -252,7 +252,7 @@ export async function releaseToSpv(employeeId: string): Promise<FinalizeResult> 
     .eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
 
   if (existing?.status === 'finalized') {
-    return { ok: false, error: 'Laporan sudah difinalisasi — tidak bisa dikembalikan ke tahap tinjauan SPV' };
+    return { ok: false, error: 'Laporan sudah difinalisasi — tidak bisa dikembalikan ke tahap tinjauan supervisor' };
   }
 
   if (existing) {
@@ -271,7 +271,7 @@ export async function releaseToSpv(employeeId: string): Promise<FinalizeResult> 
   const { data: emp } = await db.from('employees').select('name').eq('id', employeeId).maybeSingle();
   await logReportAction(actor, {
     action: 'report.release_spv', category: 'laporan',
-    summary: `Merilis Hasil Akhir ${emp?.name ?? employeeId} ke SPV untuk ditinjau (Skor Akhir ${final})`,
+    summary: `Merilis Hasil Akhir ${emp?.name ?? employeeId} ke supervisor untuk ditinjau (Skor Akhir ${final})`,
     targetType: 'employee', targetId: employeeId, targetLabel: emp?.name ?? null,
     meta: { final_score: final, period_id: ap.id, via_grant: actor.viaGrant },
   });
@@ -335,7 +335,7 @@ export async function bulkFinalizeAccepted(): Promise<BulkFinalizeResult> {
     if (final == null) { skipped.push({ name: label, reason: 'Skor Akhir belum bisa dihitung (KPI & 360° kosong)' }); continue; }
     // ACC diberikan atas angka yang dirilis; bila Skor Akhir kini berbeda, jangan finalisasi otomatis.
     if (r.final_score != null && hasScoreDrift(final, r.final_score)) {
-      skipped.push({ name: label, reason: `Skor Akhir berubah sejak disetujui (${Number(r.final_score).toFixed(2)} → ${fmt2(final)}). Rilis ulang ke SPV untuk persetujuan baru` });
+      skipped.push({ name: label, reason: `Skor Akhir berubah sejak disetujui (${Number(r.final_score).toFixed(2)} → ${fmt2(final)}). Rilis ulang ke supervisor untuk persetujuan baru` });
       continue;
     }
     // Baca balik baris yang benar-benar berubah: update yang ditolak RLS/trigger secara diam-diam

@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { canAdmin } from '@/lib/auth/roles';
 import { getTodos } from '@/lib/todos/compute';
-import { loadManagedOrphans } from '@/lib/orphan-team';
+import { direksiReach, kpiHandled } from '@/lib/team-reach';
 import { AppShell, type Role } from './app-shell';
 import { aiSummaryEnabled } from '@/lib/ai/gemini';
 
@@ -43,8 +43,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Sidebar desktop ditutup? (cookie diset AppShell saat tombol ☰ ditekan) — dibaca di server agar tak berkedip.
   const sidebarCollapsed = jar.get('sidebar_collapsed')?.value === '1';
 
-  // Direksi: menu Input KPI hanya selama ada anak buah SPV yang keluar. Gagal baca → menu tak tampil.
-  const direksiKpi = role === 'direksi' && (await loadManagedOrphans().catch(() => [])).some((o) => o.isActive);
+  // Direksi: menu Input KPI hanya selama ada pegawai tanpa koordinator/SPV/manager. Gagal baca → menu tak tampil.
+  const direksiKpi = role === 'direksi' && (await direksiReach().then(kpiHandled).catch(() => [])).some((p) => p.isActive);
 
   // Tugas & Notifikasi (diturunkan dari data; best-effort, tak memblokir render).
   const todos = await getTodos(supabase, user.id, role, hrdMode);

@@ -9,7 +9,7 @@ import {
 /**
  * Rencana Pengembangan (0055) — aturan murni: siapa atasan, siapa boleh bertindak/melihat, kelengkapan isi.
  * Keputusan pemilik 2026-11-03: koordinator → anggota timnya; SPV → anggota tanpa koordinator & koordinator;
- * Direksi → SPV dan HRD/pegawai yang memimpin tim; selain itu → HRD. Persetujuan HRD hanya posisi HRD.
+ * Direksi → SPV dan HRD/pegawai yang memimpin tim; sejak 2026-12-24 Manager di antara SPV & Direksi, dan tanpa atasan → Direksi. Persetujuan HRD hanya posisi HRD.
  */
 const E = 'emp', C = 'coord', S = 'spv', D = 'dir', H = 'hrd';
 const actor = (id: string, row: Omit<PlanActor, 'id'>): PlanActor => ({ id, ...row });
@@ -33,11 +33,11 @@ describe('resolveSupervisor', () => {
     expect(resolveSupervisor({ employeeId: C, role: 'employee', leadsTeam: false, coordinatorIds: [], spvIds: [S] }))
       .toEqual({ kind: 'spv', ids: [S], viewerIds: [] });
   });
-  it('tanpa SPV & koordinator → HRD', () => {
-    expect(resolveSupervisor({ employeeId: E, role: 'hrd', leadsTeam: false, coordinatorIds: [], spvIds: [] }).kind).toBe('hrd');
+  it('tanpa koordinator, SPV & manager → Direksi', () => {
+    expect(resolveSupervisor({ employeeId: E, role: 'hrd', leadsTeam: false, coordinatorIds: [], spvIds: [] }).kind).toBe('direksi');
   });
   it('tak pernah menjadi atasan dirinya sendiri', () => {
-    expect(resolveSupervisor({ employeeId: E, role: 'employee', leadsTeam: false, coordinatorIds: [E], spvIds: [] }).kind).toBe('hrd');
+    expect(resolveSupervisor({ employeeId: E, role: 'employee', leadsTeam: false, coordinatorIds: [E], spvIds: [], managerIds: [E] }).kind).toBe('direksi');
   });
 });
 
@@ -55,11 +55,15 @@ describe('canActAsSupervisor / canViewPlan', () => {
     expect(canActAsSupervisor({ kind: 'direksi', ids: [], viewerIds: [] }, actor(D, { role: 'direksi' }), S, 'spv')).toBe(true);
     expect(canActAsSupervisor({ kind: 'direksi', ids: [], viewerIds: [] }, actor(C, { role: 'employee' }), S, 'spv')).toBe(false);
   });
-  it('atasan cadangan HRD = posisi HRD di Mode Admin saja', () => {
-    const info = { kind: 'hrd' as const, ids: [], viewerIds: [] };
-    expect(canActAsSupervisor(info, actor(H, { role: 'hrd' }), E, 'admin')).toBe(true);
-    expect(canActAsSupervisor(info, actor(H, { role: 'hrd' }), E, 'spv')).toBe(false);
-    expect(canActAsSupervisor(info, actor('x', { role: 'employee', is_hrd_admin: true }), E, 'admin')).toBe(false);
+  it('manager: rencana SPV-nya, di luar Mode Admin; tim SPV hanya dilihat', () => {
+    const M = actor('m', { role: 'manager', is_hrd_admin: true });
+    const own = { kind: 'manager' as const, ids: ['m'], viewerIds: [] };
+    expect(canActAsSupervisor(own, M, S, 'spv')).toBe(true);
+    expect(canActAsSupervisor(own, M, S, 'admin')).toBe(false);
+    expect(canActAsSupervisor(own, actor(D, { role: 'direksi' }), S, 'spv')).toBe(false); // satu tahap, tanpa Direksi
+    const team = { kind: 'spv' as const, ids: [S], viewerIds: ['m'] };
+    expect(canActAsSupervisor(team, M, E, 'spv')).toBe(false);
+    expect(canViewPlan(team, M, E, 'spv')).toBe(true);
   });
   it('tak ada yang bertindak sebagai atasan atas rencananya sendiri', () => {
     expect(canActAsSupervisor({ kind: 'spv', ids: [S], viewerIds: [] }, actor(S, { role: 'spv' }), S, 'spv')).toBe(false);

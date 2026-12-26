@@ -16,7 +16,7 @@ import { Modal, ModalActions } from '../penilaian/modal';
 import { FIELD, FIELD_LABEL } from '@/components/infarm-ui';
 import { BTN_GHOST, BTN_PRIMARY, FIELD_AREA } from '../penilaian/penilaian-ui';
 
-type Candidate = { id: string; name: string; dept: string };
+type Candidate = { id: string; name: string; dept: string; isDireksi: boolean };
 /** Kategori budaya kerja = nama aspek (nilai yang dikirim = nama). */
 
 const OTHER = 'other';
@@ -42,6 +42,7 @@ export function OutsideNoteButton({ candidates, categories }: { candidates: Cand
   function reset() { setTargetId(''); setCategory(''); setIncidentDate(''); setBody(''); setNote(''); setErr(null); setSent(false); }
   function close() { setOpen(false); reset(); }
   const len = body.trim().length;
+  const aboutDireksi = candidates.some((c) => c.id === targetId && c.isDireksi);
   const unavailable = candidates.length === 0;
 
   function submit() {
@@ -88,8 +89,10 @@ export function OutsideNoteButton({ candidates, categories }: { candidates: Cand
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.06em] text-infarm-soil mb-1">Kerahasiaan</p>
                   <p className="text-xs leading-relaxed text-ink">
-                    Laporan dibaca oleh atasan rekan yang dilaporkan (koordinator dan SPV-nya) serta Direksi. Rekan itu
-                    sendiri tidak dapat melihatnya. Nama Anda tidak ditampilkan; hindari menulis hal yang menunjukkan siapa Anda.
+                    {aboutDireksi
+                      ? <strong>Laporan tentang Direksi dibaca dan ditindaklanjuti oleh Direksi sendiri.</strong>
+                      : 'Laporan dibaca oleh atasan rekan yang dilaporkan (koordinator, supervisor, dan managernya) serta Direksi. Rekan itu sendiri tidak dapat melihatnya.'}
+                    {' '}Nama Anda tidak ditampilkan; hindari menulis hal yang menunjukkan siapa Anda.
                   </p>
                 </div>
               </div>

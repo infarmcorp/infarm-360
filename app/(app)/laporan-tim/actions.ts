@@ -2,8 +2,8 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { isDireksiReviewSubject } from '@/lib/report';
 import { loadManagedOrphans } from '@/lib/orphan-team';
+import { direksiReach, managerReach } from '@/lib/team-reach';
 import { logAuditAsService } from '@/lib/audit/log';
 
 /**
@@ -17,10 +17,9 @@ import { logAuditAsService } from '@/lib/audit/log';
  *  - Koordinator (grant is_coordinator) → laporan pegawai di coordinator_team_members-nya. RLS
  *    tak melayaninya (koordinator = pegawai biasa) → tulis lewat service_role dengan penegakan
  *    server: target wajib di timnya & laporan sudah dirilis. Kolom yang ditulis sama (spv_acc).
- *  - Direksi    → laporan SUBJEK SPV (eskalasi Pegawai→SPV, SPV→Direksi). RLS fr_spv_acc
- *    hanya melayani SPV atas timnya, jadi Direksi menulis lewat service_role dengan
- *    penegakan di server: target wajib SPV & laporan sudah dirilis. Kolom yang ditulis
- *    sama (spv_acc) — untuk subjek SPV maknanya "ACC Direksi".
+ *  - Manager & Direksi → laporan yang penanggung jawabnya mereka menurut urutan atasan (lib/team-reach.ts): SPV → manager-nya;
+ *    manager, SPV tanpa manager, dan pegawai tanpa atasan → Direksi. SATU tahap: laporan SPV yang punya manager TIDAK disetujui
+ *    Direksi lagi (pemilik 2026-12-24). Kolom yang ditulis sama (spv_acc).
  * Baris laporan harus sudah dibuat HRD (draf/final).
  */
 export type AccResult = { ok: true; acc: boolean } | { ok: false; error: string };
@@ -61,7 +60,7 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
   // Jalur Koordinator: ACC pegawai di coordinator_team_members-nya lewat service_role (RLS tak
   // melayaninya). Tegakkan target ada di timnya & sudah dirilis. Cek sebelum jalur SPV (koordinator
   // berposisi employee; SPV/HRD tak diberi grant ini lewat UI, tapi jaga-jaga kecualikan keduanya).
-  if (me?.is_coordinator && me.role !== 'spv' && me.role !== 'hrd' && me.role !== 'direksi') {
+  if (me?.is_coordinator && me.role === 'employee') {
     const admin = createAdminClient();
     const { data: link } = await admin.from('coordinator_team_members')
       .select('employee_id').eq('coordinator_id', user.id).eq('employee_id', employeeId).maybeSingle();
@@ -81,12 +80,20 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
     return { ok: true, acc };
   }
 
-  // Jalur Direksi: ACC subjek SPV lewat service_role (RLS tak melayaninya). Tegakkan
-  // target=SPV & sudah dirilis di server — batas kewenangan nyata, bukan sekadar UI.
-  if (me?.role === 'direksi') {
+  // Jalur Manager & Direksi: lingkup dari urutan atasan terkini & laporan sudah dirilis — ditegakkan di server.
+  if (me?.role === 'direksi' || me?.role === 'manager') {
+    const isManager = me.role === 'manager';
     const admin = createAdminClient();
-    if (!(await isDireksiReviewSubject(employeeId)) && !(await isManagedOrphan(employeeId))) {
-      return { ok: false, error: 'Direksi hanya dapat menyetujui laporan SPV / pemimpin tim, atau pegawai yang SPV-nya sudah keluar' };
+    let allowed: boolean;
+    try {
+      allowed = (isManager ? await managerReach(user.id) : await direksiReach()).handle.some((p) => p.id === employeeId);
+    } catch {
+      return { ok: false, error: 'Gagal memeriksa susunan atasan. Coba lagi nanti.' };
+    }
+    if (!allowed) {
+      return { ok: false, error: isManager
+        ? 'Manager hanya dapat menyetujui laporan supervisor di bawahnya, atau pegawai yang tidak punya koordinator atau supervisor.'
+        : 'Laporan ini disetujui atasan langsungnya. Direksi menyetujui laporan manager, supervisor tanpa manager, dan pegawai tanpa atasan.' };
     }
     const { data: rep } = await admin.from('final_reports').select('status')
       .eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
@@ -97,7 +104,7 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
     const { error } = await admin.from('final_reports').update({ spv_acc: acc })
       .eq('employee_id', employeeId).eq('period_id', ap.id);
     if (error) return { ok: false, error: 'Gagal menyimpan ACC: ' + error.message };
-    await logAcc(actor, 'Direksi', employeeId, acc);
+    await logAcc(actor, isManager ? 'Manager' : 'Direksi', employeeId, acc);
     revalidatePath('/laporan-tim');
     revalidatePath('/admin/laporan');
     return { ok: true, acc };
@@ -110,23 +117,23 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
     const { data: link } = await admin.from('spv_team_members')
       .select('employee_id').eq('spv_id', user.id).eq('employee_id', employeeId).maybeSingle();
     if (!link) return { ok: false, error: 'Pegawai ini bukan anggota tim Anda.' };
-    via = 'SPV';
+    via = 'Supervisor';
   } else if (me?.role === 'hrd') {
     const { data: t } = await admin.from('employees').select('dept, role, is_external').eq('id', employeeId).maybeSingle();
-    const own = !!t && !!me.dept && t.dept === me.dept && t.role !== 'direksi' && !t.is_external;
+    const own = !!t && !!me.dept && t.dept === me.dept && t.role !== 'direksi' && t.role !== 'manager' && !t.is_external;
     if (!own && !(await isManagedOrphan(employeeId))) {
-      return { ok: false, error: 'HRD (Mode SPV) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi dan pegawai eksternal.' };
+      return { ok: false, error: 'HRD (Mode Supervisor) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi, Manager, dan pegawai eksternal.' };
     }
-    via = 'HRD (Mode SPV)';
+    via = 'HRD (Mode Supervisor)';
   } else {
-    return { ok: false, error: 'Hanya SPV, Koordinator, Direksi, atau HRD (Mode SPV) yang dapat memberi persetujuan.' };
+    return { ok: false, error: 'Hanya Supervisor, Manager, Koordinator, Direksi, atau HRD (Mode Supervisor) yang dapat memberi persetujuan.' };
   }
 
   // Pegawai yang punya KOORDINATOR di-ACC oleh koordinatornya, bukan SPV — tolak di server
   // (bukan sekadar menyembunyikan tombol).
   const { data: coordLink } = await admin
     .from('coordinator_team_members').select('employee_id').eq('employee_id', employeeId).maybeSingle();
-  if (coordLink) return { ok: false, error: 'Laporan ini disetujui oleh koordinatornya, bukan SPV' };
+  if (coordLink) return { ok: false, error: 'Laporan ini disetujui oleh koordinatornya, bukan supervisor' };
 
   // ACC baru boleh setelah HRD "Rilis ke SPV" (status in_review/finalized). Saat masih
   // draf, SPV belum boleh meng-ACC — tegakkan di server (bukan hanya menyembunyikan tombol).

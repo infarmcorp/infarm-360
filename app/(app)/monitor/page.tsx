@@ -1,9 +1,11 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { canAdmin, canCoordinate } from '@/lib/auth/roles';
+import { belowManager, canAdmin, canCoordinate } from '@/lib/auth/roles';
 import { finalScoreOf, kpiAvgOf, displayedFinalOf, playerClassOf } from '@/lib/scoring';
 import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
+import { managerReach } from '@/lib/team-reach';
+import { fetchAllByIds } from '@/lib/supabase/paginate';
 import { trendOf } from '@/lib/trend';
 import { scoreMaps, companyAverages, teamAverages } from '@/lib/team-metrics';
 import { TeamTable, type TeamRow } from '@/app/(app)/laporan-tim/team-table';
@@ -51,10 +53,12 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
   const adminView = canAdmin(me) && hrdMode === 'admin';
   const supervisorView = !adminView && (role === 'spv' || role === 'hrd');
   // Koordinator: bukan SPV/HRD tapi punya grant is_coordinator → Monitor untuk naungannya saja.
-  const coordinatorView = !adminView && !supervisorView && canCoordinate(me);
-  if (!supervisorView && !coordinatorView) {
+  const coordinatorView = !adminView && role === 'employee' && canCoordinate(me);
+  // Manager: dirinya + semua pegawai di bawahnya, termasuk tim SPV-nya (lib/team-reach.ts; service_role berlingkup).
+  const managerView = !adminView && role === 'manager';
+  if (!supervisorView && !coordinatorView && !managerView) {
     return <Shell><div className={CARD}>
-      <p className="text-[13px] text-ink-soft">Halaman ini untuk SPV, Koordinator, atau HRD dalam Mode SPV.</p></div></Shell>;
+      <p className="text-[13px] text-ink-soft">Halaman ini untuk Supervisor, Manager, Koordinator, atau HRD dalam Mode Supervisor.</p></div></Shell>;
   }
 
   const { data: periodRows } = await supabase
@@ -69,7 +73,7 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
   // Koordinator → HANYA pegawai naungannya (coordinator_team_members), TANPA dirinya.
   // Koordinator = pegawai biasa di RLS → semua data (lingkup + tren) dibaca via service_role.
   let empRows: { id: string; name: string; nickname: string | null; dept: string; is_active: boolean }[] = [];
-  const dataClient = coordinatorView ? createAdminClient() : supabase;
+  const dataClient = coordinatorView || managerView ? createAdminClient() : supabase;
   if (coordinatorView) {
     const admin = dataClient;
     const { data: team } = await admin.from('coordinator_team_members').select('employee_id').eq('coordinator_id', user.id);
@@ -78,15 +82,20 @@ export default async function MonitorPage({ searchParams }: { searchParams: Prom
       ? await admin.from('employees').select('id, name, nickname, dept, is_active').in('id', memberIds)
       : { data: [] as { id: string; name: string; nickname: string | null; dept: string; is_active: boolean }[] };
     empRows = data ?? [];
+  } else if (managerView) {
+    const reach = await managerReach(user.id);
+    const ids = [user.id, ...reach.handle.map((p) => p.id), ...reach.view.map((p) => p.id)];
+    empRows = await fetchAllByIds<(typeof empRows)[number]>(ids, (chunk, from, to) =>
+      dataClient.from('employees').select('id, name, nickname, dept, is_active').in('id', chunk).order('id').range(from, to));
   } else if (role === 'spv') {
     const { data: team } = await supabase.from('spv_team_members').select('employee_id').eq('spv_id', user.id);
     const ids = [...new Set([user.id, ...(team ?? []).map((t) => t.employee_id)])];
     const { data } = await supabase.from('employees').select('id, name, nickname, dept, is_active').in('id', ids);
     empRows = data ?? [];
   } else {
-    const { data } = await supabase.from('employees').select('id, name, nickname, dept, is_active')
+    const { data } = await supabase.from('employees').select('id, name, nickname, dept, role, is_active')
       .or(deptOrIds(me?.dept ?? '__none__', await loadOrphanIds())).neq('role', 'direksi').eq('is_external', false);
-    empRows = data ?? [];
+    empRows = belowManager(data ?? []);
   }
   if (empRows.length === 0) {
     return <Shell><Header coordinator={coordinatorView} /><Toolbar periods={periodList} current={sel.id} /><p className="text-[13px] text-ink-soft mt-4">Belum ada pegawai dalam lingkup Anda.</p></Shell>;

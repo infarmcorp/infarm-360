@@ -64,7 +64,7 @@ export function MyRequests({ requests }: { requests: MyRequest[] }) {
                 {r.kind === 'add' && r.status === 'approved' && (
                   <p className="text-xs text-brand-ink mt-2 bg-brand-tint rounded-control px-3 py-2 leading-relaxed">
                     Disetujui. Buka tab <strong>Penilaian</strong>, cari {r.targetName}, lalu mulai menilai
-                    (penilaian ini bersifat <strong>Opsional</strong>).
+                    (penilaian ini <strong>wajib dikirim sebelum deadline</strong>).
                   </p>
                 )}
               </div>

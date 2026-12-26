@@ -8,6 +8,11 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-27 — Perbaikan teks penilaian (rilis 2026-12-27)
+- **Permohonan Saya:** ajuan yang disetujui kini tertulis wajib dikirim sebelum deadline, sama dengan label "Ajuan · wajib selesai" di
+  daftar penilaian. Sebelumnya tertulis "Opsional".
+- Pesan setelah mengirim penilaian: spasi yang hilang setelah "berhasil dikirim." ditambahkan.
+
 ### 2026-12-26 — Satu pegawai satu koordinator (rilis 2026-12-26)
 - Keputusan pemilik: seorang pegawai hanya boleh berada di satu tim koordinator, supaya jelas siapa yang mengisi KPI, menyetujui
   laporan, dan menangani laporan pelanggarannya. Sebelumnya aplikasi membiarkan dua koordinator sekaligus.

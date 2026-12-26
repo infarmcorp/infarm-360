@@ -16,7 +16,7 @@ import { direksiReach, kpiHandled, managerReach } from '@/lib/team-reach';
  *    kpi_scores/kpi_audit ke pengguna mana pun (termasuk HRD) → API langsung ditolak.
  *  - Karena itu LINGKUP ditegakkan DI SINI (`assertKpiScope`), SAMA dengan daftar yang tampil di UI:
  *    HRD (posisi, Mode SPV) → pegawai se-divisinya + diri + anak buah SPV yang keluar; Direksi → anak buah SPV
- *    yang keluar + pegawai tanpa atasan; Manager → diri + staf tanpa SPV/koordinator; SPV → tim + diri; Koordinator → tim naungannya. Lalu tulis via service_role.
+ *    yang keluar + pegawai tanpa atasan; Manager → diri + staf tanpa SPV/koordinator; SPV → tim + diri; Koordinator → tim naungannya. Pegawai berkoordinator hanya oleh koordinatornya. Lalu tulis via service_role.
  *  - Skor + jejak audit ditulis dalam SATU transaksi (fungsi DB kpi_save_with_audit /
  *    kpi_delete_with_audit) → tak mungkin ada skor tanpa Komentar Audit.
  */
@@ -55,6 +55,13 @@ async function assertKpiScope(svc: Svc, me: Me, userId: string, empIds: string[]
   if (error) return 'Gagal memeriksa tim: ' + error.message;
   const allowed = new Set([userId, ...(team ?? []).map((t) => t.employee_id)]); // tim + diri sendiri (0008)
   return empIds.every((id) => allowed.has(id)) ? null : 'Sebagian pegawai berada di luar tim Anda.';
+}
+
+/** Ada pegawai berkoordinator? Gagal membaca = ditolak (gagal tertutup). null = tak ada. */
+async function coordinatedError(svc: Svc, empIds: string[]): Promise<string | null> {
+  const { data, error } = await svc.from('coordinator_team_members').select('employee_id').in('employee_id', empIds);
+  if (error) return 'Gagal memeriksa koordinator: ' + error.message;
+  return data?.length ? 'Sebagian pegawai dikoordinasikan oleh Koordinator — KPI mereka dikelola koordinatornya.' : null;
 }
 
 async function allManagedOrphans(ids: string[]): Promise<boolean> {
@@ -161,16 +168,9 @@ export async function saveKpiScores(raw: unknown): Promise<SaveKpiResult> {
     return saveKpiAsCoordinator(auth.user.id, ym, rows, empIds);
   }
 
-  // SPV: pegawai yang PUNYA koordinator diinput koordinatornya, bukan SPV → tolak di server.
-  // (HRD dibiarkan sebagai fallback/override tepercaya; daftar UI-nya sudah mengecualikan.)
-  if (me?.role === 'spv') {
-    const { data: ct } = await createAdminClient()
-      .from('coordinator_team_members').select('employee_id').in('employee_id', empIds);
-    const coordinated = new Set((ct ?? []).map((r) => r.employee_id));
-    if (empIds.some((id) => coordinated.has(id))) {
-      return { ok: false, error: 'Sebagian pegawai dikoordinasikan oleh Koordinator — KPI mereka diinput koordinatornya, bukan supervisor.' };
-    }
-  }
+  // Pegawai yang PUNYA koordinator diinput koordinatornya, bukan SPV/HRD (paritas) → tolak di server.
+  const coordErr = await coordinatedError(svc, empIds);
+  if (coordErr) return { ok: false, error: coordErr };
 
   // Tolak input ke periode yang sudah dikunci (server-side; RLS tidak mengecek ini).
   const { data: openMonth } = await supabase
@@ -285,16 +285,12 @@ export async function deleteKpiScore(raw: unknown): Promise<DeleteKpiResult> {
     const { data: link } = await svc.from('coordinator_team_members')
       .select('employee_id').eq('coordinator_id', auth.user.id).eq('employee_id', employeeId).maybeSingle();
     if (!link) return { ok: false, error: 'Pegawai ini di luar tim koordinasi Anda.' };
-  } else if (me?.role === 'spv') {
-    // SPV tak boleh menghapus KPI pegawai berkoordinator (itu wewenang koordinatornya).
-    const { data: coordLink } = await svc.from('coordinator_team_members')
-      .select('employee_id').eq('employee_id', employeeId).maybeSingle();
-    if (coordLink) return { ok: false, error: 'Pegawai ini dikoordinasikan oleh Koordinator — KPI-nya dikelola koordinatornya.' };
   }
 
   // Lingkup SPV/HRD ditegakkan di server (RLS tak lagi memberi hak tulis KPI — migrasi 0042).
   if (!isCoord) {
-    const scopeErr = await assertKpiScope(svc, me, auth.user.id, [employeeId]);
+    const scopeErr = await assertKpiScope(svc, me, auth.user.id, [employeeId])
+      ?? await coordinatedError(svc, [employeeId]); // KPI pegawai berkoordinator dikelola koordinatornya
     if (scopeErr) return { ok: false, error: scopeErr };
   }
 

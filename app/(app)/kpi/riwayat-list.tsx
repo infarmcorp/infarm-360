@@ -39,7 +39,8 @@ export function RiwayatList({ entries, page, total, pageSize, query }: { entries
   const nav = (patch: Record<string, string | null>) => {
     const sp = new URLSearchParams(params.toString());
     for (const [k, v] of Object.entries(patch)) { if (v === null || v === '') sp.delete(k); else sp.set(k, v); }
-    router.replace(`${pathname}?${sp.toString()}`);
+    // scroll: false — pindah halaman/cari tidak melempar layar ke atas (pengguna 2026-12-22).
+    router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
   };
   const submitSearch = (e: React.FormEvent) => { e.preventDefault(); nav({ auditQ: q.trim() || null, auditPage: null }); };
 

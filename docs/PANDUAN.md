@@ -1008,10 +1008,11 @@ catatan sesi bisa diunduh lewat Ekspor Dataset → **Rencana Pengembangan & Sesi
 ### 5.10 Monitoring & Audit KPI
 - Dua tab: **Rekapitulasi Kuartal** dan **Riwayat & Audit Perubahan KPI**. Hanya tab yang dibuka yang memuat data.
   Tidak ada tab Input (input adalah tugas Supervisor/Koordinator).
-- **Filter Divisi** di bawah judul menyaring kedua tab ("Seluruh Divisi" = semua). Pilihan tetap terbawa saat
-  ganti tab/periode.
+- **Filter Divisi** ada di kanan atas kartu tabel dan menyaring kedua tab ("Seluruh Divisi" = semua). Pilihan tetap
+  terbawa saat ganti tab/periode.
 - **Filter periode** menyaring Rekapitulasi; Riwayat menampilkan semua periode.
-- Riwayat dicari di server (ketik lalu **Enter**), **5 baris per halaman**, terbaru di atas, tidak bisa diubah.
+- Riwayat dicari di server (ketik lalu **Enter**), **5 baris per halaman**, terbaru di atas, tidak bisa diubah. Pindah
+  halaman tidak menggulir layar kembali ke atas.
 - Di Mode Supervisor, semua bagian hanya menampilkan divisi HRD-nya sendiri dan pegawai yang supervisornya sudah keluar.
 - Tidak mengubah data — alat pengawasan atas input Supervisor/Koordinator. Bisa diberikan ke non-HRD lewat Manajemen
   Akses (hanya divisi dalam lingkupnya; filter tidak muncul bila lingkupnya satu divisi).

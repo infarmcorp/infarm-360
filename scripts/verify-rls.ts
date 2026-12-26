@@ -436,7 +436,7 @@ async function main() {
       // Catatan tentang EMP ditulis server (service_role). Tak ada peran — termasuk HRD — yang boleh membaca
       // atau menulis tabelnya langsung lewat API; HRD membacanya lewat server (detail laporan Mode Admin).
       const { error: seedErr } = await admin.from('outside_mapping_notes').insert({
-        period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, body: 'CATATAN RAHASIA RLS — uji anonim',
+        period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, incident_date: '2026-01-15', body: 'CATATAN RAHASIA RLS — uji anonim',
       });
       check('Server (service_role) MENULIS catatan DIIZINKAN (kontrol positif)', !seedErr, seedErr?.message ?? '');
       const { data: seen } = await admin.from('outside_mapping_notes').select('id').eq('period_id', aid.periodId);
@@ -450,13 +450,13 @@ async function main() {
       {
         const c = await loginAs(FIX.OTH.email);
         const { error } = await c.from('outside_mapping_notes').insert({
-          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, body: 'Disisipkan langsung lewat API anon',
+          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, incident_date: '2026-01-15', body: 'Disisipkan langsung lewat API anon',
         });
         check('Pegawai MENULIS catatan langsung lewat API DITOLAK [0054]', !!error);
         await c.auth.signOut();
       }
       { const { error } = await admin.from('outside_mapping_notes').insert({
-          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, body: '   pendek   ' });
+          period_id: aid.periodId, target_id: id.EMP, aspect_id: aid.aspectId, incident_date: '2026-01-15', body: '   pendek   ' });
         check('Isi catatan < 20 karakter DITOLAK database [0054]', !!error); }
     }
 
@@ -543,6 +543,23 @@ async function main() {
         { const { error } = await admin.from('periods').update({ dev_plan_due: '2099-02-01' }).eq('id', aid.periodId);
           check('Server MENGUBAH batas rencana DIIZINKAN (kontrol positif) [0057]', !error, error?.message ?? ''); }
       }
+    }
+
+    console.log('\n== TANPA LOGIN & AKUN NONAKTIF (0066) ==');
+    {
+      const anon = createClient(URL, ANON, { auth: { autoRefreshToken: false, persistSession: false } });
+      for (const t of ['employees', 'periods', 'culture_aspects', 'indicators', 'qualitative_questions', 'weight_schemes']) {
+        const { data, error } = await anon.from(t).select('*').limit(1);
+        check(`Tanpa login BACA ${t} DITOLAK [0066]`, !!error || (data?.length ?? 0) === 0);
+      }
+      const x = await loginAs(FIX.HRD.email);
+      const seen = async () => (await x.from('employees').select('id').limit(1)).data?.length ?? 0;
+      check('Pegawai aktif BACA direktori DIIZINKAN (kontrol positif) [0066]', (await seen()) === 1);
+      await admin.from('employees').update({ is_active: false }).eq('id', id.HRD);
+      check('Akun dinonaktifkan (sesi masih terbuka) BACA direktori DITOLAK [0066]', (await seen()) === 0);
+      check('Akun HRD dinonaktifkan BACA penilaian DITOLAK [0066]', (await asmtVisible(x)) === 0);
+      await admin.from('employees').update({ is_active: true }).eq('id', id.HRD);
+      await x.auth.signOut();
     }
 
     console.log(`\n== HASIL: ${pass} lolos, ${fail} gagal ==`);

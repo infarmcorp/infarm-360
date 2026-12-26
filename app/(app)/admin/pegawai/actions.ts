@@ -159,6 +159,18 @@ export async function setCoordinatorTeam(coordinatorId: string, employeeIds: unk
     if (outside.length) {
       return { ok: false, error: `Anggota tim koordinator harus sedivisi (${coord.dept}). Di luar divisi: ${outside.map((m) => m.name).join(', ')}.` };
     }
+    // Satu pegawai = SATU koordinator (pemilik 2026-12-26): dua koordinator membuat penanggung jawabnya tidak jelas.
+    const { data: links, error: linkErr } = await supabase.from('coordinator_team_members')
+      .select('coordinator_id, employee_id').in('employee_id', clean);
+    if (linkErr) return { ok: false, error: 'Gagal memeriksa koordinator pegawai. Coba lagi.' };
+    const taken = (links ?? []).filter((l) => l.coordinator_id !== cid);
+    if (taken.length) {
+      const { data: owners } = await supabase.from('employees').select('id, name').in('id', [...new Set(taken.map((l) => l.coordinator_id))]);
+      const ownerName = new Map((owners ?? []).map((o) => [o.id, o.name]));
+      const memberName = new Map((members ?? []).map((m) => [m.id, m.name]));
+      const list = taken.map((l) => `${memberName.get(l.employee_id) ?? 'Pegawai'} sudah di tim ${ownerName.get(l.coordinator_id) ?? 'koordinator lain'}`);
+      return { ok: false, error: `Satu pegawai hanya boleh punya satu koordinator. ${list.join('; ')}. Lepaskan dulu dari sana.` };
+    }
   }
   await supabase.from('coordinator_team_members').delete().eq('coordinator_id', cid);
   if (clean.length) {

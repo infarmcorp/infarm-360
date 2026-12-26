@@ -181,10 +181,46 @@ describe('setCoordinatorTeam — anggota wajib SEDIVISI dgn koordinator (2026-10
         { data: { name: 'Andi', is_coordinator: true, dept: 'Sales' } },
         { data: [{ id: A, name: 'Citra', dept: 'Sales' }, { id: B, name: 'Dodi', dept: 'Sales' }] },
       ],
-      coordinator_team_members: [{ error: null }, { error: null }],
+      // A sudah di tim koordinator ini sendiri → bukan halangan.
+      coordinator_team_members: [{ data: [{ coordinator_id: COORD, employee_id: A }] }, { error: null }, { error: null }],
     } }));
     const r = await setCoordinatorTeam(COORD, [A, B]);
     expect(r.ok).toBe(true);
+  });
+
+  it('tolak pegawai yang sudah di tim koordinator LAIN, sebut nama keduanya, tim lama utuh (2026-12-26)', async () => {
+    const OTHER = '55555555-5555-5555-5555-555555555555';
+    const c = makeClient({ user: { id: UID }, tables: {
+      employees: [
+        { data: HRD },
+        { data: { name: 'Andi', is_coordinator: true, dept: 'Sales' } },
+        { data: [{ id: A, name: 'Citra', dept: 'Sales' }, { id: B, name: 'Dodi', dept: 'Sales' }] },
+        { data: [{ id: OTHER, name: 'Eka' }] },
+      ],
+      coordinator_team_members: [{ data: [{ coordinator_id: COORD, employee_id: A }, { coordinator_id: OTHER, employee_id: B }] }],
+    } });
+    use(c);
+    const r = await setCoordinatorTeam(COORD, [A, B]);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain('Dodi sudah di tim Eka');
+      expect(r.error).not.toContain('Citra');
+    }
+    expect(c.calls.some((x) => x.op === 'delete' || x.op === 'insert')).toBe(false);
+  });
+
+  it('gagal memeriksa koordinator → ditolak, tim lama utuh', async () => {
+    const c = makeClient({ user: { id: UID }, tables: {
+      employees: [
+        { data: HRD },
+        { data: { name: 'Andi', is_coordinator: true, dept: 'Sales' } },
+        { data: [{ id: A, name: 'Citra', dept: 'Sales' }] },
+      ],
+      coordinator_team_members: [{ error: { message: 'x' } }],
+    } });
+    use(c);
+    expect((await setCoordinatorTeam(COORD, [A])).ok).toBe(false);
+    expect(c.calls.some((x) => x.op === 'delete' || x.op === 'insert')).toBe(false);
   });
 });
 

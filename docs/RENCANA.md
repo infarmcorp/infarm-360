@@ -65,8 +65,6 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
   hilang saat periode penilaian ditutup.
 - 🔑🔄 **Pengetatan keamanan** (kodenya dirilis 2026-12-26; perubahan database **0066** sudah di production sejak 2026-12-21).
   Sisa: buka halaman utama tiap peran di production.
-- 🔑⬜ **Satu pegawai satu koordinator** (2026-12-26, di `dev`, belum dirilis, tanpa perubahan database): sebelum rilis, periksa di
-  production apakah ada pegawai yang terlanjur punya dua koordinator, lalu lepaskan dari salah satunya.
 - 🔑🔄 **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): perubahan database **0065** sudah terpasang di staging
   dan production (2026-12-21). Setelah kodenya dirilis, HRD boleh mengisi bidang tiap koordinator (keterangan saja).
 - 🔑⬜ **PDF Pegawai** (2026-11-17, di `dev`, belum dirilis): jalankan perubahan database **0063** di staging lalu

@@ -401,7 +401,7 @@ export default async function AdminLaporanPage() {
       <div className={CARD}><ReportTable rows={shownRows} depts={depts} has360={ap.has_360} readOnly={readOnly} release={release ?? undefined} /></div>
       {isHrdFull ? (
         <div className="mt-4"><Note>
-          Klik <strong>Tinjau</strong> untuk mengelola laporan (Simpan Draf → Rilis ke SPV → Finalisasi). Label
+          Klik <strong>Tinjau</strong> untuk mengelola laporan (Simpan Draf → Rilis ke Supervisor → Finalisasi). Label
           <strong> berubah</strong> muncul bila skor final berbeda dari data terkini — tekan
           <strong> ② Perbarui Laporan Final yang Berubah</strong> untuk memperbarui semuanya.
         </Note></div>

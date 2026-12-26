@@ -17,7 +17,7 @@ const UID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const EMP = '11111111-1111-1111-1111-111111111111';
 const AP = { data: { id: 'p1' } };
 const SELF_MSG = 'Anda tidak dapat menyetujui laporan Anda sendiri.';
-const HRD_SCOPE_MSG = 'HRD (Mode SPV) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi, Manager, dan pegawai eksternal.';
+const HRD_SCOPE_MSG = 'HRD (Mode Supervisor) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi, Manager, dan pegawai eksternal.';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const use = (me: unknown) => vi.mocked(createClient).mockResolvedValue(makeClient({ user: { id: UID }, tables: { employees: [{ data: me }], periods: [AP] } }) as any);
@@ -42,7 +42,7 @@ describe('setSpvAcc — anggota sah → berhasil', () => {
     const admin = useAdmin({ spv_team_members: [{ data: { employee_id: EMP } }], ...AFTER_SCOPE, employees: [{ data: { name: 'Budi' } }] });
     expect(await setSpvAcc(EMP, true)).toEqual({ ok: true, acc: true });
     expect(accUpdates(admin)).toHaveLength(1);
-    expect(vi.mocked(logAuditAsService)).toHaveBeenCalledWith(expect.objectContaining({ action: 'report.acc', meta: { acc: true, via: 'SPV' } }), { id: UID, name: 'Sinta' });
+    expect(vi.mocked(logAuditAsService)).toHaveBeenCalledWith(expect.objectContaining({ action: 'report.acc', meta: { acc: true, via: 'Supervisor' } }), { id: UID, name: 'Sinta' });
   });
 
   it('HRD (Mode SPV) meng-ACC pegawai sedivisi', async () => {
@@ -50,7 +50,7 @@ describe('setSpvAcc — anggota sah → berhasil', () => {
     const admin = useAdmin({ employees: [{ data: { dept: 'HRD-GA', role: 'employee', is_external: false } }, { data: { name: 'Budi' } }], ...AFTER_SCOPE });
     expect(await setSpvAcc(EMP, true)).toEqual({ ok: true, acc: true });
     expect(accUpdates(admin)).toHaveLength(1);
-    expect(vi.mocked(logAuditAsService)).toHaveBeenCalledWith(expect.objectContaining({ meta: { acc: true, via: 'HRD (Mode SPV)' } }), expect.anything());
+    expect(vi.mocked(logAuditAsService)).toHaveBeenCalledWith(expect.objectContaining({ meta: { acc: true, via: 'HRD (Mode Supervisor)' } }), expect.anything());
   });
 
   it('HRD TANPA akses bagian Laporan tetap bisa meng-ACC anggota divisinya (paritas SPV)', async () => {
@@ -107,6 +107,6 @@ describe('setSpvAcc — ditolak', () => {
   it('pegawai ber-izin HRD tanpa posisi SPV/HRD → ditolak (tak punya Menu Supervisor)', async () => {
     use({ role: 'employee', is_coordinator: false, is_hrd_admin: true, hrd_sections: null, dept: 'HRD-GA', name: 'Rina' });
     useAdmin({});
-    expect(await setSpvAcc(EMP, true)).toEqual({ ok: false, error: 'Hanya SPV, Manager, Koordinator, Direksi, atau HRD (Mode SPV) yang dapat memberi persetujuan.' });
+    expect(await setSpvAcc(EMP, true)).toEqual({ ok: false, error: 'Hanya Supervisor, Manager, Koordinator, Direksi, atau HRD (Mode Supervisor) yang dapat memberi persetujuan.' });
   });
 });

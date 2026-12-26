@@ -342,7 +342,8 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   (Cross)** / **Diri Sendiri (Self)** (label saja — **nilai data** relasi `Peer`/`Cross`/`Self` di DB, enum Zod, impor Excel,
   dan rumus tetap). Pesan ke pengguna tidak menyebut nomor migrasi/nama tabel ("Hubungi admin aplikasi"). Istilah yang
   ditetapkan HRD (status BR-07, No Score, HRD Review, nama kelas 4-Box termasuk "B-Culture", kategori/RTL lama) **tidak**
-  diubah tanpa HRD — walau berkas audit mengusulkannya. Tombol **Tinjau** (buka detail laporan) tetap.
+  diubah tanpa HRD — walau berkas audit mengusulkannya. Tombol **Tinjau** (buka detail laporan) tetap. Teks yang dibaca pengguna menulis
+  **supervisor** (label/nama peran: **Supervisor**, "Mode Supervisor"), bukan "SPV" (pemilik 2026-12-26); nilai peran `spv`, kode, dan komentar tetap.
 - Tipe skema di `lib/database.types.ts`; tipe per-fitur inline/di lib terkait — jangan duplikasi.
 - **Lint React hooks:** jangan definisikan komponen di dalam komponen (pakai tingkat modul atau fungsi render
   biasa); jangan `setState` di effect untuk "reset saat nilai berubah" — lakukan di handler atau pola "bandingkan

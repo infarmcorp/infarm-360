@@ -10,7 +10,7 @@ Hampir semua aksi yang mengubah data hanya bisa dilakukan saat ada **periode akt
 ## Daftar isi
 1. [Umum — semua peran](#1-umum--semua-peran)
 2. [Pegawai](#2-pegawai)
-3. [Supervisor (SPV)](#3-supervisor-spv)
+3. [Supervisor](#3-supervisor)
 4. [Koordinator & akses tambahan dari HRD](#4-koordinator--akses-tambahan-dari-hrd)
 5. [HRD Admin](#5-hrd-admin)
 6. [Direksi](#6-direksi) dan [Manager](#61-manager)
@@ -58,10 +58,10 @@ tab baru.
 |---|---|
 | Pegawai | Panduan Pegawai |
 | Pegawai yang diberi izin Koordinator | Panduan Koordinator (sudah mencakup tugas sebagai pegawai) |
-| SPV | Panduan SPV |
+| Supervisor | Panduan Supervisor |
 | Manager | Panduan Manager |
 | Direksi | Panduan Direksi |
-| Pemegang izin HRD Admin | Panduan HRD Admin; bila posisi Anda SPV, juga Panduan SPV |
+| Pemegang izin HRD Admin | Panduan HRD Admin; bila posisi Anda supervisor, juga Panduan Supervisor |
 | Menerima akses halaman dari HRD, atau izin HRD yang dibatasi | ditambah Akses Khusus dari HRD |
 
 Daftar ini menyesuaikan sendiri. Bila izin Koordinator dicabut, misalnya, yang tampil kembali Panduan Pegawai.
@@ -81,7 +81,7 @@ Bila kosong tertulis *"Tak ada tugas tertunda 🎉"*. Panel hanya aktif saat ada
 - **N ajuan Anda disetujui HRD — wajib dinilai sebelum deadline** (sampai penilaiannya dikirim).
 - **N permohonan Anda sudah diputuskan HRD** (tampil 7 hari).
 - **Laporan Hasil Anda sudah final** → Laporan Hasil Saya.
-- **X anggota belum ada KPI [bulan]** (SPV) → Input KPI Anggota.
+- **X anggota belum ada KPI [bulan]** (supervisor) → Input KPI Anggota.
 - HRD: **X permohonan … menunggu** → Pemetaan (tab Permohonan) · **N penilaian wajib belum lengkap** dan
   **N penilaian ajuan belum selesai** → Progress 360 Feedback · **X laporan belum difinalisasi** dan **X laporan final …
   (data berubah)** → Review & Finalisasi.
@@ -97,7 +97,7 @@ kuning saat tinggal 7 hari atau kurang, merah saat "Berakhir hari ini" atau "Lew
 ### 1.5 Sidebar
 | Tombol | Fungsi | Kapan muncul |
 |---|---|---|
-| **HRD Admin** / **Mode SPV** atau **Mode Pegawai** | Berganti mode (lihat §5.0) | Hanya untuk pemegang izin HRD |
+| **HRD Admin** / **Mode Supervisor** atau **Mode Pegawai** | Berganti mode (lihat §5.0) | Hanya untuk pemegang izin HRD |
 | Item menu | Pindah halaman | Sesuai peran dan mode |
 | **Akun Saya** · **Keluar** | Halaman akun · keluar dari aplikasi | Selalu, di bagian bawah |
 | Tombol **☰** (komputer) | Menutup sidebar agar halaman lebih lebar; tekan lagi untuk membukanya. Pilihan diingat di browser ini | Di bilah atas, kiri |
@@ -109,7 +109,7 @@ kuning saat tinggal 7 hari atau kurang, merah saat "Berakhir hari ini" atau "Lew
 
 ## 2. Pegawai
 
-Semua peran (termasuk SPV, HRD, dan Direksi) memakai menu ini untuk menilai rekan.
+Semua peran (termasuk supervisor, HRD, dan Direksi) memakai menu ini untuk menilai rekan.
 
 ### 2.1 Daftar Penilaian Saya
 Halaman ini punya dua tab: **Penilaian** (rekan yang harus Anda nilai) dan **Pengajuan** (menambah rekan
@@ -179,7 +179,7 @@ ditutup atau periode itu tidak memakai penilaian 360°.
 
 Yang perlu diketahui:
 - **Nama Anda tidak ditampilkan kepada siapa pun**, dan waktu kirimnya tidak disimpan. Laporan dibaca oleh atasan rekan
-  yang dilaporkan (koordinator, SPV, dan managernya) serta Direksi. Rekan yang dilaporkan tidak dapat melihatnya,
+  yang dilaporkan (koordinator, supervisor, dan managernya) serta Direksi. Rekan yang dilaporkan tidak dapat melihatnya,
   **kecuali Direksi**: laporan tentang Direksi dibaca dan ditindaklanjuti Direksi sendiri. Atasan mengenal
   timnya, jadi hindari menulis detail yang bisa menunjukkan siapa Anda.
 - Laporan **tanpa nilai** dan **tidak memengaruhi** Skor 360°, Skor Akhir, maupun hitungan "X dari Y" penilaian
@@ -261,7 +261,7 @@ Pengembangan Individu Anda untuk kuartal **sesudah** laporan: laporan Q3 2026 �
   Langkah aksi, Tenggat, Pendamping, Indikator berhasil. Mulai dari satu prioritas; tambah lewat **+ Tambah
   Prioritas** atau buang lewat **Hapus prioritas**. Prioritas 1 sebaiknya mengacu pada "Prioritas utama" di
   bagian Perlu Dikembangkan pada laporan Anda.
-- Atasan Anda tertulis di atas rencana: **koordinator** bila Anda punya koordinator; bila tidak, **SPV** Anda;
+- Atasan Anda tertulis di atas rencana: **koordinator** bila Anda punya koordinator; bila tidak, **supervisor** Anda;
   bila tidak punya keduanya, **Manager** Anda; bila tidak ada satu pun, **Direksi**.
 
 | Tombol | Fungsi | Kapan muncul |
@@ -286,24 +286,24 @@ Notifikasi. Aplikasi hanya mencatat: tidak ada penanda terlambat.
 
 ---
 
-## 3. Supervisor (SPV)
+## 3. Supervisor
 
-SPV memakai semua menu Pegawai, ditambah menu di bawah ini. HRD yang sedang di **Mode SPV** mendapat
+Supervisor memakai semua menu Pegawai, ditambah menu di bawah ini. HRD yang sedang di **Mode Supervisor** mendapat
 pengalaman yang sama persis, dengan lingkup pegawai sedivisinya (termasuk dirinya).
 
-**Laporkan Pelanggaran** (menu sendiri di Menu Utama): SPV bisa melaporkan kejadian yang dialami atau
+**Laporkan Pelanggaran** (menu sendiri di Menu Utama): supervisor bisa melaporkan kejadian yang dialami atau
 diamati langsung terkait seorang rekan. Klik **Tulis Laporan**, lalu isi rekan yang dilaporkan, isi laporan (minimal
 20 karakter), tanggal kejadian, kategori (budaya kerja yang dilanggar atau Lainnya), dan catatan bila perlu. Identitas
 pelapor tidak ditampilkan dan waktu kirim tidak disimpan; laporan tanpa nilai, tidak memengaruhi skor apa
 pun, dan tidak bisa diubah setelah dikirim. Status dan tanggapannya bisa dipantau di tab **Laporan Saya**. Bisa dikirim selama HRD membuka Laporkan Pelanggaran, tidak bergantung pada form penilaian 360°.
-Rekan di daftar penilaian SPV juga bisa dilaporkan; penilaian kinerjanya tetap lewat form penilaian.
+Rekan di daftar penilaian supervisor juga bisa dilaporkan; penilaian kinerjanya tetap lewat form penilaian.
 Laporan yang ditulis orang lain tentang anggota tim dibaca di menu **Laporan Pelanggaran Tim** (di bawah).
 
 **Laporan Pelanggaran Tim** (Menu Supervisor; juga ada di Menu Koordinator)
 - Berisi laporan tentang anggota tim Anda. Yang menindaklanjuti adalah atasan langsungnya: **koordinator** bila pegawai itu punya
-  koordinator, selain itu **SPV**. Laporan tentang koordinator masuk ke SPV, laporan tentang SPV masuk ke
-  **Manager**-nya, atau ke Direksi bila SPV itu tidak punya manager.
-- SPV juga melihat laporan pegawai yang punya koordinator, tetapi **hanya baca**.
+  koordinator, selain itu **supervisor**. Laporan tentang koordinator masuk ke supervisor, laporan tentang supervisor masuk ke
+  **Manager**-nya, atau ke Direksi bila supervisor itu tidak punya manager.
+- Supervisor juga melihat laporan pegawai yang punya koordinator, tetapi **hanya baca**.
 - Kartu ringkas: **Total laporan**, **Belum ditangani**, **Sedang ditindaklanjuti**, **Selesai**. Kiri daftar pegawai, kanan satu
   kartu per laporan (tanggal kejadian, kategori, penanggung jawab, isi, catatan pelapor). Bisa disaring menurut divisi, status,
   kategori, dan nama. Empat periode terbaru tampil sebagai tombol, yang lebih
@@ -315,7 +315,7 @@ Laporan yang ditulis orang lain tentang anggota tim dibaca di menu **Laporan Pel
   tanggapan dan tanpa nama pegawai yang dilaporkan.
 
 ### 3.1 Input KPI Anggota (bulanan)
-- Daftar berisi anggota tim **dan SPV sendiri**. SPV hanya bisa menulis KPI timnya dan dirinya, bukan KPI tim SPV lain.
+- Daftar berisi anggota tim **dan supervisor sendiri**. Supervisor hanya bisa menulis KPI timnya dan dirinya, bukan KPI tim supervisor lain.
 - Pegawai yang punya **Koordinator** tidak ada di daftar ini; KPI mereka diisi koordinatornya.
 - **KPI hanya bisa diisi dan diubah lewat halaman ini.** Lingkup dan jejak audit dijaga oleh sistem.
 - **Input pertama** boleh tanpa komentar. **Mengubah** skor yang sudah ada **wajib Komentar Audit**.
@@ -345,7 +345,7 @@ Laporan yang ditulis orang lain tentang anggota tim dibaca di menu **Laporan Pel
 skor ditandai "dihapus (dari X)".
 
 ### 3.3 Rekapitulasi Kuartal
-Rekap KPI, Hasil 360, dan Skor Akhir anggota tim **dan SPV sendiri**, dengan filter periode. Skor 360° yang
+Rekap KPI, Hasil 360, dan Skor Akhir anggota tim **dan supervisor sendiri**, dengan filter periode. Skor 360° yang
 belum bisa dihitung tertulis **"No Score"**. Pegawai dengan KPI atau 360° kosong berlabel **HRD Review**.
 
 ### 3.4 Laporan Kinerja Tim
@@ -355,7 +355,7 @@ belum bisa dihitung tertulis **"No Score"**. Pegawai dengan KPI atau 360° koson
   Stabil / Naik / Turun / **Fluktuatif** (hanya bila ketiga bulan terisi).
 - **Tahap laporan** (diatur HRD):
   - **Draf** → Anda hanya melihat angka Skor Akhir; detail terkunci ("detail menunggu rilis HRD").
-  - **Ditinjau** (HRD sudah **Rilis ke SPV**) atau **Final** → klik nama untuk melihat detail: radar dan skor
+  - **Ditinjau** (HRD sudah **Rilis ke Supervisor**) atau **Final** → klik nama untuk melihat detail: radar dan skor
     per aspek, ringkasan HRD, serta **umpan balik asli tanpa nama penilai** (tabel Rating | Komentar per
     pertanyaan, dan jawaban esai). Lingkupnya seluruh pegawai sedivisi.
   - Nama penilai **tidak pernah** ditampilkan. ⚠️ Bila penilai di satu kelompok sangat sedikit (1–2 orang),
@@ -364,7 +364,7 @@ belum bisa dihitung tertulis **"No Score"**. Pegawai dengan KPI atau 360° koson
   ketidaksesuaian dengan HRD **di luar aplikasi**. Persetujuan **tidak menghambat** finalisasi oleh HRD.
 - Persetujuan tercatat (siapa dan kapan, termasuk pembatalan). Persetujuan **otomatis batal** bila laporan dikembalikan ke
   Draf atau dirilis ulang dengan Skor Akhir berbeda. Setujui lagi setelah rilis baru.
-- Laporan pegawai yang punya Koordinator disetujui oleh **koordinatornya**; SPV hanya melihat status persetujuan itu.
+- Laporan pegawai yang punya Koordinator disetujui oleh **koordinatornya**; supervisor hanya melihat status persetujuan itu.
 - Laporan Anda sendiri tidak ada di sini. Lihat di **Laporan Hasil Saya** saat Final. Laporan diri sendiri
   tidak memuat umpan balik asli.
 
@@ -375,7 +375,7 @@ belum bisa dihitung tertulis **"No Score"**. Pegawai dengan KPI atau 360° koson
 | **Setujui** / **✔ Disetujui · batalkan** | Beri atau cabut persetujuan | Saat Ditinjau/Final; bukan untuk pegawai berkoordinator | — |
 
 ### 3.5 Monitor Kinerja
-- SPV melihat **anggota tim + dirinya**. HRD Mode SPV melihat pegawai **sedivisi** dan pegawai yang SPV-nya sudah keluar. Koordinator melihat
+- Supervisor melihat **anggota tim + dirinya**. HRD Mode Supervisor melihat pegawai **sedivisi** dan pegawai yang supervisornya sudah keluar. Koordinator melihat
   **pegawai binaannya** (tanpa dirinya).
 - Satu filter: **Periode**. Grafik tren lintas periode tidak ikut filter.
 - Urutan bagian: **Ringkasan** (KPI, 360°, Skor Akhir tim + selisih dengan rata-rata perusahaan) →
@@ -385,8 +385,8 @@ belum bisa dihitung tertulis **"No Score"**. Pegawai dengan KPI atau 360° koson
 - Skor Akhir memakai rumus resmi tunggal; laporan Final memakai angka tersimpan.
 
 ### 3.6 Rencana Pengembangan tim
-Menu **Rencana Pengembangan** → tab **Tim Saya**. Tab ini juga berlaku untuk HRD yang sedang di **Mode SPV**. HRD yang
-menjadi SPV tim hanya bisa berkomentar, menyetujui, dan mencatat Sesi 1-on-1 dari **Mode SPV**; di Mode Admin rencana
+Menu **Rencana Pengembangan** → tab **Tim Saya**. Tab ini juga berlaku untuk HRD yang sedang di **Mode Supervisor**. HRD yang
+menjadi supervisor tim hanya bisa berkomentar, menyetujui, dan mencatat Sesi 1-on-1 dari **Mode Supervisor**; di Mode Admin rencana
 timnya hanya bisa dilihat lewat Pantauan.
 - Daftar berisi anggota tim yang laporannya sudah **Final** pada periode terpilih, dengan status rencananya.
   Kolom **Peran Anda**: **Atasan** (Anda yang berkomentar dan menyetujui) atau **Hanya melihat** (anggota yang
@@ -416,28 +416,28 @@ untuk persetujuan laporan Anda.
 
 ### 4.1 Koordinator
 Koordinator adalah pegawai yang diberi tugas oleh HRD membina beberapa rekan secara langsung. Pegawai lain
-tetap langsung di bawah SPV. Koordinator tetap pegawai biasa: bukan HRD, bukan SPV, dan **tidak dihitung
+tetap langsung di bawah supervisor. Koordinator tetap pegawai biasa: bukan HRD, bukan supervisor, dan **tidak dihitung
 sebagai "Atasan"** dalam bobot 360°. Menu ada di grup **"Menu Koordinator"**, khusus pegawai binaannya:
-- **Laporan Kinerja Tim** — sama seperti SPV, termasuk detail setelah rilis HRD dan **Setujui**.
-- **Input KPI Anggota** (tab Input saja) — aturan sama dengan SPV; tercatat atas nama koordinator. Bila laporan
+- **Laporan Kinerja Tim** — sama seperti supervisor, termasuk detail setelah rilis HRD dan **Setujui**.
+- **Input KPI Anggota** (tab Input saja) — aturan sama dengan supervisor; tercatat atas nama koordinator. Bila laporan
   kuartal seorang binaan sudah **Final**, KPI-nya pada bulan-bulan kuartal itu tidak bisa diisi atau diubah; bila
   di antara binaan yang disimpan ada satu saja yang Final, **seluruh** simpanan ditolak. Simpan tanpa binaan itu,
   atau minta HRD menekan **Buka Kembali (ke Draf)** pada laporannya dulu.
 - **Monitor Kinerja** — memantau binaan (tanpa dirinya).
 
-- **Laporan Pelanggaran Tim** — laporan tentang pegawai binaan, ditindaklanjuti koordinator. Cara pakainya sama dengan SPV
-  (lihat bagian SPV).
+- **Laporan Pelanggaran Tim** — laporan tentang pegawai binaan, ditindaklanjuti koordinator. Cara pakainya sama dengan supervisor
+  (lihat bagian supervisor).
 
 Koordinator **tidak bisa** memfinalisasi laporan, melihat pegawai di luar binaannya, atau mengatur 360°.
 Daftar binaan diatur HRD (Manajemen Akses → **Kelola Tim**) dan harus sedivisi dengan koordinatornya.
-Untuk pegawai berkoordinator, SPV **tidak** lagi menyetujui maupun mengisi KPI.
+Untuk pegawai berkoordinator, supervisor **tidak** lagi menyetujui maupun mengisi KPI.
 
 **Rencana Pengembangan binaan.** Menu **Rencana Pengembangan** → tab **Tim Saya** memuat binaan Anda yang laporannya
 sudah Final. Koordinator adalah **atasan** rencana binaannya: buka rencana yang berstatus **Menunggu Atasan**, isi
 **Komentar Atasan Langsung** (Konfirmasi Kinerja dan Dukungan yang Diberikan wajib; Konteks Tambahan dan Harapan ke
 Depan opsional), lalu tekan **Setujui** (rencana lanjut ke HRD) atau **Minta Perbaikan** dengan alasan (rencana
-kembali ke binaan). SPV binaan Anda hanya bisa melihat. Rencana Anda sendiri ada di tab **Rencana Saya** dan
-disetujui oleh **SPV** Anda. Setelah rencana binaan **Disepakati**, Anda juga yang mencatat **Sesi 1-on-1** (tombol
+kembali ke binaan). Supervisor binaan Anda hanya bisa melihat. Rencana Anda sendiri ada di tab **Rencana Saya** dan
+disetujui oleh **supervisor** Anda. Setelah rencana binaan **Disepakati**, Anda juga yang mencatat **Sesi 1-on-1** (tombol
 **Catat Sesi 1-on-1** di halaman rencananya: tanggal, catatan, status umum, kemajuan per prioritas); binaan bisa
 menanggapi tiap sesi.
 
@@ -463,11 +463,11 @@ ini ditegakkan sistem, bukan sekadar menyembunyikan tombol.
 ## 5. HRD Admin
 
 ### 5.0 Mode ganda & izin HRD
-"HRD Admin" adalah **izin mengoperasikan aplikasi**, bukan jabatan. Pegawai atau SPV bisa diberi izin ini
+"HRD Admin" adalah **izin mengoperasikan aplikasi**, bukan jabatan. Pegawai atau supervisor bisa diberi izin ini
 tanpa kehilangan posisi dan timnya. Izin hanya untuk pegawai **divisi HRD**.
-- Pemegang izin melihat tombol **HRD Admin ↔ Mode SPV/Pegawai** di sidebar. Setiap login dimulai di
+- Pemegang izin melihat tombol **HRD Admin ↔ Mode Supervisor/Pegawai** di sidebar. Setiap login dimulai di
   **mode posisi asli**; masuk Mode Admin harus disengaja.
-- **Mode posisi asli**: Pegawai → menilai & Laporan Hasil Saya; SPV → Menu Supervisor (sama persis dengan SPV,
+- **Mode posisi asli**: Pegawai → menilai & Laporan Hasil Saya; Supervisor → Menu Supervisor (sama persis dengan supervisor,
   lingkup divisinya).
 - **Mode Admin**: grup **Persiapan Siklus · Pelaksanaan · Hasil & Tindak Lanjut · Pemantauan & Laporan · Administrasi**.
 - Tombol mode hanya mengubah tampilan. Untuk finalisasi, kembali ke Mode Admin.
@@ -479,18 +479,18 @@ tanpa kehilangan posisi dan timnya. Izin hanya untuk pegawai **divisi HRD**.
 ### 5.1 Kelola Pegawai
 Mengelola akun dan data pegawai. Pemberian izin dan akses **tidak** di sini, tetapi di Manajemen Akses.
 - **Tambah Pegawai**: Nama · **Nama Panggilan** (opsional, maks. 30 karakter, dipakai di tampilan padat;
-  kosong = nama lengkap) · **Peran** (Pegawai/SPV/Manager/HRD/Direksi — peran yang menentukan hak akses) · **Divisi** ·
+  kosong = nama lengkap) · **Peran** (Pegawai/Supervisor/Manager/HRD/Direksi — peran yang menentukan hak akses) · **Divisi** ·
   **Kode Pegawai** (bebas mengikuti skema perusahaan; saran otomatis melanjutkan nomor terakhir) · Email ·
-  **Sandi Awal** · **Atasan/SPV** (opsional; bisa SPV, HRD, Manager, atau Direksi; atasan seorang Manager hanya Direksi) · **Tanggal Masuk** (bawaan hari ini).
+  **Sandi Awal** · **Atasan langsung** (opsional; bisa supervisor, HRD, Manager, atau Direksi; atasan seorang Manager hanya Direksi) · **Tanggal Masuk** (bawaan hari ini).
   Sistem memperingatkan bila kode/email duplikat. Saat **Ubah** tersedia juga **Tanggal Keluar**.
 - **Penilai eksternal** (centang): vendor/freelance/mitra yang **hanya menilai** (hubungan Lintas Divisi).
   Mereka tidak punya KPI, Skor Akhir, atau laporan, tidak muncul di dashboard/monitor/laporan, dan tidak bisa
   dipilih sebagai "Yang Dinilai". Nilai mereka tetap masuk Skor 360° lewat bobot Lintas Divisi. Berlabel **"Eksternal"**.
 - **Nonaktifkan**: akun terkunci (tak bisa login), riwayat tetap ada, dan **pemetaannya ikut nonaktif** (keluar
   dari siklus) — hanya di periode yang **belum berakhir** pada tanggal itu; pemetaan kuartal yang sudah lewat tidak
-  diubah. Bila dia **koordinator**, anggota timnya otomatis kembali ke SPV masing-masing (kecuali yang masih punya
-  koordinator lain). Bila dia **SPV**, anak buahnya (termasuk koordinator) otomatis menjadi tanggung jawab **manager SPV itu**, atau
-  **SPV HRD dan Direksi** bila tidak punya manager, sampai HRD memilih SPV baru di kolom Atasan/SPV (lihat §9.2). **Aktifkan** menghidupkan lagi pemetaannya, juga hanya di periode yang belum berakhir pada tanggal
+  diubah. Bila dia **koordinator**, anggota timnya otomatis kembali ke supervisor masing-masing (kecuali yang masih punya
+  koordinator lain). Bila dia **supervisor**, anak buahnya (termasuk koordinator) otomatis menjadi tanggung jawab **manager supervisor itu**, atau
+  **supervisor HRD dan Direksi** bila tidak punya manager, sampai HRD memilih supervisor baru di kolom Atasan langsung (lihat §9.2). **Aktifkan** menghidupkan lagi pemetaannya, juga hanya di periode yang belum berakhir pada tanggal
   diaktifkan, dan tidak menghidupkan pasangan yang dulu dihapus lewat permohonan. Tim koordinator **tidak** kembali
   otomatis — tetapkan ulang di Manajemen Akses bila perlu. Di halaman pelaporan (Dashboard, Rekap, Monitor, Laporan
   Tim, Review & Finalisasi) pegawai nonaktif yang punya data periode **tetap tampil** dengan penanda "nonaktif",
@@ -500,9 +500,9 @@ Mengelola akun dan data pegawai. Pemberian izin dan akses **tidak** di sini, tet
 - **Impor dari Excel**: kolom `nama`, `kode`, `divisi`, `peran` (employee/spv/manager/hrd/direksi), opsional `email`
   (kosong → dari nama), `sandi` (kosong → **Sandi Default**), `atasan` (kode pegawai). Ada **Unduh template**
   dan pratinjau (✓ valid · ↷ dilewati karena duplikat · ✗ tidak valid + alasan). Duplikat dilewati, tidak
-  ditimpa. Impor baris SPV/atasan lebih dulu agar kolom `atasan` langsung tertaut.
-- **Menjadikan seseorang Manager:** ubah **Peran**-nya menjadi Manager, lalu pada tiap SPV (atau staf tanpa SPV) di bawahnya pilih
-  orang itu di kolom **Atasan/SPV**. Satu manager boleh membawahi beberapa divisi. Koordinator harus dicabut dulu izin Koordinatornya
+  ditimpa. Impor baris supervisor/atasan lebih dulu agar kolom `atasan` langsung tertaut.
+- **Menjadikan seseorang Manager:** ubah **Peran**-nya menjadi Manager, lalu pada tiap supervisor (atau staf tanpa supervisor) di bawahnya pilih
+  orang itu di kolom **Atasan langsung**. Satu manager boleh membawahi beberapa divisi. Koordinator harus dicabut dulu izin Koordinatornya
   sebelum menjadi Manager. Begitu dipasangkan, persetujuan laporan yang masih berjalan langsung pindah ke manager itu.
 - Email boleh sementara berupa alamat contoh, lalu diganti kapan saja lewat **Ubah**.
 - **Folder Laporan (Drive) sudah tidak dipakai** (sejak 2026-11-17): pegawai mengunduh PDF laporannya langsung dari
@@ -526,11 +526,11 @@ membuat halaman baru sendiri; kebutuhan tampilan baru diajukan ke developer.
 
 **Langkah 1 — pilih penerima:**
 - **Seorang pegawai** → profil akses satu orang, dengan tiga bagian:
-  - **Bawaan peran** (hanya info): akses yang otomatis melekat (mis. SPV → Input KPI/Laporan Tim/Monitor timnya).
+  - **Bawaan peran** (hanya info): akses yang otomatis melekat (mis. Supervisor → Input KPI/Laporan Tim/Monitor timnya).
   - **Akses halaman tambahan**: beri, ubah izin (klik label izin untuk memutar tingkatnya), atau cabut.
   - **Izin khusus**: **HRD Admin** (+ **Atur Akses**) dan **Koordinator** (+ **Kelola Tim**). Hanya muncul bila
     orang itu memenuhi syarat.
-- **Sebuah peran** (SPV / Koordinator / Pegawai / Direksi) → beri akses halaman ke **semua anggota peran saat ini**.
+- **Sebuah peran** (Supervisor / Koordinator / Pegawai / Direksi) → beri akses halaman ke **semua anggota peran saat ini**.
   Pegawai baru **tidak** otomatis ikut. Mode Koordinator juga menampilkan daftar koordinator, jumlah binaan,
   dan pintasan **"Kelola →"**.
 - **Sebuah halaman** → daftar pemegangnya (5 baris per halaman) + cabut dari semua sekaligus.
@@ -781,7 +781,7 @@ sekali di awal; periode berikutnya cukup **Kirim Pengingat**.
 
 ### 5.9 Review & Finalisasi
 **Daftar pegawai ("kokpit")**: kolom **Pegawai · Divisi · KPI · 360° · Potongan · Skor Akhir · Dinilai oleh ·
-Persetujuan SPV · Status · Aksi**.
+Persetujuan · Status · Aksi**.
 - **KPI** = rerata + "X/Y bulan" (kuning bila belum semua bulan; arahkan kursor untuk bulan kosong).
 - **360°** = skor terhitung; **"No Score"** bila belum ada yang bisa dihitung (bukan 0); **"N/A"** bila periode
   tanpa 360°; **"⚠ perlu hitung"** bila penilaian, koreksi relasi, atau bobot berubah sejak hitung terakhir.
@@ -898,8 +898,8 @@ Pegawai, banyak pegawai sekaligus.
 
 **Halaman detail pegawai.** Panel aksi menyesuaikan status, dengan label **Status** dan **Skor Akhir**. Panel
 hanya ada untuk periode aktif.
-- **Belum Final** (Draf / belum ada / Ditinjau): **Unduh PDF Pegawai · Simpan Draf · Rilis ke SPV · Finalisasi Hasil**.
-  "Rilis ke SPV" hilang setelah Ditinjau. Tulisan tombol mengikuti penyetujunya: **Rilis ke Manager** atau **Rilis ke Direksi**.
+- **Belum Final** (Draf / belum ada / Ditinjau): **Unduh PDF Pegawai · Simpan Draf · Rilis ke Supervisor · Finalisasi Hasil**.
+  "Rilis ke Supervisor" hilang setelah Ditinjau. Tulisan tombol mengikuti penyetujunya: **Rilis ke Manager** atau **Rilis ke Direksi**.
 - **Final**: hanya **Unduh PDF Pegawai** + **↩ Buka Kembali (ke Draf)**. Untuk mengubah apa pun, buka kembali dulu.
 - **Unduh PDF Pegawai** (selalu ada, juga untuk periode lampau) membuka halaman **PDF Pegawai**: laporan berformat
   "Laporan Performance Appraisal" untuk pegawai dan atasan langsung — skor, ringkasan HRD, kotak Rencana Pengembangan,
@@ -933,8 +933,8 @@ hanya ada untuk periode aktif.
   Komentar Asli** yang bisa digulir sendiri. Jadi komentar bisa dibaca sambil menulis ringkasan tanpa menggulir ke
   bawah halaman. Di HP/tablet dan saat dicetak, susunannya tetap bertumpuk (komentar di bawah).
 - **Laporan pelanggaran** dari pegawai tidak tampil di sini dan **tidak lagi dibaca HRD**. Laporan masuk ke atasan pegawai yang
-  dilaporkan dan Direksi. HRD tetap membuka atau menutup pengirimannya di Kelola Periode. SPV HRD melihat laporan tentang
-  timnya sendiri di Mode SPV, sama seperti SPV lain.
+  dilaporkan dan Direksi. HRD tetap membuka atau menutup pengirimannya di Kelola Periode. Supervisor HRD melihat laporan tentang
+  timnya sendiri di Mode Supervisor, sama seperti supervisor lain.
 - Kedua ringkasan **tersimpan otomatis** (sekitar 5 detik setelah berhenti mengetik dan saat pindah kotak),
   dengan status "belum disimpan / menyimpan… / ✓ tersimpan otomatis". Tidak ada tombol simpan manual. Saat
   Final, ringkasan terkunci.
@@ -946,10 +946,10 @@ hanya ada untuk periode aktif.
 | Tombol | Fungsi | Kapan muncul | Konfirmasi |
 |---|---|---|---|
 | **Unduh PDF Pegawai** | Buka PDF Pegawai (format Laporan Performance Appraisal, tanpa komentar mentah) — pratinjau & unduh | Selalu (HRD Mode Admin) | — |
-| **Simpan Draf** | Simpan tanpa merilis; SPV hanya melihat angka Skor Akhir. Persetujuan lama batal | Belum Final | — |
-| **Rilis ke SPV** / **Rilis ke Direksi** | Status Ditinjau; peninjau bisa membuka detail & memberi persetujuan. Rilis ulang dengan skor berbeda membatalkan persetujuan lama. Opsional | Belum Final & belum Ditinjau | — |
+| **Simpan Draf** | Simpan tanpa merilis; supervisor hanya melihat angka Skor Akhir. Persetujuan lama batal | Belum Final | — |
+| **Rilis ke Supervisor** / **Rilis ke Direksi** | Status Ditinjau; peninjau bisa membuka detail & memberi persetujuan. Rilis ulang dengan skor berbeda membatalkan persetujuan lama. Opsional | Belum Final & belum Ditinjau | — |
 | **Finalisasi Hasil** | Laporan tampil ke pegawai. Bisa dari Draf atau Ditinjau; **tidak** menunggu persetujuan | Belum Final | Bersyarat — bila Skor 360° perlu dihitung ulang atau KPI belum lengkap semua bulan (tidak memblokir) |
-| **↩ Buka Kembali (ke Draf)** | Buka kunci & sembunyikan dari pegawai; persetujuan SPV/Direksi batal dan perlu diulang | Final | Ya |
+| **↩ Buka Kembali (ke Draf)** | Buka kunci & sembunyikan dari pegawai; persetujuan supervisor/Direksi batal dan perlu diulang | Final | Ya |
 
 **Riwayat Laporan** (di bawah panel tombol, klik untuk membuka): daftar kapan persetujuan diberikan atau dibatalkan
 (beserta sebabnya, mis. "karena laporan disimpan sebagai Draf"), perubahan status, dan perubahan Skor Akhir,
@@ -964,7 +964,7 @@ Akses). Rencana pengembangan melekat ke **periode laporan**: laporan Q3 2026 →
 bisa diisi pegawai begitu laporannya Final, walau periode aktif sudah berganti.
 - Pilih periode laporan di atas. Kartu ringkasan menampilkan jumlah per status: Belum diisi · Draf · Menunggu
   Atasan · Perlu Perbaikan · Menunggu HRD · Disepakati.
-- Tabel per pegawai yang laporannya Final: atasan (koordinator / SPV / Manager / Direksi), status, jumlah prioritas,
+- Tabel per pegawai yang laporannya Final: atasan (koordinator / supervisor / Manager / Direksi), status, jumlah prioritas,
   terakhir diperbarui, dan **Buka**.
 - **Batas rencana disepakati** — tanggal informasi untuk pegawai dan atasan. Aplikasi tidak menandai keterlambatan.
   Berlaku **per periode laporan** yang sedang dipilih (bukan semua kuartal). Pilih tanggal lalu tekan **Simpan Batas**
@@ -984,11 +984,11 @@ pantauan dan rencana, tetapi **tidak** bisa Setujui (HRD).
 
 **Pemisahan mode.** Di **Mode Admin** Anda hanya memakai wewenang HRD: Pantauan, Setujui (HRD), Catat Tinjauan HRD,
 batas dan tutup/buka periode. Rencana Anda sendiri dan
-rencana tim Anda (bila Anda juga SPV) **hanya dilihat** dari Pantauan. Mengisi, mengirim, menarik kembali rencana
-sendiri, menanggapi sesi, dan bertindak sebagai SPV (komentar, Setujui/Minta Perbaikan, Catat Sesi 1-on-1) dilakukan
-dari **Mode SPV** lewat menu Rencana Pengembangan. HRD berposisi HRD menyetujui rencananya sendiri (Setujui (HRD))
+rencana tim Anda (bila Anda juga supervisor) **hanya dilihat** dari Pantauan. Mengisi, mengirim, menarik kembali rencana
+sendiri, menanggapi sesi, dan bertindak sebagai supervisor (komentar, Setujui/Minta Perbaikan, Catat Sesi 1-on-1) dilakukan
+dari **Mode Supervisor** lewat menu Rencana Pengembangan. HRD berposisi HRD menyetujui rencananya sendiri (Setujui (HRD))
 dari Mode Admin, setelah atasannya (Manager atau Direksi) menyetujui.
-Pegawai yang tidak punya koordinator, SPV, maupun manager dikomentari dan disetujui atasannya oleh **Direksi**. Semua langkah tercatat di Log Aktivitas
+Pegawai yang tidak punya koordinator, supervisor, maupun manager dikomentari dan disetujui atasannya oleh **Direksi**. Semua langkah tercatat di Log Aktivitas
 (kategori Rencana Pengembangan).
 
 **Catatan Sesi & Tinjauan** (setelah rencana Disepakati). Atasan mencatat Sesi 1-on-1; HRD di Mode Admin menekan
@@ -999,21 +999,21 @@ catatan sesi bisa diunduh lewat Ekspor Dataset → **Rencana Pengembangan & Sesi
 
 ### 5.10 Monitoring & Audit KPI
 - Dua tab: **Rekapitulasi Kuartal** dan **Riwayat & Audit Perubahan KPI**. Hanya tab yang dibuka yang memuat data.
-  Tidak ada tab Input (input adalah tugas SPV/Koordinator).
+  Tidak ada tab Input (input adalah tugas Supervisor/Koordinator).
 - **Filter Divisi** ada di kanan atas kartu tabel dan menyaring kedua tab ("Seluruh Divisi" = semua). Pilihan tetap
   terbawa saat ganti tab/periode.
 - **Filter periode** menyaring Rekapitulasi; Riwayat menampilkan semua periode.
 - Riwayat dicari di server (ketik lalu **Enter**), **5 baris per halaman**, terbaru di atas, tidak bisa diubah. Pindah
   halaman tidak menggulir layar kembali ke atas.
-- Di Mode SPV, semua bagian hanya menampilkan divisi HRD-nya sendiri dan pegawai yang SPV-nya sudah keluar.
-- Tidak mengubah data — alat pengawasan atas input SPV/Koordinator. Bisa diberikan ke non-HRD lewat Manajemen
+- Di Mode Supervisor, semua bagian hanya menampilkan divisi HRD-nya sendiri dan pegawai yang supervisornya sudah keluar.
+- Tidak mengubah data — alat pengawasan atas input Supervisor/Koordinator. Bisa diberikan ke non-HRD lewat Manajemen
   Akses (hanya divisi dalam lingkupnya; filter tidak muncul bila lingkupnya satu divisi).
 
 ### 5.11 Monitor Kinerja Pegawai & Dashboard Organisasi
 Keduanya di grup **Pemantauan & Laporan** dan hanya membaca data. Tampilan padat (scatter, pergerakan, kartu
 teratas/terbawah) memakai **Nama Panggilan** bila diisi; nama lengkap tampil saat kursor diarahkan.
 
-**Monitor Kinerja Pegawai** — cermin Monitor SPV untuk seluruh pegawai internal, filter **Periode** dan
+**Monitor Kinerja Pegawai** — cermin Monitor Supervisor untuk seluruh pegawai internal, filter **Periode** dan
 **Divisi**. Bagian: **Ringkasan** (+ selisih divisi dibanding organisasi) → **Komposisi** → **Arah — Tren &
 Pergerakan** (termasuk **"Penyebab Perubahan"**: perubahan skor pegawai yang sama vs pegawai masuk/keluar) →
 **Rincian per Pegawai** (tabel 5 per halaman + peta warna; klik potongan diagram lingkaran untuk menyaring).
@@ -1052,7 +1052,7 @@ Tampilan baca-saja struktur saat ini, otomatis mengikuti Kelola Pegawai dan Mana
 **Bagan / Daftar**:
 - **Bagan** — pohon menurun (atasan → bawahan). Kotak berwarna per peran (Direksi/Manager/Supervisor/Staf) + label izin
   (HRD/KOOR). Pegawai berkoordinator tampil di bawah koordinatornya. Klik kotak berbawahan untuk lipat/buka.
-- **Daftar** — pencarian, bagian **Direksi**, **Lini Pelaporan** (SPV → tim), **Koordinasi** (koordinator →
+- **Daftar** — pencarian, bagian **Direksi**, **Lini Pelaporan** (supervisor → tim), **Koordinasi** (koordinator →
   binaan), **pegawai tanpa atasan** (diberi peringatan), dan ringkasan per divisi.
 
 Termasuk daftar halaman yang bisa dibatasi lewat **Atur Akses** dan diberikan lewat Manajemen Akses.
@@ -1086,7 +1086,7 @@ lembar 360° — tekan ① Hitung Ulang dulu sebelum ekspor.
 - Jejak aksi sensitif HRD, **tidak bisa diubah atau dihapus**. Bisa dibuka HRD **dan Direksi**.
 - Tercatat otomatis: periode (aktif/kunci/360°/deadline/umumkan pemetaan/buka-tutup form/hapus), bobot,
   Hitung Ulang 360°, laporan (simpan/rilis/finalisasi/perbarui/finalisasi massal), **persetujuan laporan dan
-  pembatalannya** (SPV/Koordinator/Direksi), potongan keterlambatan (penerapan & perubahan), pegawai
+  pembatalannya** (Supervisor/Koordinator/Direksi), potongan keterlambatan (penerapan & perubahan), pegawai
   (buat/ubah/aktif/reset sandi/impor/izin), pemetaan (buat/impor/hapus/batal-pulihkan validitas/keputusan
   permohonan), undangan/pengingat/paksa selesai, pertanyaan, serta suksesi (ajukan/hapus + keputusan Direksi).
   Sandi tidak pernah dicatat. Entri "punishment" lama tetap tampil.
@@ -1105,11 +1105,11 @@ flowchart TD
   ISI --> HITUNG
   KEPATUHAN["Flag Kepatuhan"] -- "potongan −3" --> HITUNG
   HITUNG --> S360["Skor 360° tersimpan"]
-  KPI["KPI bulanan (SPV/Koordinator)"] --> AKHIR["Skor Akhir"]
+  KPI["KPI bulanan (Supervisor/Koordinator)"] --> AKHIR["Skor Akhir"]
   S360 --> AKHIR
   AKHIR --> ANALITIK["Monitor · Rekap · Dashboard"]
   AKHIR --> REVIEW["Review & Finalisasi"]
-  REVIEW --> DR["Draf"] -->|"Rilis ke SPV"| IR["Ditinjau + persetujuan"]
+  REVIEW --> DR["Draf"] -->|"Rilis ke Supervisor"| IR["Ditinjau + persetujuan"]
   DR -->|"Finalisasi"| FIN["Final"]
   IR -->|"Finalisasi"| FIN
   FIN --> LAPOR["Laporan Hasil Saya + PDF"]
@@ -1125,12 +1125,12 @@ flowchart TD
 - **Log Aktivitas HRD** — hanya baca, untuk pengawasan.
 - **Promosi & Suksesi** — **Setujui** atau **Tolak** rencana yang diajukan HRD (komentar opsional). Keputusan
   mengunci rencana. Hanya rencana yang sudah diajukan yang bisa direspons.
-- **Bila seorang SPV tanpa manager keluar** dan belum ada penggantinya, anak buahnya (termasuk koordinator) menjadi tanggung
-  jawab Direksi bersama SPV HRD. Pegawai yang tidak punya koordinator, SPV, maupun manager selalu langsung ke Direksi. Selama ada
+- **Bila seorang supervisor tanpa manager keluar** dan belum ada penggantinya, anak buahnya (termasuk koordinator) menjadi tanggung
+  jawab Direksi bersama supervisor HRD. Pegawai yang tidak punya koordinator, supervisor, maupun manager selalu langsung ke Direksi. Selama ada
   pegawai seperti itu Direksi mendapat menu **Input KPI Anggota**, dan nama mereka muncul di Laporan
   Kinerja Tim serta Rencana Pengembangan → **Tim Saya**. Pegawai yang punya koordinator tetap diurus koordinatornya.
-- **Laporan Kinerja Tim** — meninjau dan menyetujui laporan **Manager**, **SPV yang tidak punya manager**, dan pegawai tanpa
-  atasan. Laporan SPV yang punya manager tampil hanya untuk dilihat statusnya. Laporan pegawai biasa lainnya ditolak. Detail tersedia setelah HRD merilis: ringkasan, radar/aspek, dan umpan balik asli
+- **Laporan Kinerja Tim** — meninjau dan menyetujui laporan **Manager**, **supervisor yang tidak punya manager**, dan pegawai tanpa
+  atasan. Laporan supervisor yang punya manager tampil hanya untuk dilihat statusnya. Laporan pegawai biasa lainnya ditolak. Detail tersedia setelah HRD merilis: ringkasan, radar/aspek, dan umpan balik asli
   tanpa nama. Persetujuan tidak menghambat finalisasi, tercatat, dan batal bila laporan kembali ke draf atau dirilis
   ulang dengan skor berbeda.
 - **Tinjauan Hasil Akhir** — hanya baca: hasil **semua pegawai** (termasuk yang masih draf) dengan umpan balik
@@ -1142,16 +1142,16 @@ flowchart TD
   disimpan; laporan tanpa nilai dan tidak memengaruhi skor. Status dan tanggapannya terlihat di tab **Laporan Saya**. Laporan semacam ini **tidak** tampil di Laporan Kinerja Tim maupun Tinjauan Hasil Akhir.
 - **Laporan Pelanggaran** (Menu Direksi) — **semua** laporan yang masuk, per periode, beserta **penanggung jawab** dan statusnya:
   Belum ditangani, Sedang ditindaklanjuti, atau Selesai. Gunakan filter **Status** untuk mencari yang belum ditangani.
-  Direksi menindaklanjuti sendiri laporan tentang **Direksi**, **Manager**, dan SPV tanpa manager, laporan pegawai yang **tidak punya atasan aktif**, dan
-  laporan yang masuk **sebelum alur ini berubah**. Laporan lain ditangani koordinator, SPV, atau manager; Direksi hanya membaca.
+  Direksi menindaklanjuti sendiri laporan tentang **Direksi**, **Manager**, dan supervisor tanpa manager, laporan pegawai yang **tidak punya atasan aktif**, dan
+  laporan yang masuk **sebelum alur ini berubah**. Laporan lain ditangani koordinator, supervisor, atau manager; Direksi hanya membaca.
   Nama pelapor tidak pernah terlihat.
-- **Rencana Pengembangan** — Direksi adalah **atasan** rencana pengembangan para **Manager**, SPV dan HRD pemimpin tim yang
+- **Rencana Pengembangan** — Direksi adalah **atasan** rencana pengembangan para **Manager**, supervisor dan HRD pemimpin tim yang
   tidak punya manager, serta pegawai tanpa atasan: menu **Rencana Pengembangan** → tab **Tim Saya** → **Buka**. Saat status **Menunggu Atasan**, isi
   **Komentar Atasan Langsung** (Konfirmasi Kinerja dan Dukungan yang Diberikan wajib; Konteks Tambahan dan Harapan
   ke Depan opsional), lalu **Setujui** (lanjut ke HRD) atau **Minta Perbaikan** dengan alasan. Direksi hanya melihat
   rencananya sendiri dan rencana timnya; rencana pegawai lain dipantau HRD. Direksi juga punya
   rencana sendiri di tab **Rencana Saya**: cukup diisi dan disimpan (label "Tersimpan"), tanpa komentar atasan
-  maupun persetujuan. Setelah rencana SPV **Disepakati**, Direksi mencatat **Sesi 1-on-1** di halaman rencananya
+  maupun persetujuan. Setelah rencana supervisor **Disepakati**, Direksi mencatat **Sesi 1-on-1** di halaman rencananya
   (**Catat Sesi 1-on-1**: tanggal, catatan, status umum, kemajuan per prioritas).
 - Direksi **boleh dinilai** 360°. Hasilnya tampil di Review & Finalisasi dan Ekspor HRD dengan Skor Akhir =
   Skor 360° (Direksi tidak punya KPI). Direksi tidak masuk Dashboard, 4-Box, KPI, dan monitor; di Flag Kepatuhan
@@ -1161,23 +1161,23 @@ flowchart TD
 
 ### 6.1 Manager
 
-Urutan atasan: **Pegawai → Koordinator → SPV → Manager → Direksi**. Tingkat yang tidak ada dilewati. Yang bertindak selalu atasan
+Urutan atasan: **Pegawai → Koordinator → Supervisor → Manager → Direksi**. Tingkat yang tidak ada dilewati. Yang bertindak selalu atasan
 terdekat, sedangkan atasan di atasnya hanya membaca.
 
 | Pegawai | KPI diisi | Laporan & rencana disetujui | Manager |
 |---|---|---|---|
-| SPV di bawah manager | SPV itu sendiri | **Manager** (Direksi melihat statusnya) | Menyetujui |
-| Staf yang punya koordinator atau SPV | Koordinator / SPV | Koordinator / SPV | Hanya melihat |
-| Staf langsung, tanpa koordinator dan SPV | **Manager** | **Manager** | Mengisi dan menyetujui |
-| Tim SPV yang keluar dan belum diganti | **Manager** (kecuali yang berkoordinator) | **Manager** (kecuali yang berkoordinator) | Mengisi dan menyetujui |
+| Supervisor di bawah manager | Supervisor itu sendiri | **Manager** (Direksi melihat statusnya) | Menyetujui |
+| Staf yang punya koordinator atau supervisor | Koordinator / Supervisor | Koordinator / supervisor | Hanya melihat |
+| Staf langsung, tanpa koordinator dan supervisor | **Manager** | **Manager** | Mengisi dan menyetujui |
+| Tim supervisor yang keluar dan belum diganti | **Manager** (kecuali yang berkoordinator) | **Manager** (kecuali yang berkoordinator) | Mengisi dan menyetujui |
 | Manager sendiri | Manager itu sendiri | Direksi | — |
 
 **Menu Manager:**
 - **Input KPI Anggota** — KPI diri sendiri dan staf langsung. Tab Riwayat & Audit serta Rekapitulasi Kuartal memuat semua pegawai di bawahnya.
-- **Laporan Kinerja Tim** — yang menunggu persetujuan manager di atas, lalu tim SPV-nya (hanya status). Detail terbuka setelah HRD merilis.
+- **Laporan Kinerja Tim** — yang menunggu persetujuan manager di atas, lalu tim supervisornya (hanya status). Detail terbuka setelah HRD merilis.
 - **Monitor Kinerja** — manager dan semua pegawai di bawahnya.
-- **Laporan Pelanggaran Tim** — menindaklanjuti laporan tentang SPV dan staf langsung; laporan tentang pegawai lain hanya dibaca.
-- **Rencana Pengembangan** (Menu Utama) → **Tim Saya** — menyetujui rencana SPV dan staf langsung, lalu mencatat Sesi 1-on-1.
+- **Laporan Pelanggaran Tim** — menindaklanjuti laporan tentang supervisor dan staf langsung; laporan tentang pegawai lain hanya dibaca.
+- **Rencana Pengembangan** (Menu Utama) → **Tim Saya** — menyetujui rencana supervisor dan staf langsung, lalu mencatat Sesi 1-on-1.
 
 Manager dinilai 360° dan punya KPI seperti pegawai lain. Cara menghitung skor tidak berubah. Promosi & Suksesi dan Tinjauan Hasil
 Akhir tetap milik Direksi.
@@ -1190,7 +1190,7 @@ Rumus inti terkunci di sistem dan diuji otomatis. HRD hanya mengubah masukannya:
 dan potongan keterlambatan.
 
 ### 7.1 KPI
-- SPV/Koordinator mengisi skor **0–100 per bulan**.
+- Supervisor/Koordinator mengisi skor **0–100 per bulan**.
 - **KPI = rata-rata bulan yang terisi.** Bulan kosong tidak dihitung; angka 0 yang diisi ikut dihitung.
   Contoh: terisi 2 dari 3 bulan → rata-rata 2 bulan itu ("2/3 bln" kuning di Review & Finalisasi).
 - Tren KPI: lihat §3.4.
@@ -1246,14 +1246,14 @@ flowchart TD
   T0["Tahap 0 — HRD siapkan siklus"] --> FORM{"Form terbuka?"}
   FORM -- "Buka Form" --> T1["Tahap 1 — Pegawai mengisi 360°"]
   FORM -- "Tutup Form" --> FZ["Pengisian dibekukan (360° tetap dihitung)"]
-  T0 --> T2["Tahap 2 — SPV/Koordinator isi KPI bulanan"]
+  T0 --> T2["Tahap 2 — Supervisor/Koordinator isi KPI bulanan"]
   T1 --> T3["Tahap 3 — ① Hitung Ulang Skor 360°"]
   FZ --> T3
   T3 --> T4["Tahap 4 — HRD menyusun ringkasan"]
   T2 --> T4
   PR["Peninjau lintas divisi (akses Meringkas)"] -.-> T4
-  T4 --> DR["Draf — SPV lihat skor saja"]
-  T4 --> IR["Ditinjau — SPV lihat detail"]
+  T4 --> DR["Draf — Supervisor lihat skor saja"]
+  T4 --> IR["Ditinjau — Supervisor lihat detail"]
   IR --> ACC["Tahap 5 — Persetujuan (tidak menghambat)"]
   DR --> FIN["Tahap 6 — Finalisasi"]
   IR --> FIN
@@ -1265,21 +1265,21 @@ flowchart TD
 
 **Siapa melihat apa per tahap laporan:**
 
-| Tahap | HRD (Mode Admin) | SPV/Koordinator (pegawai yang ditinjau) | Pegawai |
+| Tahap | HRD (Mode Admin) | Supervisor/Koordinator (pegawai yang ditinjau) | Pegawai |
 |---|---|---|---|
 | **Draf** | Semua (komentar tanpa nama) | Angka Skor Akhir saja; persetujuan "menunggu rilis" | Belum tampil |
 | **Ditinjau** | Semua | Detail + komentar tanpa nama + **Setujui** | Belum tampil |
 | **Final** | Semua | Detail + komentar tanpa nama | Laporan Hasil Saya (ringkasan) |
 
 **Empat lapis informasi:**
-1. **Skor Akhir (angka)** — SPV/Koordinator sejak Draf.
-2. **Ringkasan** (radar/aspek + ringkasan HRD) — SPV/Koordinator sejak Ditinjau; pegawai saat Final.
-3. **Komentar asli tanpa nama** (nilai & komentar apa adanya) — SPV/Koordinator/Direksi sejak Ditinjau.
+1. **Skor Akhir (angka)** — Supervisor/Koordinator sejak Draf.
+2. **Ringkasan** (radar/aspek + ringkasan HRD) — Supervisor/Koordinator sejak Ditinjau; pegawai saat Final.
+3. **Komentar asli tanpa nama** (nilai & komentar apa adanya) — Supervisor/Koordinator/Direksi sejak Ditinjau.
    Pegawai **tidak** (hanya ringkasan). Laporan diri sendiri tidak memuatnya, kecuali untuk HRD Mode Admin & Direksi.
-4. **Siapa menilai siapa** — **hanya HRD**, lewat Pemetaan dan Progress 360 Feedback. Tidak pernah ke SPV, Koordinator,
+4. **Siapa menilai siapa** — **hanya HRD**, lewat Pemetaan dan Progress 360 Feedback. Tidak pernah ke supervisor, Koordinator,
    Direksi, atau pegawai. Komentar bernama per penilai tidak ditampilkan di layar laporan mana pun.
 
-**Laporan pelanggaran** berada di luar empat lapis ini: dibaca atasan pegawai yang dilaporkan (koordinator, SPV, dan managernya) serta
+**Laporan pelanggaran** berada di luar empat lapis ini: dibaca atasan pegawai yang dilaporkan (koordinator, supervisor, dan managernya) serta
 Direksi. HRD di Mode Admin tidak membacanya. Aplikasi tidak menampilkan siapa pelapornya kepada siapa pun; hanya pelapor
 sendiri yang melihat laporannya (tab Laporan Saya).
 
@@ -1291,7 +1291,7 @@ Prosedur langkah demi langkah untuk kejadian berulang. Prinsipnya: aplikasi **me
 (wajib komentar, gerbang periode/360°), bukan menambal kelalaian. Semua aksi tercatat di **Log Aktivitas HRD**.
 
 ### 9.1 Pegawai baru
-**Kapan:** ada karyawan baru (satu atau banyak). **Siapa:** HRD (langkah KPI melibatkan SPV/Koordinator). ±5 menit/orang.
+**Kapan:** ada karyawan baru (satu atau banyak). **Siapa:** HRD (langkah KPI melibatkan Supervisor/Koordinator). ±5 menit/orang.
 
 ```mermaid
 flowchart TD
@@ -1307,16 +1307,16 @@ flowchart TD
   H --> I
 ```
 
-1. **Kelola Pegawai → Tambah Pegawai** (§5.1), termasuk **Atasan/SPV** dan **Tanggal Masuk**. Banyak orang →
+1. **Kelola Pegawai → Tambah Pegawai** (§5.1), termasuk **Atasan langsung** dan **Tanggal Masuk**. Banyak orang →
    **Impor dari Excel** (atasan dulu).
 2. **Progress 360 Feedback → Undangan** (per orang). ⚠️ Jangan pakai **Kirim Undangan Massal** untuk satu orang di
    tengah periode — itu menyetel ulang sandi semua orang.
 3. Minta pegawai mengganti sandi lewat **Akun Saya**.
-4. Pastikan Atasan/SPV benar (menentukan siapa mengisi KPI dan menyetujui).
+4. Pastikan Atasan langsung benar (menentukan siapa mengisi KPI dan menyetujui).
 5. Bila dibawahi Koordinator: **Manajemen Akses → Seorang pegawai → pilih koordinatornya → Kelola Tim** (harus sedivisi).
 6. Bila ada periode aktif ber-360°: tambahkan di **Pemetaan 360°** — siapa menilai dia dan dia menilai siapa.
    Tanpa ini dia tidak dinilai. Aplikasi sengaja tidak menambahkannya otomatis.
-7. SPV/Koordinator mulai mengisi KPI. Bulan yang belum terisi tidak dihitung.
+7. Supervisor/Koordinator mulai mengisi KPI. Bulan yang belum terisi tidak dihitung.
 8. (Opsional) Bobot Khusus per Pegawai bila kebijakannya berbeda.
 9. **Manajemen Akses → Pegawai Baru** → **Tinjau** → beri akses bila perlu → **Tandai selesai**. Pegawai baru
    hanya punya akses bawaan perannya.
@@ -1346,11 +1346,11 @@ flowchart TD
 2. **Manajemen Akses → Seorang pegawai**: cabut **HRD Admin**, **Koordinator** (timnya ikut kosong), dan semua
    akses halaman.
 3. Bila dia atasan/koordinator orang lain: pindahkan bawahannya ke pengganti **sebelum** dinonaktifkan. (Koordinator
-   tanpa pengganti: anggotanya otomatis kembali ke SPV saat dinonaktifkan. **SPV** tanpa pengganti: anak buahnya,
-   termasuk koordinator, otomatis menjadi tanggung jawab managernya; bila tidak punya manager, SPV HRD (pegawai berposisi HRD di
-   Mode SPV) dan Direksi. Salah
+   tanpa pengganti: anggotanya otomatis kembali ke supervisor saat dinonaktifkan. **Supervisor** tanpa pengganti: anak buahnya,
+   termasuk koordinator, otomatis menjadi tanggung jawab managernya; bila tidak punya manager, supervisor HRD (pegawai berposisi HRD di
+   Mode Supervisor) dan Direksi. Salah
    satu dari keduanya cukup untuk mengisi KPI, menyetujui laporan, dan menangani Rencana Pengembangan. Anggota yang punya
-   koordinator tetap diurus koordinatornya. Berakhir sendiri begitu SPV baru dipilih atau SPV lama diaktifkan lagi.)
+   koordinator tetap diurus koordinatornya. Berakhir sendiri begitu supervisor baru dipilih atau supervisor lama diaktifkan lagi.)
 4. **Kelola Pegawai → Nonaktifkan**: akun terkunci, pemetaannya di periode berjalan ikut nonaktif, riwayat tetap.
 5. Isi **Tanggal Keluar**.
 6. (Opsional) Pasangan di mana dia **penilai** dan belum terisi: hapus (bila Belum Mulai/Draf) atau **Paksa
@@ -1366,7 +1366,7 @@ Buat → Aktifkan → Atur Tanpa 360° → Pertanyaan → Bobot → Pemetaan →
  → (opsional) Umumkan Pemetaan + proses Permohonan
  → Aktifkan 360° / Buka Form (PELUNCURAN) → Kirim Undangan Massal (hanya periode pertama)
  → pantau Progress 360 Feedback & Flag Kepatuhan → ① Hitung Ulang Skor 360°
- → Tinjau → Rilis ke SPV → Finalisasi (+ ② bila perlu) → Kunci & Akhiri → Ekspor + Backup
+ → Tinjau → Rilis ke Supervisor → Finalisasi (+ ② bila perlu) → Kunci & Akhiri → Ekspor + Backup
 ```
 
 | # | Aksi | Dampak |
@@ -1380,14 +1380,14 @@ Buat → Aktifkan → Atur Tanpa 360° → Pertanyaan → Bobot → Pemetaan →
 | 5 | **Kirim Undangan Massal**, lalu **Kirim Pengingat** | Info akun + sandi + panduan |
 | 6 | Pantau **Progress 360 Feedback** & **Flag Kepatuhan** | Kejar yang belum; tinjau potongan |
 | 7 | **① Hitung Ulang Skor 360°** | Skor 360° tersimpan (dengan potongan) |
-| 8 | **Tinjau** tiap pegawai → tulis ringkasan → **Rilis ke SPV** (opsional) | SPV/Koordinator melihat detail & persetujuan |
+| 8 | **Tinjau** tiap pegawai → tulis ringkasan → **Rilis ke Supervisor** (opsional) | Supervisor/Koordinator melihat detail & persetujuan |
 | 9 | **Finalisasi** (per pegawai atau **Finalisasi N Laporan** di langkah ②) | Pegawai bisa melihat laporan |
 | 10 | **Kunci & Akhiri Periode** | Semua isian ditolak; bisa dibuka lagi lewat Aktifkan |
 | 11 | **Ekspor Dataset** + backup | Arsip kuartal |
 
 **Setelah deadline (pengecekan HRD):** Progress 360 Feedback → siapa belum selesai · Flag Kepatuhan → tinjau potongan
 (**Ubah**, alasan wajib, 0 = dikecualikan) · Pemetaan → proses permohonan · setelah ada perubahan → ① Hitung
-Ulang · lalu Simpan Draf → Rilis ke SPV → Finalisasi.
+Ulang · lalu Simpan Draf → Rilis ke Supervisor → Finalisasi.
 
 **Catatan:**
 - **Tutup Form** = bekukan pengisian tapi 360° tetap dihitung. Beda dari **Atur Tanpa 360°** (Skor Akhir jadi 100% KPI).

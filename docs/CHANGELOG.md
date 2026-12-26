@@ -8,6 +8,13 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-26 — Istilah "SPV" menjadi "supervisor" (belum dirilis)
+- Semua teks yang dibaca pengguna kini menulis **supervisor**, sama dengan video panduan pegawai. Termasuk nama peran di halaman login,
+  tombol **Mode Supervisor** dan **Rilis ke Supervisor**, pesan, email, serta PANDUAN.
+- Hak akses, alur persetujuan, dan angka tidak berubah. Berkas impor lama yang berisi "SPV" tetap diterima.
+- Hasil ekspor: status laporan "Ditinjau SPV" kini tertulis "Ditinjau Supervisor".
+- Catatan lama di Log Aktivitas dan di dokumen ini tetap memakai "SPV".
+
 ### 2026-12-24 — Peran Manager (di `dev`, belum dirilis)
 - Keputusan pemilik: ada tingkat Manager di antara SPV dan Direksi. Urutannya Pegawai → Koordinator → SPV → Manager → Direksi, dan
   tingkat yang tidak ada dilewati.

@@ -327,7 +327,7 @@ describe('Tarik Kembali & pemisahan mode', () => {
     for (const run of [() => saveMyPlan(P, [FULL]), () => submitMyPlan(P), () => withdrawMyPlan(P)]) {
       asUser(HRD, { role: 'hrd' });
       const a = adminWith({});
-      expect(await run()).toEqual({ ok: false, error: expect.stringMatching(/Mode SPV/) });
+      expect(await run()).toEqual({ ok: false, error: expect.stringMatching(/Mode Supervisor/) });
       expect(a.calls).toHaveLength(0);
     }
   });

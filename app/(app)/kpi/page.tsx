@@ -60,7 +60,7 @@ export default async function KpiPage({
     const { data: grants } = await supabase.from('page_grants').select('section, scope, scopes, can_edit').eq('employee_id', user.id);
     const kpiGrant = grantedAccess(grants ?? [], 'kpi');
     if (!kpiGrant) {
-      return <Shell><p className="text-[13px] text-ink-soft">Halaman ini untuk SPV / HRD / Koordinator.</p></Shell>;
+      return <Shell><p className="text-[13px] text-ink-soft">Halaman ini untuk Supervisor / HRD / Koordinator.</p></Shell>;
     }
 
     // Saring pegawai per-lingkup (mirror pola halaman grant lain: ambil semua → filter di JS).
@@ -157,11 +157,11 @@ export default async function KpiPage({
     <Shell>
       <PageTitle title={inputOnly ? 'Input KPI' : 'Kinerja Tim'}>
         {direksiInput
-          ? 'Input KPI bulanan untuk pegawai yang tidak punya koordinator, SPV, atau manager.'
+          ? 'Input KPI bulanan untuk pegawai yang tidak punya koordinator, supervisor, atau manager.'
           : isCoord
           ? 'Input KPI bulanan untuk pegawai yang Anda koordinasikan.'
           : isManager
-          ? 'KPI Anda sendiri dan staf yang langsung di bawah Anda. KPI tim SPV diisi SPV-nya; hasilnya terlihat di Rekapitulasi.'
+          ? 'KPI Anda sendiri dan staf yang langsung di bawah Anda. KPI tim supervisor diisi supervisornya; hasilnya terlihat di Rekapitulasi.'
           : 'Input KPI bulanan, riwayat audit, dan rekapitulasi per kuartal anggota tim.'}
       </PageTitle>
 

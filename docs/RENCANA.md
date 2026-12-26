@@ -47,6 +47,8 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑⬜ **Istilah "supervisor"** (2026-12-26, menunggu persetujuan pemilik): saat rilis, ganti "SPV" di panduan Notion 2A–2G dan ambil ulang gambar
+  layar yang memuat "Mode SPV" atau "Rilis ke SPV". Sengaja belum diubah karena aplikasi yang dipakai pegawai masih menulis "SPV".
 - 🔑⬜ **Peran Manager** (2026-12-24, di `dev`):
   - perubahan database **0075** sudah di staging (2026-12-24) dan data contoh sudah diisi; 🔑 uji oleh pemilik, lalu jalankan 0075 di production **sebelum** kodenya dirilis;
   - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web saat rilis;

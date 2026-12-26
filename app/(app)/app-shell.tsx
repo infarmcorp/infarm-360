@@ -21,7 +21,7 @@ type Item = { href: string; label: string; icon: React.ElementType };
 type Section = { title?: string; items: Item[] };
 
 const ROLE_LABEL: Record<Role, string> = {
-  employee: 'Pegawai Operasional', spv: 'Supervisor (SPV)', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direktur',
+  employee: 'Pegawai Operasional', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD Admin', direksi: 'Direktur',
 };
 
 type AdminItem = Item & { section?: string };
@@ -247,18 +247,18 @@ export function AppShell({
     try { document.cookie = `${SIDEBAR_COOKIE}=${next ? '1' : '0'}; path=/; max-age=31536000; samesite=lax`; } catch { /* abaikan */ }
   };
 
-  const modeLabel = role === 'employee' ? 'Mode Pegawai' : 'Mode SPV';
+  const modeLabel = role === 'employee' ? 'Mode Pegawai' : 'Mode Supervisor';
   // Toggle dual-mode (fungsi render biasa, bukan komponen di dalam komponen — aturan lint hooks).
   const modeSwitch = (compact: boolean) => (
-    <div className={`grid grid-cols-2 gap-0.5 p-[3px] rounded-full border border-line bg-surface ${compact ? '' : 'w-full'}`}>
+    <div className={`grid gap-0.5 p-[3px] rounded-full border border-line bg-surface ${compact ? 'grid-cols-2' : 'w-full grid-cols-[2fr_3fr]'}`}>
       <form action={setHrdMode.bind(null, 'admin')}>
-        <button type="submit" className={`w-full flex items-center justify-center gap-1 font-semibold rounded-full transition-colors ${compact ? 'text-[11px] px-3 h-7' : 'text-[11px] py-1.5'} ${
+        <button type="submit" className={`w-full flex items-center justify-center gap-1 whitespace-nowrap font-semibold rounded-full transition-colors ${compact ? 'text-[11px] px-3 h-7' : 'text-[11px] py-1.5'} ${
           hrdMode === 'admin' ? 'bg-brand text-white' : 'text-ink-soft hover:text-ink'}`}>
           <Building2 className="w-3.5 h-3.5" /> HRD Admin
         </button>
       </form>
       <form action={setHrdMode.bind(null, 'spv')}>
-        <button type="submit" className={`w-full flex items-center justify-center gap-1 font-semibold rounded-full transition-colors ${compact ? 'text-[11px] px-3 h-7' : 'text-[11px] py-1.5'} ${
+        <button type="submit" className={`w-full flex items-center justify-center gap-1 whitespace-nowrap font-semibold rounded-full transition-colors ${compact ? 'text-[11px] px-3 h-7' : 'text-[11px] py-1.5'} ${
           hrdMode === 'spv' ? 'bg-brand text-white' : 'text-ink-soft hover:text-ink'}`}>
           <Briefcase className="w-3.5 h-3.5" /> {modeLabel}
         </button>

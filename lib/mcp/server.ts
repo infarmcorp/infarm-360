@@ -14,7 +14,7 @@ import {
 } from './data';
 
 const TEAM: Record<NonNullable<McpActor['team']>, string> = {
-  spv: 'timnya sebagai SPV', hrd: 'divisinya sebagai SPV HRD', manager: 'SPV dan pegawai di bawahnya sebagai Manager', coordinator: 'pegawai yang dinaunginya sebagai koordinator',
+  spv: 'timnya sebagai supervisor', hrd: 'divisinya sebagai supervisor HRD', manager: 'supervisor dan pegawai di bawahnya sebagai Manager', coordinator: 'pegawai yang dinaunginya sebagai koordinator',
 };
 
 /** Petunjuk mengikuti hak akses orangnya, sehingga Claude tahu apa yang bisa dijawab. */
@@ -51,7 +51,7 @@ const kuartal = z.string().max(40).optional().describe('Mis. "Q3 2026". Kosongka
  * WAJIB memakai `actor.id` dan TIDAK menerima id/nama pegawai. Alat tim & HRD menerima nama, tetapi hanya dicocokkan di
  * dalam daftar orang yang boleh dilihat pemanggil (team-data.ts), dan hanya ada bila perannya memegang akses itu.
  */
-const ROLE_LABEL: Record<string, string> = { direksi: 'Direksi', hrd: 'HRD', manager: 'Manager', spv: 'SPV', employee: 'Pegawai' };
+const ROLE_LABEL: Record<string, string> = { direksi: 'Direksi', hrd: 'HRD', manager: 'Manager', spv: 'Supervisor', employee: 'Pegawai' };
 
 /** Siapa yang tersambung, dari token (bukan dari website yang sedang dibuka). Diuji di tests/mcp-guards.test.ts. */
 export function connectedAccount(actor: McpActor) {

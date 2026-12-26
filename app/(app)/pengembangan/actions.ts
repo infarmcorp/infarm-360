@@ -26,7 +26,7 @@ type SB = Awaited<ReturnType<typeof createClient>>;
 
 const OFF = DEV_PLAN_OFF;
 // Pemisahan mode: rencana SENDIRI hanya diubah dari mode posisi asli (Mode SPV), bukan Mode Admin.
-const OWNER_IN_ADMIN = 'Pindah ke Mode SPV untuk mengubah rencana Anda sendiri';
+const OWNER_IN_ADMIN = 'Pindah ke Mode Supervisor untuk mengubah rencana Anda sendiri';
 const Uuid = z.string().uuid('Data tidak valid');
 const Comments = z.object({
   confirmation: z.string().trim().max(2000),

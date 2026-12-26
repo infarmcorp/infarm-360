@@ -244,7 +244,7 @@ async function exportAspectSummariesImpl(periodId?: string | null): Promise<Expo
   ]);
   const empById = new Map((emps ?? []).map((e) => [e.id, e]));
   const plabel = new Map((periods ?? []).map((p) => [p.id, p.label]));
-  const STATUS: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau SPV', finalized: 'Final' };
+  const STATUS: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau Supervisor', finalized: 'Final' };
 
   const rows: Row[] = [];
   for (const r of reports) {
@@ -863,7 +863,7 @@ async function exportReportMaterialsImpl(periodId?: string | null): Promise<Conf
     const p = periodByLabel.get(label);
     return p ? periodRangeLabel(p.label, p.start_date, p.end_date) : label;
   };
-  const STATUS: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau SPV', finalized: 'Final' };
+  const STATUS: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau Supervisor', finalized: 'Final' };
   const statusBy = new Map(reps.map((r) => [`${r.employee_id}|${r.period_id}`, STATUS[r.status] ?? r.status]));
 
   // ── Lembar 1: Skor — Rekap + skor per aspek dipivot jadi kolom (urutan aspek = urutan tampil). ──

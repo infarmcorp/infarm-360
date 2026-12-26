@@ -43,13 +43,13 @@ async function assertKpiScope(svc: Svc, me: Me, userId: string, empIds: string[]
   }
   if (me?.role === 'direksi') {
     const mine = new Set(kpiHandled(await direksiReach()).map((p) => p.id));
-    return empIds.every((id) => mine.has(id)) ? null : 'Direksi hanya dapat mengisi KPI pegawai yang tidak punya koordinator, SPV, atau manager.';
+    return empIds.every((id) => mine.has(id)) ? null : 'Direksi hanya dapat mengisi KPI pegawai yang tidak punya koordinator, supervisor, atau manager.';
   }
   if (me?.role === 'manager') {
     const mine = new Set([userId, ...kpiHandled(await managerReach(userId)).map((p) => p.id)]);
-    return empIds.every((id) => mine.has(id)) ? null : 'Manager hanya dapat mengisi KPI dirinya dan pegawai yang tidak punya koordinator atau SPV.';
+    return empIds.every((id) => mine.has(id)) ? null : 'Manager hanya dapat mengisi KPI dirinya dan pegawai yang tidak punya koordinator atau supervisor.';
   }
-  if (me?.role !== 'spv') return 'Hanya SPV, Manager, Koordinator, atau HRD (Mode SPV) yang dapat mengubah KPI.';
+  if (me?.role !== 'spv') return 'Hanya Supervisor, Manager, Koordinator, atau HRD (Mode Supervisor) yang dapat mengubah KPI.';
   const { data: team, error } = await svc.from('spv_team_members')
     .select('employee_id').eq('spv_id', userId).in('employee_id', empIds);
   if (error) return 'Gagal memeriksa tim: ' + error.message;

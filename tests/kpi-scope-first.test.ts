@@ -34,7 +34,7 @@ describe('saveKpiScores — peran & lingkup dicek sebelum membaca data pegawai',
     use(makeClient({ user: { id: UID }, tables: { employees: [{ data: { role: 'employee', is_coordinator: false, dept: 'Ops' } }] } }));
     const admin = useAdmin(makeClient({ tables: { employees: [EXTERNAL] } }));
     const r = await saveKpiScores({ ym: '2026-09', rows: ROWS });
-    expect(r).toEqual({ ok: false, error: 'Hanya SPV, Manager, Koordinator, atau HRD (Mode SPV) yang dapat mengubah KPI.' });
+    expect(r).toEqual({ ok: false, error: 'Hanya Supervisor, Manager, Koordinator, atau HRD (Mode Supervisor) yang dapat mengubah KPI.' });
     expect(nameLookups(admin)).toHaveLength(0);
   });
 

@@ -247,7 +247,7 @@ export function PegawaiClient({ rows, spvs, depts }: { rows: EmpRow[]; spvs: Spv
               <span className="block text-xs text-ink-faint mt-1">
                 {form.role === 'spv' ? 'Pilih manager bila ada; laporannya disetujui manager. Tanpa manager: Direksi.'
                   : form.role === 'manager' ? 'Atasan manager adalah Direksi.'
-                  : 'Pilih SPV; bila tidak ada, manager. Kosong = langsung ke Direksi.'}
+                  : 'Pilih supervisor; bila tidak ada, manager. Kosong = langsung ke Direksi.'}
               </span>
             </Field>
             <Field label="Tanggal Masuk / Aktif">

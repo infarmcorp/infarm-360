@@ -47,12 +47,14 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
-- 🔑⬜ **Peran Manager** (2026-12-24, di `dev`):
-  - perubahan database **0075** sudah di staging (2026-12-24) dan data contoh sudah diisi; 🔑 uji oleh pemilik, lalu jalankan 0075 di production **sebelum** kodenya dirilis;
+- 🔑⬜ **Istilah "supervisor"** (2026-12-26): saat rilis, ganti "SPV" di panduan Notion 2A–2G dan ambil ulang gambar
+  layar yang memuat "Mode SPV" atau "Rilis ke SPV". Sengaja belum diubah karena aplikasi yang dipakai pegawai masih menulis "SPV".
+- 🔑⬜ **Peran Manager** (2026-12-24):
+  - perubahan database **0075** sudah di staging dan production (2026-12-26). 🔑 setelah tayang: pasangkan manager di Kelola Pegawai;
   - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web saat rilis;
   - ⬜ saat rilis, tambahkan manager ke panduan Notion 2A–2F dan ambil ulang gambar layarnya.
 - 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24, di `dev`):
-  - 🔑 jalankan perubahan database **0074** di staging lalu production, **sebelum** kodenya dirilis;
+  - perubahan database **0074** sudah di staging dan production (2026-12-26);
   - 🔑 uji di Preview `dev` sebagai koordinator, SPV, Direksi, dan HRD (HRD di Mode Admin harus ditolak);
   - 🔑 sebelum rilis: beri tahu HRD bahwa akses bacanya berakhir, dan HRD/Direksi menyelesaikan serah terima laporan lama yang belum selesai;
   - saat rilis: perbarui halaman Notion per peran (2A–2F) dan catat di Daily Report. Sengaja belum diubah karena halaman itu

@@ -92,8 +92,8 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
     }
     if (!allowed) {
       return { ok: false, error: isManager
-        ? 'Manager hanya dapat menyetujui laporan SPV di bawahnya, atau pegawai yang tidak punya koordinator atau SPV.'
-        : 'Laporan ini disetujui atasan langsungnya. Direksi menyetujui laporan manager, SPV tanpa manager, dan pegawai tanpa atasan.' };
+        ? 'Manager hanya dapat menyetujui laporan supervisor di bawahnya, atau pegawai yang tidak punya koordinator atau supervisor.'
+        : 'Laporan ini disetujui atasan langsungnya. Direksi menyetujui laporan manager, supervisor tanpa manager, dan pegawai tanpa atasan.' };
     }
     const { data: rep } = await admin.from('final_reports').select('status')
       .eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
@@ -117,23 +117,23 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
     const { data: link } = await admin.from('spv_team_members')
       .select('employee_id').eq('spv_id', user.id).eq('employee_id', employeeId).maybeSingle();
     if (!link) return { ok: false, error: 'Pegawai ini bukan anggota tim Anda.' };
-    via = 'SPV';
+    via = 'Supervisor';
   } else if (me?.role === 'hrd') {
     const { data: t } = await admin.from('employees').select('dept, role, is_external').eq('id', employeeId).maybeSingle();
     const own = !!t && !!me.dept && t.dept === me.dept && t.role !== 'direksi' && t.role !== 'manager' && !t.is_external;
     if (!own && !(await isManagedOrphan(employeeId))) {
-      return { ok: false, error: 'HRD (Mode SPV) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi, Manager, dan pegawai eksternal.' };
+      return { ok: false, error: 'HRD (Mode Supervisor) hanya dapat menyetujui laporan pegawai di divisinya sendiri, kecuali Direksi, Manager, dan pegawai eksternal.' };
     }
-    via = 'HRD (Mode SPV)';
+    via = 'HRD (Mode Supervisor)';
   } else {
-    return { ok: false, error: 'Hanya SPV, Manager, Koordinator, Direksi, atau HRD (Mode SPV) yang dapat memberi persetujuan.' };
+    return { ok: false, error: 'Hanya Supervisor, Manager, Koordinator, Direksi, atau HRD (Mode Supervisor) yang dapat memberi persetujuan.' };
   }
 
   // Pegawai yang punya KOORDINATOR di-ACC oleh koordinatornya, bukan SPV — tolak di server
   // (bukan sekadar menyembunyikan tombol).
   const { data: coordLink } = await admin
     .from('coordinator_team_members').select('employee_id').eq('employee_id', employeeId).maybeSingle();
-  if (coordLink) return { ok: false, error: 'Laporan ini disetujui oleh koordinatornya, bukan SPV' };
+  if (coordLink) return { ok: false, error: 'Laporan ini disetujui oleh koordinatornya, bukan supervisor' };
 
   // ACC baru boleh setelah HRD "Rilis ke SPV" (status in_review/finalized). Saat masih
   // draf, SPV belum boleh meng-ACC — tegakkan di server (bukan hanya menyembunyikan tombol).

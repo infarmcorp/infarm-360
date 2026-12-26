@@ -102,7 +102,7 @@ export const GRANTABLE_PAGE_LABELS: Record<GrantablePage, string> = {
 export const GRANT_ROLE_TARGETS = ['manager', 'spv', 'koordinator', 'pegawai', 'direksi'] as const;
 export type GrantRoleTarget = (typeof GRANT_ROLE_TARGETS)[number];
 export const GRANT_ROLE_TARGET_LABELS: Record<GrantRoleTarget, string> = {
-  manager: 'Manager', spv: 'SPV', koordinator: 'Koordinator', pegawai: 'Pegawai', direksi: 'Direksi',
+  manager: 'Manager', spv: 'Supervisor', koordinator: 'Koordinator', pegawai: 'Pegawai', direksi: 'Direksi',
 };
 
 /**

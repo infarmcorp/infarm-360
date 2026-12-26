@@ -590,13 +590,13 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
   await logHrdAction({
     action: active ? 'employee.activate' : 'employee.deactivate', category: 'pegawai',
     summary: `${active ? `Mengaktifkan per ${today}` : `Menonaktifkan (mengunci akun) per ${today}`} pegawai ${emp?.name ?? id} + ${active ? 'mengaktifkan' : 'menonaktifkan'} pemetaannya di periode yang belum berakhir`
-      + (releasedMembers ? ` + melepas ${releasedMembers} anggota tim koordinator (kembali ke SPV)` : ''),
+      + (releasedMembers ? ` + melepas ${releasedMembers} anggota tim koordinator (kembali ke supervisor)` : ''),
     targetType: 'employee', targetId: id, targetLabel: emp?.name ?? null,
     meta: { effective_date: today, active, period_ids: openPeriodIds, released_coordinator_members: releasedMembers },
   });
   revalidate();
-  const releasedMsg = releasedMembers ? ` ${releasedMembers} anggota tim koordinatornya kembali ke SPV masing-masing.` : '';
-  const orphanMsg = orphaned ? ` ${orphaned} anak buahnya kini menjadi tanggung jawab SPV HRD dan Direksi sampai SPV baru dipilih.` : '';
+  const releasedMsg = releasedMembers ? ` ${releasedMembers} anggota tim koordinatornya kembali ke supervisor masing-masing.` : '';
+  const orphanMsg = orphaned ? ` ${orphaned} anak buahnya kini menjadi tanggung jawab supervisor HRD dan Direksi sampai supervisor baru dipilih.` : '';
   return { ok: true, msg: active ? 'Pegawai diaktifkan.' : `Pegawai dinonaktifkan (akun dikunci).${releasedMsg}${orphanMsg}${upMsg}` };
 }
 

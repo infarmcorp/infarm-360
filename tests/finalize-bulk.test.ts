@@ -237,7 +237,7 @@ describe('bulkFinalizeAccepted — finalisasi & skor', () => {
     use(c);
     const r = await bulkFinalizeAccepted();
     expect(r).toEqual({ ok: true, finalized: 0, skipped: [
-      { name: 'Andi', reason: 'Skor Akhir berubah sejak disetujui (75.00 → 80.00). Rilis ulang ke SPV untuk persetujuan baru' },
+      { name: 'Andi', reason: 'Skor Akhir berubah sejak disetujui (75.00 → 80.00). Rilis ulang ke supervisor untuk persetujuan baru' },
     ], failed: [] });
     expect(updates(c)).toHaveLength(0);
   });

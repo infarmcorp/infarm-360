@@ -30,7 +30,7 @@ export type AksesEmployee = {
 type PageOpt = { key: string; label: string; kind: string }; // kind: 'pemantauan' | 'administrator'
 type ScopeOpt = { key: string; label: string };
 
-const ROLE_LABEL: Record<string, string> = { employee: 'Pegawai', spv: 'SPV', manager: 'Manager', hrd: 'HRD', direksi: 'Direksi' };
+const ROLE_LABEL: Record<string, string> = { employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD', direksi: 'Direksi' };
 const NEW_WINDOW_DAYS = 30; // jendela "Pegawai Baru": joined_on ≤ N hari & belum ditinjau
 
 // Kelas tampilan Design System Infarm (skala rapat): tombol utama/sekunder/destruktif, label bagian, pemilih.
@@ -64,7 +64,7 @@ function inheritedAccess(e: AksesEmployee): string[] {
   const out: string[] = [];
   if (e.role === 'hrd' || e.isHrdAdmin) out.push('Menu Administrator HRD (sesuai “Atur Akses”).');
   if (e.role === 'spv') out.push('Input KPI, Laporan Kinerja Tim, & Monitor Kinerja — untuk anggota timnya.');
-  if (e.role === 'manager') out.push('Input KPI, Laporan Kinerja Tim, & Monitor Kinerja — untuk SPV dan staf di bawahnya (tim SPV-nya hanya lihat).');
+  if (e.role === 'manager') out.push('Input KPI, Laporan Kinerja Tim, & Monitor Kinerja — untuk supervisor dan staf di bawahnya (tim supervisornya hanya lihat).');
   if (e.isCoordinator) out.push('Input KPI & Laporan Kinerja Tim — untuk tim naungannya (Koordinator).');
   if (e.role === 'direksi') out.push('Dashboard eksekutif, persetujuan promosi/suksesi, & Tinjauan Hasil Akhir (agregat).');
   out.push('Mengisi 360° Feedback & melihat Laporan Hasil miliknya sendiri.');

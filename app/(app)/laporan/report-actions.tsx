@@ -21,7 +21,7 @@ import { callAction } from '@/lib/call-action';
  */
 export function ReportActions({
   employeeId, status, finalScore, liveFinal, canCompute, totalMonths, missingMonths, stale360,
-  reviewer = 'SPV', pdfHref,
+  reviewer = 'Supervisor', pdfHref,
 }: {
   employeeId: string;
   status: string | null;
@@ -31,7 +31,7 @@ export function ReportActions({
   totalMonths: number;         // jumlah bulan periode
   missingMonths: string[];     // bulan KPI yang belum terisi
   stale360: boolean;           // Skor 360° perlu dihitung ulang (penilaian/koreksi berubah)
-  reviewer?: 'SPV' | 'Manager' | 'Direksi'; // penyetuju laporan ini (lib/team-reach.ts upperApprovers)
+  reviewer?: 'Supervisor' | 'Manager' | 'Direksi'; // penyetuju laporan ini (lib/team-reach.ts upperApprovers)
   pdfHref?: string;            // halaman PDF Pegawai (format templat, tanpa komentar mentah)
 }) {
   const router = useRouter();
@@ -88,7 +88,7 @@ export function ReportActions({
         {isFinal
           ? <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-tint text-brand-ink">Final</span>
           : status === 'in_review'
-          ? <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-tint text-ink-soft">Ditinjau {reviewer}</span>
+          ? <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-neutral-tint text-ink-soft whitespace-nowrap">Ditinjau {reviewer}</span>
           : status === 'draft'
           ? <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-warn-tint text-warn-ink">Draf</span>
           : <span className="text-xs text-ink-soft">belum disimpan</span>}

@@ -25,7 +25,7 @@ type SB = Awaited<ReturnType<typeof createClient>>;
 
 const OFF = 'Fitur Rencana Pengembangan belum aktif';
 // Pemisahan mode: rencana SENDIRI hanya diubah dari mode posisi asli (Mode SPV), bukan Mode Admin.
-const OWNER_IN_ADMIN = 'Pindah ke Mode SPV untuk mengubah rencana Anda sendiri';
+const OWNER_IN_ADMIN = 'Pindah ke Mode Supervisor untuk mengubah rencana Anda sendiri';
 const Uuid = z.string().uuid('Data tidak valid');
 const Item = z.object({
   area: z.string().trim().max(500),

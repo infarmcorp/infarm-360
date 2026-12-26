@@ -250,7 +250,7 @@ export function AppShell({
   const modeLabel = role === 'employee' ? 'Mode Pegawai' : 'Mode Supervisor';
   // Toggle dual-mode (fungsi render biasa, bukan komponen di dalam komponen — aturan lint hooks).
   const modeSwitch = (compact: boolean) => (
-    <div className={`grid gap-0.5 p-[3px] rounded-full border border-line bg-surface ${compact ? 'grid-cols-2' : 'w-full grid-cols-[2fr_3fr]'}`}>
+    <div className={`grid gap-0.5 p-[3px] rounded-full border border-line bg-surface ${compact ? 'grid-cols-2' : 'w-full grid-cols-[4fr_5fr]'}`}>
       <form action={setHrdMode.bind(null, 'admin')}>
         <button type="submit" className={`w-full flex items-center justify-center gap-1 whitespace-nowrap font-semibold rounded-full transition-colors ${compact ? 'text-[11px] px-3 h-7' : 'text-[11px] py-1.5'} ${
           hrdMode === 'admin' ? 'bg-brand text-white' : 'text-ink-soft hover:text-ink'}`}>

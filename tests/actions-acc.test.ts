@@ -45,6 +45,15 @@ describe('setSpvAcc — jalur SPV (lingkup dicek di server, simpan via service_r
   const SPV_ME = { data: { role: 'spv', is_coordinator: false, dept: 'Ops' } };
   const TEAM = { data: { employee_id: EMP } };
 
+  it('status koordinator gagal dibaca → ditolak (gagal tertutup)', async () => {
+    actAs(makeClient({ user: { id: UID }, tables: { employees: [SPV_ME], periods: [AP] } }));
+    const svc = makeClient({ tables: { spv_team_members: [TEAM], coordinator_team_members: [{ data: null, error: { message: 'x' } }] } });
+    setAdmin(svc);
+    const r = await setSpvAcc(EMP, true);
+    expect(r.ok).toBe(false);
+    expect(svc.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
   it('tolak ACC pegawai yang punya koordinator (di-ACC koordinatornya)', async () => {
     actAs(makeClient({ user: { id: UID }, tables: { employees: [SPV_ME], periods: [AP] } }));
     setAdmin(makeClient({ tables: { spv_team_members: [TEAM], coordinator_team_members: [{ data: { employee_id: EMP } }] } }));

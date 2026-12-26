@@ -76,7 +76,7 @@ function kpiFixture(path: 'hrd' | 'spv' | 'coord', ids: string[] = [EMP]): Svc {
     kpi_scores: [{ data: [] }],
   } }));
   return setAdmin(makeClient({ tables: path === 'hrd'
-    ? { employees: [{ data: ids.map((id) => ({ id, dept: 'Ops', role: 'employee' })) }, active(ids)] }
+    ? { employees: [{ data: ids.map((id) => ({ id, dept: 'Ops', role: 'employee' })) }, active(ids)], coordinator_team_members: [{ data: [] }] }
     : {
         spv_team_members: [{ data: ids.map((employee_id) => ({ employee_id })) }],
         employees: [active(ids)],
@@ -109,6 +109,30 @@ describe.each(['hrd', 'spv', 'coord'] as const)('saveKpiScores (jalur %s) — ku
     const svc = kpiFixture(path);
     expect(await saveKpiScores({ ym: YM, rows: [{ employeeId: EMP, score: 91 }] })).toEqual({ ok: true, saved: 1 });
     expect(svc.rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('pegawai berkoordinator — HRD pun ditolak (paritas SPV)', () => {
+  const hrd = (coord: { data?: unknown; error?: unknown }): Svc => {
+    setUser(makeClient({ user: { id: UID }, tables: { employees: [{ data: HRD }] } }));
+    return setAdmin(makeClient({ tables: {
+      employees: [{ data: [{ id: EMP, dept: 'Ops', role: 'employee' }] }, active([EMP])], coordinator_team_members: [coord],
+    } }));
+  };
+  it.each([
+    ['dua koordinator', { data: [{ employee_id: EMP }, { employee_id: EMP }] }, /koordinatornya/],
+    ['gagal membaca (gagal tertutup)', { data: null, error: { message: 'x' } }, /Gagal memeriksa koordinator/],
+  ] as const)('%s → simpan & hapus ditolak, tanpa penulisan', async (_n, coord, msg) => {
+    for (const run of [
+      () => saveKpiScores({ ym: YM, rows: [{ employeeId: EMP, score: 90 }] }),
+      () => deleteKpiScore({ employeeId: EMP, ym: YM, note: 'Salah input' }),
+    ]) {
+      const svc = hrd(coord);
+      const r = await run();
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(msg);
+      expect(svc.rpc).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -154,7 +178,7 @@ function deleteFixture(path: 'hrd' | 'coord'): Svc {
     period_months: [{ data: { ym: YM } }],
     kpi_scores: [{ data: { score: 80 } }],
   } }));
-  return setAdmin(makeClient({ tables: { employees: [{ data: [{ id: EMP, dept: 'Ops', role: 'employee' }] }] } }), { data: 80, error: null });
+  return setAdmin(makeClient({ tables: { employees: [{ data: [{ id: EMP, dept: 'Ops', role: 'employee' }] }], coordinator_team_members: [{ data: [] }] } }), { data: 80, error: null });
 }
 const DEL = { employeeId: EMP, ym: YM, note: 'Salah input' };
 

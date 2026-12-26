@@ -131,8 +131,10 @@ export async function setSpvAcc(employeeId: string, acc: boolean): Promise<AccRe
 
   // Pegawai yang punya KOORDINATOR di-ACC oleh koordinatornya, bukan SPV — tolak di server
   // (bukan sekadar menyembunyikan tombol).
-  const { data: coordLink } = await admin
-    .from('coordinator_team_members').select('employee_id').eq('employee_id', employeeId).maybeSingle();
+  // limit(1): pegawai bisa punya >1 koordinator — tanpa ini maybeSingle() galat & cek terlewati. Gagal baca = ditolak.
+  const { data: coordLink, error: coordErr } = await admin
+    .from('coordinator_team_members').select('employee_id').eq('employee_id', employeeId).limit(1).maybeSingle();
+  if (coordErr) return { ok: false, error: 'Gagal memeriksa koordinator: ' + coordErr.message };
   if (coordLink) return { ok: false, error: 'Laporan ini disetujui oleh koordinatornya, bukan supervisor' };
 
   // ACC baru boleh setelah HRD "Rilis ke SPV" (status in_review/finalized). Saat masih

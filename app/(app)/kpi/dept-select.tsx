@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTransition } from 'react';
-import { FIELD, FIELD_LABEL } from '@/components/infarm-ui';
+import { FIELD } from '@/components/infarm-ui';
 
 /**
  * Filter Divisi halaman Monitoring & Audit KPI — DI SERVER lewat URL (`?dept=`), berlaku untuk
@@ -21,12 +21,13 @@ export function DeptSelect({ depts, current }: { depts: string[]; current: strin
     const sp = new URLSearchParams(params.toString());
     if (dept === 'all') sp.delete('dept'); else sp.set('dept', dept);
     sp.delete('auditPage');
-    start(() => router.push(`${pathname}?${sp.toString()}`));
+    start(() => router.push(`${pathname}?${sp.toString()}`, { scroll: false }));
   };
 
+  // Filter tunggal di kanan atas kartu: label sejajar ("Divisi: [ ]"), pengguna 2026-12-22.
   return (
-    <label className="inline-block">
-      <span className={FIELD_LABEL}>Divisi</span>
+    <label className="inline-flex items-center gap-2">
+      <span className="text-xs font-semibold text-ink-soft">Divisi:</span>
       <select value={current ?? 'all'} disabled={pending} onChange={(e) => go(e.target.value)}
         className={`${FIELD} min-w-48 disabled:opacity-60 cursor-pointer`}>
         <option value="all">Seluruh Divisi</option>

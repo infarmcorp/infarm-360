@@ -8,6 +8,18 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-26 — Perbaikan keamanan dan kenyamanan
+- Kerangka website (Next.js) dinaikkan ke versi terbaru karena ada celah keamanan yang sudah diumumkan.
+- **Komentar anonim** di laporan tidak lagi mengikuti urutan penilai (rating sama → menurut abjad; jawaban esai menurut abjad), supaya penilainya
+  tidak mudah ditebak.
+- **Pegawai berkoordinator:** KPI-nya ditolak server bila diisi HRD (dulu hanya disembunyikan dari daftar). Persetujuan supervisor
+  atau HRD juga tidak lagi lolos bila pegawai itu punya dua koordinator.
+- **Akun yang dinonaktifkan** dikunci lebih dulu sebelum langkah lain yang bisa gagal.
+- Bila data laporan gagal dibaca, muncul pesan gagal, bukan laporan yang tampak kosong.
+- **Usulan Promosi & Suksesi** yang sudah diputuskan Direksi ditolak dengan pesan yang jelas bila diubah.
+- **Monitoring & Audit KPI:** filter Divisi pindah ke kanan atas kartu, dan pindah halaman tidak menggulir layar ke atas.
+- Perubahan database 0066 sudah terpasang di staging dan production sejak 2026-12-21.
+
 ### 2026-12-26 — Istilah "SPV" menjadi "supervisor"
 - Semua teks yang dibaca pengguna kini menulis **supervisor**, sama dengan video panduan pegawai. Termasuk nama peran di halaman login,
   tombol **Mode Supervisor** dan **Rilis ke Supervisor**, pesan, email, serta PANDUAN.

@@ -42,7 +42,7 @@ const ROWS = [{ employeeId: EMP, score: 90 }];
  * AWAL sejak gelombang 2b), lalu (2) status pegawai untuk gembok masa kerja.
  */
 function status(rows: { is_active: boolean; left_on: string | null }[]) {
-  return { employees: [
+  return { coordinator_team_members: [{ data: [] }], employees: [
     { data: [{ id: EMP, dept: 'Ops', role: 'employee' }] },
     { data: rows.map((r) => ({ id: EMP, name: 'Budi', ...r })) },
   ] };

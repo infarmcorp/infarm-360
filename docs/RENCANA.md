@@ -49,7 +49,8 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ### Rilis & operasional
 - 🔑⬜ **Setelah rilis 2026-12-26** (istilah "supervisor", peran Manager, Direksi bisa dilaporkan; perubahan database 0074 & 0075 sudah di production):
   - 🔑 pasangkan manager di Kelola Pegawai, dan periksa pegawai yang kolom Atasannya kosong (kini langsung ke Direksi);
-  - ⬜ panduan Notion 2A–2G: ganti "SPV" menjadi "supervisor", tambahkan manager dan Direksi bisa dilaporkan, lalu catat di Daily Report;
+  - ✅ panduan Notion 2A–2G sudah disesuaikan (2026-12-28) dan dicatat di Daily Report;
+  - ⬜ Notion: Peta Aplikasi, Bab 1, dan Bab 2 masih memakai istilah lama ("SPV");
   - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web;
   - ⬜ ambil ulang gambar layar yang usang: pop-up Laporkan Pelanggaran, Laporan Saya, Laporan Pelanggaran, menu samping, "Mode SPV", "Rilis ke SPV";
   - 🔑 beri tahu HRD bahwa akses baca laporan pelanggaran sudah berakhir; laporan lama dilanjutkan Direksi.

@@ -8,6 +8,7 @@ import { logHrdAction } from '@/lib/audit/log';
 import { refreshLatePenalties } from '@/lib/late-server';
 import { rpcMissing } from '@/lib/supabase/rpc';
 import { periodLockError } from '@/lib/final-lock';
+import { notifyTaskManager } from '@/lib/task-manager-notify';
 
 /**
  * Kelola Siklus Periode (HRD) — gerbang seluruh proses.
@@ -105,6 +106,7 @@ export async function activatePeriod(periodId: string): Promise<Result> {
     const { data: pr } = await supabase.from('periods').select('label').eq('id', periodId).maybeSingle();
     label = pr?.label ?? null;
   }
+  notifyTaskManager();
 
   await logHrdAction({
     action: 'period.activate', category: 'periode',
@@ -121,6 +123,7 @@ export async function endPeriod(periodId: string): Promise<Result> {
   if (!auth.ok) return { ok: false, error: auth.error };
   const { error } = await supabase.from('periods').update({ status: 'ended' }).eq('id', periodId);
   if (error) return { ok: false, error: 'Gagal mengunci: ' + error.message };
+  notifyTaskManager();
 
   const { data: pr } = await supabase.from('periods').select('label').eq('id', periodId).maybeSingle();
   await logHrdAction({
@@ -213,6 +216,8 @@ export async function setAssessmentDeadline(periodId: string, value: string): Pr
     .update({ assessment_deadline: deadline ? deadline.toISOString() : null }).eq('id', periodId);
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
 
+  notifyTaskManager();
+
   let changed = 0;
   try { changed = await refreshLatePenalties(periodId); } catch (e) {
     return { ok: false, error: 'Deadline tersimpan, tetapi potongan gagal diterapkan: ' + (e instanceof Error ? e.message : String(e)) + '. Jalankan Hitung Ulang Skor 360°.' };
@@ -274,6 +279,7 @@ export async function toggleHas360(periodId: string, value: boolean): Promise<Re
 
   const { error } = await supabase.from('periods').update({ has_360: value }).eq('id', periodId);
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
+  notifyTaskManager();
 
   const { data: pr } = await supabase.from('periods').select('label').eq('id', periodId).maybeSingle();
   await logHrdAction({
@@ -323,6 +329,7 @@ export async function toggleFormOpen(periodId: string, value: boolean): Promise<
 
   const { error } = await supabase.from('periods').update({ form_open: value }).eq('id', periodId);
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
+  notifyTaskManager();
   const { data: pr } = await supabase.from('periods').select('label').eq('id', periodId).maybeSingle();
   await logHrdAction({
     action: 'period.toggleForm', category: 'periode',

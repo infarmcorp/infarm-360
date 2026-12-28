@@ -10,7 +10,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (di `dev`, belum aktif)
 - Pegawai yang memakai Infarm Task Manager akan melihat pengingat **Dari Infarm 360** di halaman Tugas saya di sana: jumlah penilaian
-  yang harus diisi dan deadline-nya. Diperbarui sendiri sekitar tiap 10 menit.
+  yang harus diisi dan deadline-nya. Langsung diperbarui saat HRD membuka/menutup form, mengaktifkan/mengakhiri periode, atau
+  mengubah deadline, dan saat pegawai menyelesaikan semua penilaiannya. Perubahan lain (mis. pemetaan) menyusul sekitar tiap 1 jam.
 - Keputusan pemilik: tanpa nama yang dinilai dan tanpa sisa penilaian, dan hanya terlihat oleh pemiliknya. Skor, komentar, dan laporan
   pelanggaran tidak pernah dikirim.
 - Yang dihitung: penilaian Wajib dan ajuan yang disetujui HRD. Tandanya menjadi Selesai setelah semua terkirim, dan hilang saat form ditutup.

@@ -263,7 +263,11 @@ from employees e where e.is_active order by sudah_google, e.name;
 Aplikasi ini mengirim jumlah penilaian tiap penilai ke Infarm Task Manager (database & deploy terpisah), tampil di sana di **Tugas saya ›
 Dari Infarm 360**, hanya untuk pemiliknya. Searah: Task Manager tidak bisa membaca atau mengubah apa pun di sini. Tanpa migrasi.
 
-Alur: `.github/workflows/task-manager-cron.yml` (±10 menit) → `app/api/cron/task-manager/route.ts` (`Bearer $CRON_SECRET`) →
+Dua pemicu: (1) **langsung** (`notifyTaskManager`, `lib/task-manager-notify.ts`, berjalan sesudah jawaban aksi) saat periode
+diaktifkan/diakhiri, 360° atau form dibuka/ditutup, deadline diubah, dan saat seorang penilai mengirim penilaian terakhirnya; dicoba sekali.
+(2) **jadwal tiap jam** sebagai cadangan: perubahan pemetaan/ajuan/pegawai, pegawai yang baru terdaftar di Task Manager, dan kiriman yang gagal.
+
+Alur jadwal: `.github/workflows/task-manager-cron.yml` (menit 17, GitHub bisa telat) → `app/api/cron/task-manager/route.ts` (`Bearer $CRON_SECRET`) →
 `lib/task-manager.ts` → Edge Function `terima-infarm360` di Supabase Task Manager. Isi kiriman hanya email, jumlah, tanda selesai, periode,
 deadline (tanggal WIB), dan alamat halaman Penilaian. Yang dihitung = Wajib + ajuan disetujui (sama dengan potongan keterlambatan). Kiriman =
 keadaan lengkap, jadi **gagal membaca = tidak mengirim**. Form ditutup / tanpa 360° = daftar kosong, pengingatnya hilang. Diuji `tests/task-manager.test.ts`.

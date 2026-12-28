@@ -5,7 +5,8 @@ import { sendTaskSnapshot } from '@/lib/task-manager';
 
 /**
  * CRON — kirim jumlah penilaian 360° ke Infarm Task Manager (lib/task-manager.ts, TEKNIS.md §3.7).
- * Dipanggil GitHub Actions (.github/workflows/task-manager-cron.yml) tiap ±10 menit. Bukan endpoint publik: wajib
+ * Dipanggil GitHub Actions (.github/workflows/task-manager-cron.yml) tiap jam, cadangan kiriman langsung
+ * (lib/task-manager-notify.ts). Bukan endpoint publik: wajib
  * `Authorization: Bearer $CRON_SECRET`; tanpa CRON_SECRET di env SELALU menolak. Jawabannya hanya jumlah, tanpa email.
  */
 export const dynamic = 'force-dynamic';

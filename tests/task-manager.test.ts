@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { makeClient, type QResult } from './helpers/mock-supabase';
 
 vi.mock('@/lib/supabase/server', () => ({ createAdminClient: vi.fn() }));
+const after = vi.hoisted(() => vi.fn());
+vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after }));
 vi.mock('@/lib/app-url', () => ({ appBaseUrl: vi.fn(async () => 'https://contoh.id') }));
 
 import { createAdminClient } from '@/lib/supabase/server';
 import { GET } from '@/app/api/cron/task-manager/route';
 import { loadTaskSnapshot, sendTaskSnapshot } from '@/lib/task-manager';
+import { notifyTaskManager } from '@/lib/task-manager-notify';
 
 type Db = Parameters<typeof loadTaskSnapshot>[0];
 const TOKEN = 't'.repeat(40);
@@ -135,5 +139,61 @@ describe('GET /api/cron/task-manager', () => {
     const res = await call('Bearer rahasia');
     expect(res.status).toBe(200);
     expect(await res.text()).not.toContain('@');
+  });
+});
+
+describe('notifyTaskManager (kiriman langsung)', () => {
+  const run = async (assessorId?: string, over?: Record<string, QResult[]>) => {
+    vi.mocked(createAdminClient).mockReturnValue(client(over) as unknown as ReturnType<typeof createAdminClient>);
+    after.mockReset();
+    notifyTaskManager(assessorId);
+    expect(fetchMock).not.toHaveBeenCalled(); // tidak menahan jawaban aksi
+    await after.mock.calls[0][0]();
+  };
+  // Tabel dibaca dua kali: cek satu penilai, lalu keadaan lengkap.
+  const twice = () => Object.fromEntries(Object.entries(tables()).map(([t, r]) => [t, [...r, ...r]]));
+  const one = (id: string, status: string) => ({
+    ...twice(),
+    mappings: [{ data: [map(id, 'x')] }, tables().mappings[0]],
+    assessments: [{ data: [asmt(id, 'x', status)] }, tables().assessments[0]],
+  });
+
+  it('tindakan HRD → langsung mengirim keadaan lengkap', async () => {
+    await run();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('penilai selesai semua → mengirim; belum selesai → tidak', async () => {
+    await run('b', one('b', 'submitted'));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    fetchMock.mockClear();
+    await run('b', one('b', 'draft'));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it('versi uji memakai alamat branch-nya, bukan website asli', async () => {
+    vi.stubEnv('VERCEL_ENV', 'preview'); vi.stubEnv('VERCEL_BRANCH_URL', 'uji.contoh.id'); vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
+    await run();
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(String(init.body)).url).toBe('https://uji.contoh.id/penilaian');
+  });
+  it('gagal kirim atau gagal dijadwalkan tidak pernah melempar', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await run(undefined, { periods: [{ data: null, error: { message: 'x' } }] });
+    after.mockImplementationOnce(() => { throw new Error('di luar request'); });
+    expect(() => notifyTaskManager()).not.toThrow();
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
+  it('belum dipasang → tidak menjadwalkan apa pun', () => {
+    vi.stubEnv('TASK_MANAGER_URL', ''); after.mockReset();
+    notifyTaskManager();
+    expect(after).not.toHaveBeenCalled();
+  });
+  it('dipasang di semua aksi yang mengubah pengingat', () => {
+    const periode = readFileSync('app/(app)/admin/periode/actions.ts', 'utf8');
+    for (const fn of ['activatePeriod', 'endPeriod', 'setAssessmentDeadline', 'toggleHas360', 'toggleFormOpen']) {
+      const body = periode.split(`export async function ${fn}(`)[1].split('\nexport ')[0];
+      expect(body, fn).toContain('notifyTaskManager()');
+    }
+    expect(readFileSync('app/(app)/penilaian/actions.ts', 'utf8')).toContain('notifyTaskManager(auth.user.id)');
   });
 });

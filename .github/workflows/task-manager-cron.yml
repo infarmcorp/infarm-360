@@ -1,11 +1,12 @@
 name: Kirim Tugas ke Task Manager
 
-# Tiap ±10 menit meminta aplikasi PRODUKSI mengirim jumlah penilaian 360° ke Infarm Task Manager (docs/TEKNIS.md §3.7).
-# Memakai secret yang sama dengan Email Rilis Terjadwal (APP_URL, CRON_SECRET). Selama alamat dan kode Task Manager
+# Tiap jam meminta aplikasi PRODUKSI mengirim jumlah penilaian 360° ke Infarm Task Manager (docs/TEKNIS.md §3.7).
+# Cadangan: tindakan HRD dan penilai yang selesai sudah dikirim langsung oleh aplikasi; jadwal ini membawa perubahan
+# pemetaan dan mengulang kiriman yang gagal. Memakai secret yang sama dengan Email Rilis Terjadwal (APP_URL, CRON_SECRET). Selama alamat dan kode Task Manager
 # belum dipasang di Vercel, panggilan ini tidak mengirim apa pun.
 on:
   schedule:
-    - cron: '5-59/10 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:        # bisa dijalankan manual dari tab Actions (uji)
 
 permissions:

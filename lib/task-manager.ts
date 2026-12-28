@@ -33,30 +33,38 @@ async function loadEmails(db: Admin): Promise<Map<string, string>> {
 /** 'YYYY-MM-DD' menurut WIB. */
 const wibDay = (iso: string) => new Date(Date.parse(iso) + 7 * 3600_000).toISOString().slice(0, 10);
 
-/**
- * Yang dihitung = kewajiban yang juga dihitung potongan keterlambatan: Wajib + ajuan yang disetujui HRD, tanpa Ad-Hoc dan tanpa
- * penilaian yang dibatalkan HRD. Kosong bila form 360° sedang tidak dibuka.
- */
-export async function loadTaskSnapshot(db: Admin): Promise<TaskSnapshot> {
+type ActivePeriod = { id: string; label: string; start_date: string; assessment_deadline: string | null };
+
+/** Periode aktif yang form 360°-nya sedang dibuka; selain itu null. */
+async function openPeriod(db: Admin): Promise<ActivePeriod | null> {
   const { data: p, error } = await db.from('periods')
     .select('id, label, start_date, has_360, form_open, assessment_deadline').eq('status', 'active').limit(1).maybeSingle();
   if (error) throw new Error('Gagal membaca periode');
-  if (!p?.has_360 || !p.form_open) return EMPTY;
+  return p?.has_360 && p.form_open ? p : null;
+}
 
-  const [maps, asmts, ajuan, emps, emails] = await Promise.all([
-    fetchAllPaged<{ assessor_id: string; target_id: string; mandatory: boolean }>((from, to) =>
-      db.from('mappings').select('assessor_id, target_id, mandatory')
-        .eq('period_id', p.id).eq('is_active', true).eq('is_adhoc', false).order('id').range(from, to)),
-    fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) =>
-      db.from('assessments').select('assessor_id, target_id, status').eq('period_id', p.id).order('id').range(from, to)),
+/**
+ * Jumlah penilaian per penilai (`assessorId` = satu orang saja). Yang dihitung = kewajiban yang juga dihitung potongan
+ * keterlambatan: Wajib + ajuan yang disetujui HRD, tanpa Ad-Hoc dan tanpa penilaian yang dibatalkan HRD.
+ */
+async function countDuties(db: Admin, p: ActivePeriod, assessorId?: string): Promise<Map<string, { total: number; sent: number }>> {
+  const [maps, asmts, ajuan] = await Promise.all([
+    fetchAllPaged<{ assessor_id: string; target_id: string; mandatory: boolean }>((from, to) => {
+      const q = db.from('mappings').select('assessor_id, target_id, mandatory')
+        .eq('period_id', p.id).eq('is_active', true).eq('is_adhoc', false);
+      return (assessorId ? q.eq('assessor_id', assessorId) : q).order('id').range(from, to);
+    }),
+    fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) => {
+      const q = db.from('assessments').select('assessor_id, target_id, status').eq('period_id', p.id);
+      return (assessorId ? q.eq('assessor_id', assessorId) : q).order('id').range(from, to);
+    }),
     ajuanPenaltyApplies(p.start_date)
-      ? fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
-        db.from('relation_correction_requests').select('assessor_id, target_id')
-          .eq('period_id', p.id).eq('kind', 'add').eq('status', 'approved').order('id').range(from, to))
+      ? fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) => {
+        const q = db.from('relation_correction_requests').select('assessor_id, target_id')
+          .eq('period_id', p.id).eq('kind', 'add').eq('status', 'approved');
+        return (assessorId ? q.eq('assessor_id', assessorId) : q).order('id').range(from, to);
+      })
       : Promise.resolve([]),
-    fetchAllPaged<{ id: string }>((from, to) =>
-      db.from('employees').select('id').eq('is_active', true).order('id').range(from, to)),
-    loadEmails(db),
   ]);
 
   const statusOf = new Map(asmts.map((a) => [key(a.assessor_id, a.target_id), a.status]));
@@ -71,6 +79,26 @@ export async function loadTaskSnapshot(db: Admin): Promise<TaskSnapshot> {
     if (status === 'submitted') c.sent++;
     count.set(m.assessor_id, c);
   }
+  return count;
+}
+
+/** Penilai ini sudah mengirim semua penilaian yang dihitung? Menentukan perlu tidaknya kiriman langsung. */
+export async function hasFinishedDuties(db: Admin, assessorId: string): Promise<boolean> {
+  const p = await openPeriod(db);
+  const c = p && (await countDuties(db, p, assessorId)).get(assessorId);
+  return !!c && c.sent === c.total;
+}
+
+/** Keadaan lengkap semua penilai. Kosong bila form 360° sedang tidak dibuka. */
+export async function loadTaskSnapshot(db: Admin): Promise<TaskSnapshot> {
+  const p = await openPeriod(db);
+  if (!p) return EMPTY;
+  const [count, emps, emails] = await Promise.all([
+    countDuties(db, p),
+    fetchAllPaged<{ id: string }>((from, to) =>
+      db.from('employees').select('id').eq('is_active', true).order('id').range(from, to)),
+    loadEmails(db),
+  ]);
 
   const items = emps.flatMap((e): TaskItem[] => {
     const c = count.get(e.id);

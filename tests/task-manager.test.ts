@@ -51,9 +51,9 @@ describe('loadTaskSnapshot', () => {
     expect(await loadTaskSnapshot(asDb(c))).toEqual({
       period: 'Q4 2026', deadline: '2027-01-10',
       items: [
-        { email: 'a@contoh.id', total: 2, done: false },
-        { email: 'b@contoh.id', total: 1, done: true },
-        { email: 'd@contoh.id', total: 1, done: false },
+        { email: 'a@contoh.id', total: 2, sent: 1, done: false },
+        { email: 'b@contoh.id', total: 1, sent: 1, done: true },
+        { email: 'd@contoh.id', total: 1, sent: 0, done: false },
       ],
     });
     const filters = (t: string) => c.calls.find((x) => x.table === t)!.filters;
@@ -81,7 +81,7 @@ describe('sendTaskSnapshot', () => {
     expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${TOKEN}`);
     const body = JSON.parse(String(init.body));
     expect(Object.keys(body).sort()).toEqual(['deadline', 'items', 'period', 'sent_at', 'url']);
-    for (const i of body.items) expect(Object.keys(i).sort()).toEqual(['done', 'email', 'total']);
+    for (const i of body.items) expect(Object.keys(i).sort()).toEqual(['done', 'email', 'sent', 'total']);
     expect(body.url).toBe('https://contoh.id/penilaian');
   });
 
@@ -117,6 +117,11 @@ describe('sendTaskSnapshot', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('kiriman yang lebih baru sudah tersimpan (409) → bukan kegagalan', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'usang' }, { status: 409 }));
+    expect(await sendTaskSnapshot(asDb(client()), 'https://contoh.id')).toEqual({ ok: true, sent: 3, saved: 0 });
+  });
+
   it('penerima menolak / tidak terhubung → gagal, tanpa membocorkan kode', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ error: 'tidak diizinkan' }, { status: 401 }));
     expect(await sendTaskSnapshot(asDb(client()), 'https://contoh.id')).toEqual({ ok: false, error: 'Task Manager menjawab 401' });
@@ -143,31 +148,16 @@ describe('GET /api/cron/task-manager', () => {
 });
 
 describe('notifyTaskManager (kiriman langsung)', () => {
-  const run = async (assessorId?: string, over?: Record<string, QResult[]>) => {
+  const run = async (over?: Record<string, QResult[]>) => {
     vi.mocked(createAdminClient).mockReturnValue(client(over) as unknown as ReturnType<typeof createAdminClient>);
     after.mockReset();
-    notifyTaskManager(assessorId);
+    notifyTaskManager();
     expect(fetchMock).not.toHaveBeenCalled(); // tidak menahan jawaban aksi
     await after.mock.calls[0][0]();
   };
-  // Tabel dibaca dua kali: cek satu penilai, lalu keadaan lengkap.
-  const twice = () => Object.fromEntries(Object.entries(tables()).map(([t, r]) => [t, [...r, ...r]]));
-  const one = (id: string, status: string) => ({
-    ...twice(),
-    mappings: [{ data: [map(id, 'x')] }, tables().mappings[0]],
-    assessments: [{ data: [asmt(id, 'x', status)] }, tables().assessments[0]],
-  });
-
-  it('tindakan HRD → langsung mengirim keadaan lengkap', async () => {
+  it('langsung mengirim keadaan lengkap', async () => {
     await run();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-  it('penilai selesai semua → mengirim; belum selesai → tidak', async () => {
-    await run('b', one('b', 'submitted'));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    fetchMock.mockClear();
-    await run('b', one('b', 'draft'));
-    expect(fetchMock).not.toHaveBeenCalled();
   });
   it('versi uji memakai alamat branch-nya, bukan website asli', async () => {
     vi.stubEnv('VERCEL_ENV', 'preview'); vi.stubEnv('VERCEL_BRANCH_URL', 'uji.contoh.id'); vi.stubEnv('NEXT_PUBLIC_APP_URL', '');
@@ -177,7 +167,7 @@ describe('notifyTaskManager (kiriman langsung)', () => {
   });
   it('gagal kirim atau gagal dijadwalkan tidak pernah melempar', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    await run(undefined, { periods: [{ data: null, error: { message: 'x' } }] });
+    await run({ periods: [{ data: null, error: { message: 'x' } }] });
     after.mockImplementationOnce(() => { throw new Error('di luar request'); });
     expect(() => notifyTaskManager()).not.toThrow();
     expect(log).toHaveBeenCalledTimes(2);
@@ -188,12 +178,17 @@ describe('notifyTaskManager (kiriman langsung)', () => {
     notifyTaskManager();
     expect(after).not.toHaveBeenCalled();
   });
-  it('dipasang di semua aksi yang mengubah pengingat', () => {
-    const periode = readFileSync('app/(app)/admin/periode/actions.ts', 'utf8');
-    for (const fn of ['activatePeriod', 'endPeriod', 'setAssessmentDeadline', 'toggleHas360', 'toggleFormOpen']) {
-      const body = periode.split(`export async function ${fn}(`)[1].split('\nexport ')[0];
+  it.each([
+    ['app/(app)/admin/periode/actions.ts', ['activatePeriod', 'endPeriod', 'setAssessmentDeadline', 'toggleHas360', 'toggleFormOpen']],
+    ['app/(app)/admin/pemetaan/actions.ts', ['createMapping', 'createMappingsBulk', 'copyMappingsFromPeriod', 'deleteMapping', 'setAssessmentValidity', 'reviewCorrection']],
+    ['app/(app)/admin/pegawai/actions.ts', ['updateEmployee', 'setEmployeeActive']],
+    ['app/(app)/admin/progress/actions.ts', ['forceComplete']],
+    ['app/(app)/penilaian/actions.ts', ['submitAssessment']],
+  ])('dipasang di semua aksi yang mengubah pengingat: %s', (file, fns) => {
+    const src = readFileSync(file, 'utf8');
+    for (const fn of fns) {
+      const body = src.split(`export async function ${fn}(`)[1].split('\nexport ')[0];
       expect(body, fn).toContain('notifyTaskManager()');
     }
-    expect(readFileSync('app/(app)/penilaian/actions.ts', 'utf8')).toContain('notifyTaskManager(auth.user.id)');
   });
 });

@@ -8,6 +8,7 @@ import { logHrdAction } from '@/lib/audit/log';
 import { computeResult360 } from '@/app/(app)/admin/360/actions';
 import { backfillLockReason, BACKFILL_LOCK_MSG } from '@/lib/backfill-guard';
 import { finalLockError, finalizedEmployees } from '@/lib/final-lock';
+import { notifyTaskManager } from '@/lib/task-manager-notify';
 
 /**
  * Pemetaan (Mapping) penilai→target untuk periode aktif (HRD).
@@ -68,6 +69,7 @@ export async function createMapping(raw: unknown): Promise<Result> {
   if (error) {
     return { ok: false, error: error.code === '23505' ? 'Pasangan penilai dan yang dinilai ini sudah ada' : 'Gagal: ' + error.message };
   }
+  notifyTaskManager();
   await logHrdAction({
     action: 'mapping.create', category: 'pemetaan',
     summary: `Menambah pemetaan penilai→target (relasi ${relation}, ${mandatory ? 'Wajib' : 'Opsional'})`,
@@ -113,6 +115,7 @@ export async function createMappingsBulk(rawRows: unknown): Promise<{ ok: true; 
     { onConflict: 'period_id,assessor_id,target_id', ignoreDuplicates: true, count: 'exact' },
   );
   if (error) return { ok: false, error: 'Gagal mengimpor: ' + error.message };
+  notifyTaskManager();
 
   await logHrdAction({
     action: 'mapping.import', category: 'pemetaan',
@@ -159,6 +162,7 @@ export async function copyMappingsFromPeriod(sourcePeriodId: string): Promise<{ 
     { onConflict: 'period_id,assessor_id,target_id', ignoreDuplicates: true, count: 'exact' },
   );
   if (error) return { ok: false, error: 'Gagal menyalin: ' + error.message };
+  notifyTaskManager();
   const saved = count ?? src.length;
 
   const { data: srcP } = await supabase.from('periods').select('label').eq('id', sourcePeriodId).maybeSingle();
@@ -259,6 +263,7 @@ export async function deleteMapping(mappingId: string, rawReason: string): Promi
   const { error } = await supabase.from('mappings').delete().eq('id', mappingId);
   if (error) return { ok: false, error: 'Gagal menghapus: ' + error.message };
 
+  notifyTaskManager();
   // Hapus penilaian 360° pasangan ini HANYA DI PERIODE PEMETAAN (anak-anaknya cascade
   // via FK). Periode lain (mis. kuartal sebelumnya) tak tersentuh — beda period_id.
   // Pakai service_role karena RLS tak memberi HRD hapus penilaian milik penilai lain.
@@ -335,6 +340,7 @@ export async function setAssessmentValidity(mappingId: string, action: 'invalida
     if (error) return { ok: false, error: 'Gagal memulihkan validitas: ' + error.message };
   }
 
+  notifyTaskManager();
   // Status SUDAH berubah di atas. Bila Skor 360° gagal diperbarui, jangan melapor "berhasil" polos:
   // beri peringatan jelas agar HRD menekan Hitung Ulang (status tak dibatalkan otomatis).
   const recalcErr = await reconcileTarget360(m.period_id, m.target_id);
@@ -474,6 +480,7 @@ export async function reviewCorrection(
       reject_reason: rejectReason,
     }).eq('id', requestId);
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
+  notifyTaskManager();
 
   const KIND_LABEL: Record<string, string> = {
     relation: 'koreksi garis hubungan', remove: 'penghapusan pemetaan', add: 'penambahan penilaian',

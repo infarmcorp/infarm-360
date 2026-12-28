@@ -261,16 +261,17 @@ Aplikasi ini mengirim jumlah penilaian tiap penilai ke Infarm Task Manager (data
 Dari Infarm 360**, hanya untuk pemiliknya. Searah: Task Manager tidak bisa membaca atau mengubah apa pun di sini. Tanpa migrasi.
 
 Dua pemicu: (1) **langsung** (`notifyTaskManager`, `lib/task-manager-notify.ts`, berjalan sesudah jawaban aksi) saat periode
-diaktifkan/diakhiri, 360° atau form dibuka/ditutup, deadline diubah, dan saat seorang penilai mengirim penilaian terakhirnya; dicoba sekali.
-(2) **jadwal tiap jam** sebagai cadangan: perubahan pemetaan/ajuan/pegawai, pegawai yang baru terdaftar di Task Manager, dan kiriman yang gagal.
+diaktifkan/diakhiri, 360° atau form dibuka/ditutup, deadline diubah, pemetaan/ajuan/keabsahan penilaian berubah, email atau status aktif pegawai
+berubah, dan setiap penilaian terkirim; dicoba sekali.
+(2) **jadwal tiap jam** sebagai cadangan: pegawai yang baru terdaftar di Task Manager dan kiriman yang gagal.
 
 Alur jadwal: `.github/workflows/task-manager-cron.yml` (menit 17, GitHub bisa telat) → `app/api/cron/task-manager/route.ts` (`Bearer $CRON_SECRET`) →
-`lib/task-manager.ts` → Edge Function `terima-infarm360` di Supabase Task Manager. Isi kiriman hanya email, jumlah, tanda selesai, periode,
+`lib/task-manager.ts` → Edge Function `terima-infarm360` di Supabase Task Manager. Isi kiriman hanya email, jumlah, jumlah yang sudah terkirim, tanda selesai, periode,
 deadline (tanggal WIB), dan alamat halaman Penilaian. Yang dihitung = Wajib + ajuan disetujui (sama dengan potongan keterlambatan). Kiriman =
 keadaan lengkap, jadi **gagal membaca = tidak mengirim**. Form ditutup / tanpa 360° = daftar kosong, pengingatnya hilang. Diuji `tests/task-manager.test.ts`.
 
 **Aktivasi (sekali per lingkungan; kode staging dan production berbeda):**
-1. Pasang penerimanya dulu: `docs/PANDUAN-INFARM-360.md` di repo Task Manager (secret `INFARM360_TOKEN`, ≥ 32 karakter).
+1. Pasang penerimanya dulu (penerima versi lama menolak kiriman yang membawa jumlah terkirim): `docs/PANDUAN-INFARM-360.md` di repo Task Manager (secret `INFARM360_TOKEN`, ≥ 32 karakter).
 2. Vercel → Environment Variables → `TASK_MANAGER_URL` = `https://<ref-task-manager>.supabase.co/functions/v1/terima-infarm360` dan
    `TASK_MANAGER_TOKEN` = kode yang sama → Redeploy. `CRON_SECRET` & secret GitHub memakai yang sudah ada (§3.5).
 3. Uji: tab **Actions** → **Kirim Tugas ke Task Manager** → **Run workflow** → `{"ok":true,"sent":…,"saved":…}` (`saved` = yang terdaftar di Task

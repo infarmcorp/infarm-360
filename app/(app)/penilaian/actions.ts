@@ -202,7 +202,7 @@ export async function submitAssessment(raw: unknown): Promise<SubmitResult> {
       .update({ status: 'submitted', submitted_at: new Date().toISOString() })
       .eq('id', header.id);
     if (uErr) return { ok: false, error: 'Penilaian tersimpan sebagai draf, tetapi gagal dikirim: ' + uErr.message };
-    notifyTaskManager(auth.user.id);
+    notifyTaskManager();
   }
 
   // Kirim SESUDAH deadline → potongan keterlambatan penilai langsung masuk ke Skor 360°

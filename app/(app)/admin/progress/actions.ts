@@ -10,6 +10,7 @@ import { logHrdAction } from '@/lib/audit/log';
 import { finalLockError } from '@/lib/final-lock';
 import { randomBytes } from 'crypto';
 import { emailConfigured, sendEmail, reminderHtml, onboardingHtml } from '@/lib/email/mailer';
+import { notifyTaskManager } from '@/lib/task-manager-notify';
 
 /**
  * Progress 360 (HRD): pantau kelengkapan pengisian + intervensi.
@@ -101,6 +102,7 @@ export async function forceComplete(assessorId: string, targetId: string): Promi
     { onConflict: 'period_id,assessor_id,target_id' },
   );
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
+  notifyTaskManager();
 
   await logHrdAction({
     action: 'progress.force_complete', category: 'progress',

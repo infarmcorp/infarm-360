@@ -9,6 +9,7 @@ import { canAdmin, canSection, isFullHrd, isHrdDept, HRD_SECTIONS } from '@/lib/
 import { hasStaleGoogle } from '@/lib/auth/google-login';
 import { logHrdAction } from '@/lib/audit/log';
 import { mappingsToReactivate, pairKey } from '@/lib/employee-activation';
+import { notifyTaskManager } from '@/lib/task-manager-notify';
 
 /**
  * Kelola Pegawai (HRD): kelola akun + baris employees + keanggotaan tim SPV.
@@ -494,6 +495,7 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
     const { error: uErr } = await admin.auth.admin.updateUserById(id, { email, email_confirm: true });
     if (uErr) return { ok: false, error: /already|registered|exists/i.test(uErr.message) ? 'Email sudah dipakai akun lain' : 'Data tersimpan, email gagal diubah: ' + uErr.message };
   }
+  notifyTaskManager();
   // Gmail lama tetap bisa masuk walau email sudah diganti (Supabase mengenali ID akun Google) → lepas sambungannya (0073).
   // Dicek tiap simpan, bukan hanya saat email berubah, supaya kegagalan bisa diulang dengan menyimpan lagi.
   let googleStuck = false;
@@ -599,6 +601,7 @@ export async function setEmployeeActive(id: string, active: boolean): Promise<Re
     }
   }
 
+  notifyTaskManager();
   const { data: emp } = await supabase.from('employees').select('name').eq('id', id).maybeSingle();
   await logHrdAction({
     action: active ? 'employee.activate' : 'employee.deactivate', category: 'pegawai',

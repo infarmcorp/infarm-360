@@ -178,6 +178,9 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
 - **Login Google** (transisi, pemilik 2026-12-24; TEKNIS.md §3.6): pintu kedua, login sandi tetap ada; **tanpa saklar aplikasi** — tombol mengikuti
   pengaturan Supabase (`googleLoginReady`: Google aktif **dan** pendaftaran akun baru mati). Jalur baru yang mengganti email akun wajib melepas
   Gmail lama (`unlink_google_login`, 0073). Isi `/privasi` (publik, statis) harus tetap sesuai kenyataan bila data Google dipakai untuk hal lain.
+- **Pengingat ke Infarm Task Manager** (pemilik 2026-12-24; TEKNIS.md §3.7, `lib/task-manager.ts`): searah, hanya email + jumlah penilaian + jumlah terkirim
+  (2026-12-28) + deadline + tanda selesai. **Jangan** kirim nama yang dinilai, skor, komentar, atau Laporan Pelanggaran. Kiriman = keadaan lengkap → gagal membaca = tidak mengirim.
+  Aksi baru yang mengubah jumlah/status penilaian, deadline, atau email pegawai wajib memanggil `notifyTaskManager()`.
 - **Cek sesi hemat log** (2026-11-05, TEKNIS.md §5.0): proxy = `getClaims()` (gerbang + refresh); halaman & Server
   Action **tetap** `getUser()` sebelum membaca data — jangan diganti. Tautan menu/tab/daftar baru pakai
   `prefetch={false}` (tiap prefetch = 1 cek sesi). Route publik baru hanya lewat `isPublicPath` + tes.

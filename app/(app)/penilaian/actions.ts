@@ -6,6 +6,7 @@ import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { refreshLatePenalties } from '@/lib/late-server';
 import { isPastDeadline } from '@/lib/late';
 import { finalizedEmployees, FINAL_CHECK_FAILED_MSG } from '@/lib/final-lock';
+import { notifyTaskManager } from '@/lib/task-manager-notify';
 
 /**
  * Pengisian 360° (semua peran sebagai penilai). PANDUAN: "Mulai Nilai".
@@ -201,6 +202,7 @@ export async function submitAssessment(raw: unknown): Promise<SubmitResult> {
       .update({ status: 'submitted', submitted_at: new Date().toISOString() })
       .eq('id', header.id);
     if (uErr) return { ok: false, error: 'Penilaian tersimpan sebagai draf, tetapi gagal dikirim: ' + uErr.message };
+    notifyTaskManager();
   }
 
   // Kirim SESUDAH deadline → potongan keterlambatan penilai langsung masuk ke Skor 360°

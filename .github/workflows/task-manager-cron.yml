@@ -1,0 +1,32 @@
+name: Kirim Tugas ke Task Manager
+
+# Tiap jam meminta aplikasi PRODUKSI mengirim jumlah penilaian 360° ke Infarm Task Manager (docs/TEKNIS.md §3.7).
+# Cadangan: tindakan HRD dan penilai yang selesai sudah dikirim langsung oleh aplikasi; jadwal ini membawa perubahan
+# pemetaan dan mengulang kiriman yang gagal. Memakai secret yang sama dengan Email Rilis Terjadwal (APP_URL, CRON_SECRET). Selama alamat dan kode Task Manager
+# belum dipasang di Vercel, panggilan ini tidak mengirim apa pun.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:        # bisa dijalankan manual dari tab Actions (uji)
+
+permissions:
+  contents: read
+
+concurrency:
+  group: task-manager
+  cancel-in-progress: false
+
+jobs:
+  kirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Panggil pengirim
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Secret APP_URL / CRON_SECRET belum diisi — lewati."; exit 0
+          fi
+          curl -fsS --max-time 90 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/task-manager"

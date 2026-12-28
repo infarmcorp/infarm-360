@@ -115,6 +115,7 @@ Semua di Vercel Dashboard (jangan commit). Hanya `NEXT_PUBLIC_*` yang boleh samp
 | `EDGE_CONFIG` | server | diisi **otomatis** saat Edge Config di-Connect; tempat saklar `maintenance` |
 | `MAINTENANCE_BYPASS_TOKEN` | server, opsional | kode ≥ 16 karakter untuk developer masuk saat maintenance. Kosong/pendek = tak ada yang lolos |
 | `CRON_SECRET` | server + secret GitHub | kode rahasia pemanggil `/api/cron/*`. **Wajib** untuk Email Rilis terjadwal (§3.5): nilai sama di Vercel (Production) & secret GitHub. Kosong = semua route cron menolak |
+| `TASK_MANAGER_URL` · `TASK_MANAGER_TOKEN` | server, opsional | alamat & kode penerima pengingat penilaian di Infarm Task Manager (§3.7). Kosong = tidak mengirim apa pun. Kode ≥ 32 karakter, berbeda untuk staging dan production |
 | `APP_URL` | secret GitHub | alamat production untuk workflow Email Rilis terjadwal (§3.5), tanpa `/` di akhir |
 | `VERCEL_ENV` · `VERCEL_PROJECT_PRODUCTION_URL` | otomatis Vercel | `VERCEL_ENV=production` = satu-satunya kondisi maintenance ditegakkan |
 | `BACKUP_PASSPHRASE` | secret GitHub | kata sandi enkripsi backup harian (§8.2) |
@@ -254,6 +255,29 @@ Siapa yang sudah pernah masuk lewat Google (penentu kapan sandi ditutup):
 select e.name, e.dept, exists (select 1 from auth.identities i where i.user_id = e.id and i.provider = 'google') as sudah_google
 from employees e where e.is_active order by sudah_google, e.name;
 ```
+
+### 3.7 Pengingat penilaian ke Infarm Task Manager
+Aplikasi ini mengirim jumlah penilaian tiap penilai ke Infarm Task Manager (database & deploy terpisah), tampil di sana di **Tugas saya ›
+Dari Infarm 360**, hanya untuk pemiliknya. Searah: Task Manager tidak bisa membaca atau mengubah apa pun di sini. Tanpa migrasi.
+
+Dua pemicu: (1) **langsung** (`notifyTaskManager`, `lib/task-manager-notify.ts`, berjalan sesudah jawaban aksi) saat periode
+diaktifkan/diakhiri, 360° atau form dibuka/ditutup, deadline diubah, pemetaan/ajuan/keabsahan penilaian berubah, email atau status aktif pegawai
+berubah, dan setiap penilaian terkirim; dicoba sekali.
+(2) **jadwal tiap jam** sebagai cadangan: pegawai yang baru terdaftar di Task Manager dan kiriman yang gagal.
+
+Alur jadwal: `.github/workflows/task-manager-cron.yml` (menit 17, GitHub bisa telat) → `app/api/cron/task-manager/route.ts` (`Bearer $CRON_SECRET`) →
+`lib/task-manager.ts` → Edge Function `terima-infarm360` di Supabase Task Manager. Isi kiriman hanya email, jumlah, jumlah yang sudah terkirim, tanda selesai, periode,
+deadline (tanggal WIB), dan alamat halaman Penilaian. Yang dihitung = Wajib + ajuan disetujui (sama dengan potongan keterlambatan). Kiriman =
+keadaan lengkap, jadi **gagal membaca = tidak mengirim**. Form ditutup / tanpa 360° = daftar kosong, pengingatnya hilang. Diuji `tests/task-manager.test.ts`.
+
+**Aktivasi (sekali per lingkungan; kode staging dan production berbeda):**
+1. Pasang penerimanya dulu (penerima versi lama menolak kiriman yang membawa jumlah terkirim): `docs/PANDUAN-INFARM-360.md` di repo Task Manager (secret `INFARM360_TOKEN`, ≥ 32 karakter).
+2. Vercel → Environment Variables → `TASK_MANAGER_URL` = `https://<ref-task-manager>.supabase.co/functions/v1/terima-infarm360` dan
+   `TASK_MANAGER_TOKEN` = kode yang sama → Redeploy. `CRON_SECRET` & secret GitHub memakai yang sudah ada (§3.5).
+3. Uji: tab **Actions** → **Kirim Tugas ke Task Manager** → **Run workflow** → `{"ok":true,"sent":…,"saved":…}` (`saved` = yang terdaftar di Task
+   Manager). `skipped` = langkah 2 belum terpasang. Jadwal hanya berjalan dari branch `main`; di staging panggil route-nya manual.
+
+Mematikan: hapus `TASK_MANAGER_URL` dan `TASK_MANAGER_TOKEN` → Redeploy.
 
 ---
 

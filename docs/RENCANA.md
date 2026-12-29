@@ -61,11 +61,10 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
   - perbarui PANDUAN dan halaman Notion per peran (bagian cara masuk, ambil ulang gambar halaman login), lalu umumkan ke pegawai;
   - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login. Yang harus
     diputuskan saat itu: pegawai tanpa akun Google (menyambungkan Claude sudah bisa lewat Google sejak 2026-12-29).
-- 🔑🔄 **Tugas penilaian 360° di Infarm Task Manager** (kode kedua aplikasi selesai 2026-12-28, belum aktif). Versi uji sudah tersambung; tampil,
-  tanda Selesai, dan ganti periode lulus uji. Sisa: pasang penerima versi baru, uji kemajuan, kalender, dan akun kedua, lalu rilis
-  setelah pemetaan Q4 selesai. Langkah di [TEKNIS.md](TEKNIS.md) §3.7. Disepakati 2026-12-24: tampil di bagian tersendiri "Dari
-  Infarm 360" yang hanya dilihat pemiliknya, berisi kemajuan (mis. 1 dari 7 selesai) dan deadline saja, tanpa nama. Selesai otomatis, dan
-  hilang saat periode penilaian ditutup.
+- 🔑🔄 **Tugas penilaian 360° di Infarm Task Manager** (dirilis 2026-12-28, sambungan production sudah diuji). Langkah pasang di [TEKNIS.md](TEKNIS.md) §3.7.
+  Tampil di bagian "Dari Infarm 360" yang hanya dilihat pemiliknya: kemajuan dan deadline, tanpa nama. Hilang saat form ditutup. Sisa:
+  - 🔑 samakan email 3 pengguna di kedua website asli;
+  - 🔑 saat form Q4 dibuka: pastikan pengingatnya muncul dengan angka yang benar.
 - 🔑🔄 **Pengetatan keamanan** (kodenya dirilis 2026-12-26; perubahan database **0066** sudah di production sejak 2026-12-21).
   Sisa: buka halaman utama tiap peran di production.
 - 🔑🔄 **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): perubahan database **0065** sudah terpasang di staging

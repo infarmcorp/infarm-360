@@ -21,7 +21,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - Semua pegawai bisa bertanya status laporannya di periode aktif (tanpa angka) dan status laporan pelanggaran yang pernah dikirimnya.
 - Rencana berikutnya: menyambung lewat satu website induk untuk semua aplikasi Infarm. Alat untuk HRD Admin belum diputuskan.
 
-### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (di `dev`, belum aktif)
+### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (rilis 2026-12-28, tersambung di production)
 - Pegawai yang memakai Infarm Task Manager akan melihat pengingat **Dari Infarm 360** di halaman Tugas saya di sana, juga di kalendernya:
   kemajuan (mis. 1 dari 7 selesai) dan deadline-nya. Angkanya berubah dalam hitungan detik setiap ada penilaian terkirim dan setiap HRD
   mengubah periode, form, deadline, pemetaan, atau data pegawai. Pengiriman otomatis tiap 1 jam menjadi cadangan bila ada yang gagal.

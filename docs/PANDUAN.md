@@ -51,8 +51,7 @@ Setelah perbaikan selesai, halaman ini otomatis kembali ke aplikasi.
 Tautan **Akun Saya** ada di bagian bawah sidebar, dekat **Keluar**. Halaman ini menampilkan nama, email login,
 divisi, peran, dan kode pegawai.
 
-**Panduan Saya** berisi tautan ke panduan di Notion yang sesuai peran dan izin Anda **saat ini**. Tautan terbuka di
-tab baru.
+**Panduan Saya** berisi link ke **video panduan** penggunaan aplikasi, sama untuk semua peran. Video terbuka di tab baru.
 
 | Keadaan Anda | Panduan yang tampil |
 |---|---|

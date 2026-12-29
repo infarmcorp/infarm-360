@@ -1,10 +1,10 @@
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { BookOpen, ExternalLink, KeyRound, UserRound, type LucideIcon } from 'lucide-react';
+import { BookOpen, CirclePlay, ExternalLink, KeyRound, UserRound, type LucideIcon } from 'lucide-react';
 import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
-import { GUIDES, guidesFor } from '@/lib/panduan';
+import { GUIDE_VIDEO } from '@/lib/panduan';
 import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
 import { mcpEligibility, type McpActor } from '@/lib/mcp/access';
 import { claudeReach } from '@/components/claude-permissions';
@@ -22,11 +22,7 @@ export default async function AkunPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   const { data: me } = await supabase.from('employees')
-    .select('name, dept, role, emp_code, is_hrd_admin, is_coordinator, hrd_sections').eq('id', user.id).maybeSingle();
-  // Akses halaman dari HRD (RLS page_grants_self_read: hanya baris milik pengguna ini).
-  const { data: grants } = await supabase.from('page_grants').select('section').eq('employee_id', user.id).limit(1);
-  // Panduan dihitung dari izin TERKINI (lib/panduan.ts) — berubah sendiri saat izin diberi/dicabut.
-  const guides = guidesFor(me, (grants ?? []).length > 0);
+    .select('name, dept, role, emp_code').eq('id', user.id).maybeSingle();
 
   const access = mcpEnabled() ? await mcpEligibility(user.id) : null;
   const claude = access?.ok ? await claudeConnection(supabase, access.actor) : null;
@@ -52,27 +48,21 @@ export default async function AkunPage() {
 
           <Section title="Panduan Saya" icon={BookOpen}>
             <p className="text-xs text-ink-soft mb-3">
-              Panduan sesuai peran dan izin Anda saat ini. Terbuka di tab baru.
+              Video panduan penggunaan aplikasi. Terbuka di tab baru.
             </p>
-            <ul className="grid gap-2">
-              {guides.map((k) => (
-                <li key={k}>
-                  <a
-                    href={GUIDES[k].url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-start gap-3 rounded-control border border-line px-3 py-2.5 hover:bg-infarm-surface hover:border-line-strong transition-colors"
-                  >
-                    <BookOpen className="w-4 h-4 mt-0.5 shrink-0 text-brand" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-bold text-ink">{GUIDES[k].title}</span>
-                      <span className="block text-xs text-ink-soft">{GUIDES[k].desc}</span>
-                    </span>
-                    <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0 text-ink-soft" aria-hidden />
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <a
+              href={GUIDE_VIDEO.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-start gap-3 rounded-control border border-line px-3 py-2.5 hover:bg-infarm-surface hover:border-line-strong transition-colors"
+            >
+              <CirclePlay className="w-4 h-4 mt-0.5 shrink-0 text-brand" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold text-ink">{GUIDE_VIDEO.title}</span>
+                <span className="block text-xs text-ink-soft">{GUIDE_VIDEO.desc}</span>
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0 text-ink-soft" aria-hidden />
+            </a>
           </Section>
           {claude && <ClaudeCard {...claude} />}
         </div>

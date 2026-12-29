@@ -16,6 +16,16 @@
  */
 import { canAdmin, canCoordinate, isFullHrd, type ActorRow } from '@/lib/auth/roles';
 
+/**
+ * Yang TAMPIL di Akun Saya sejak 2026-12-29: satu video untuk semua peran (pemilik, sementara).
+ * `GUIDES`/`guidesFor` di bawah sedang tidak dipakai layar; disimpan untuk saat video per peran tersedia.
+ */
+export const GUIDE_VIDEO = {
+  title: 'Video Panduan Penilaian 360°',
+  desc: 'Panduan lengkap penggunaan aplikasi dalam bentuk video.',
+  url: 'https://drive.google.com/file/d/16UCsGtBGb6ELTYsPVpuAmCPN8CKyKRhP/view?usp=sharing',
+};
+
 export type GuideKey = '2A' | '2B' | '2C' | '2D' | '2E' | '2F' | '2G';
 
 export const GUIDES: Record<GuideKey, { title: string; desc: string; url: string }> = {

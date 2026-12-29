@@ -120,8 +120,8 @@ export default async function AdminAksesPage({
 }
 
 /**
- * Pemegang akses koneksi Claude + pemakaian (0068), saklar darurat & pegawai yang dibuka (0071).
- * Tabel 0068 belum ada / gagal baca → `ready: false`. Bagian 0071 belum ada → saklar `null`, daftar dibuka kosong.
+ * Pemakaian koneksi Claude per pegawai aktif (akses otomatis sejak 2026-12-29) + blokir HRD (0076), saklar darurat &
+ * pegawai yang dibuka (0071). Tabel 0068 belum ada / gagal baca → `ready: false`. Bagian 0071 belum ada → saklar `null`, daftar dibuka kosong.
  */
 async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Promise<ClaudeAccessData> {
   try {
@@ -137,26 +137,26 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
     const nameOf = new Map(people.map((p) => [p.id, p.name]));
     const use = new Map<string, { calls: number; last: string }>();
     for (const u of usage) use.set(u.employee_id, { calls: (use.get(u.employee_id)?.calls ?? 0) + 1, last: u.created_at });
-    const granted = new Map(access.map((a) => [a.employee_id, a]));
+    const pick = new Map(access.map((a) => [a.employee_id, a]));
     return {
       ready: true,
       switchOn: sw.error ? null : sw.data?.enabled !== false,
       opened: opened.map((u) => ({
         at: u.created_at, by: nameOf.get(u.employee_id) ?? '—', tool: u.tool, subject: nameOf.get(u.subject_id ?? '') ?? '—', ok: u.ok,
       })),
-      rows: people.filter((p) => granted.has(p.id)).map((p) => ({
-        id: p.id, name: p.name, dept: p.dept ?? '—', canWrite: granted.get(p.id)!.can_write === true,
-        reach: reachLabel(p),
+      // Semua pegawai aktif boleh (tanpa diberi akses), jadi semuanya tampil; yang paling baru memakai lebih dulu.
+      rows: people.filter((p) => p.is_active).map((p) => ({
+        id: p.id, name: p.name, dept: p.dept ?? '—', role: roleLabel(p), canWrite: pick.get(p.id)?.can_write === true,
+        blocked: !!pick.get(p.id)?.blocked_at, reach: reachLabel(p),
         lastUsed: use.get(p.id)?.last ?? null, calls: use.get(p.id)?.calls ?? 0,
-      })),
-      candidates: people.filter((p) => p.is_active && !granted.has(p.id)).map((p) => ({ id: p.id, name: p.name, dept: p.dept ?? '—', role: roleLabel(p) })),
+      })).sort((a, b) => (b.lastUsed ?? '').localeCompare(a.lastUsed ?? '') || a.name.localeCompare(b.name)),
     };
   } catch {
-    return { ready: false, rows: [], candidates: [], switchOn: null, opened: [] };
+    return { ready: false, rows: [], switchOn: null, opened: [] };
   }
 }
 
-/** Peran untuk filter "Beri akses" (posisi; koordinator & izin HRD adalah izin di atas peran Pegawai). */
+/** Peran untuk filter daftar koneksi Claude (posisi; koordinator & izin HRD adalah izin di atas peran Pegawai). */
 function roleLabel(p: { role: string; is_coordinator: boolean | null; is_hrd_admin: boolean | null }): string {
   if (p.role === 'direksi') return 'Direksi';
   if (p.role === 'hrd') return 'HRD';
@@ -170,7 +170,7 @@ function roleLabel(p: { role: string; is_coordinator: boolean | null; is_hrd_adm
 function reachLabel(p: Parameters<typeof reachOf>[0] & { is_active: boolean }): string {
   if (!p.is_active) return 'Nonaktif, tertutup';
   const { team, hrd } = reachOf(p);
-  return ['Diri', team && 'Tim', hrd.length > 0 && 'HRD'].filter(Boolean).join(' + ');
+  return ['Diri', team === 'direksi' ? 'Yang ditangani + Perusahaan' : team && 'Tim', hrd.length > 0 && 'HRD'].filter(Boolean).join(' + ');
 }
 
 function Header() {

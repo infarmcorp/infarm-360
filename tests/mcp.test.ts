@@ -18,7 +18,7 @@ function from(table: string) {
   for (const m of ['eq', 'in']) b[m] = (c: string, v: unknown) => { q.filters.push([c, v]); return b; };
   for (const m of ['insert', 'upsert', 'update', 'delete']) b[m] = (payload?: unknown) => { q.op = m; q.payload = payload; return b; };
   b.maybeSingle = async () => { const r = res(); return Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r; };
-  b.then = (f: (r: Res) => unknown, g: (e: unknown) => unknown) => Promise.resolve(q.op === 'select' ? list(res()) : q.op === 'update' ? updateRes : { data: null, error: null }).then(f, g);
+  b.then = (f: (r: Res) => unknown, g: (e: unknown) => unknown) => Promise.resolve(q.op === 'select' ? list(res()) : q.op === 'update' || q.op === 'upsert' ? updateRes : { data: null, error: null }).then(f, g);
   return b;
 }
 let updateRes: Res;
@@ -55,7 +55,7 @@ import { FRESH_LOGIN_SEC, isFreshLogin } from '@/lib/mcp/fresh-login';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
 import { dueIsPast } from '@/lib/mcp/due';
-import { setClaudeAccess } from '@/app/(app)/admin/akses/claude-actions';
+import { setClaudeBlock } from '@/app/(app)/admin/akses/claude-actions';
 import { disconnectClaude, setClaudeWrite } from '@/app/(app)/akun/claude-actions';
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -155,9 +155,13 @@ describe('/api/mcp — siapa yang boleh masuk', () => {
     expect((await call('tools/list')).status).toBe(503);
     expect(queries.some((q) => q.table === 'final_reports')).toBe(false);
   });
-  it('belum diberi akses HRD → 403; gagal membaca akses → 503', async () => {
+  it('tanpa baris akses = boleh (otomatis); diblokir HRD → 403; gagal membaca akses → 503', async () => {
     access = { data: null, error: null };
-    expect((await call('tools/list')).status).toBe(403);
+    expect((await call('tools/list')).status).toBe(200);
+    access = { data: { employee_id: 'u1', blocked_at: '2026-12-29T00:00:00Z' }, error: null };
+    const blocked = await call('tools/list');
+    expect(blocked.status).toBe(403);
+    expect(await blocked.text()).toContain('dimatikan HRD');
     access = { data: null, error: { message: 'relation does not exist' } };
     expect((await call('tools/list')).status).toBe(503);
   });
@@ -313,52 +317,53 @@ describe('alat', () => {
 describe('pemberian & pemutusan akses', () => {
   const ID = '11111111-1111-4111-8111-111111111111';
   const writes = () => queries.filter((q) => q.op !== 'select');
-  it('HRD penuh memberi & mencabut, tercatat di log', async () => {
-    expect(await setClaudeAccess({ employeeIds: [ID], allow: true })).toEqual({ ok: true, count: 1 });
-    expect(await setClaudeAccess({ employeeIds: [ID], allow: false })).toEqual({ ok: true, count: 1 });
+  it('HRD penuh memblokir & membuka blokir, tercatat di log', async () => {
+    expect(await setClaudeBlock({ employeeIds: [ID], block: true })).toEqual({ ok: true, count: 1 });
+    expect(await setClaudeBlock({ employeeIds: [ID], block: false })).toEqual({ ok: true, count: 1 });
     expect(writes()).toMatchObject([
-      { table: 'mcp_access', op: 'upsert', payload: [{ employee_id: ID, granted_by: 'u1' }] },
-      { table: 'mcp_access', op: 'delete', filters: [['employee_id', [ID]]] },
+      { table: 'mcp_access', op: 'upsert', payload: [{ employee_id: ID, blocked_by: 'u1', can_write: false }] },
+      { table: 'mcp_access', op: 'update', payload: { blocked_at: null, blocked_by: null }, filters: [['employee_id', [ID]]] },
     ]);
-    expect(logHrdAction.mock.calls.map((c) => c[0].action)).toEqual(['access.grant_claude', 'access.revoke_claude']);
+    expect((writes()[0].payload as { blocked_at: string }[])[0].blocked_at).toBeTruthy();
+    expect(logHrdAction.mock.calls.map((c) => c[0].action)).toEqual(['access.block_claude', 'access.unblock_claude']);
   });
-  it('ditolak: bukan HRD, HRD terbatas, tanpa sesi, target nonaktif/eksternal, input rusak, atau fitur mati', async () => {
+  it('ditolak: bukan HRD, HRD terbatas, tanpa sesi, target eksternal, diri sendiri, input rusak, atau fitur mati', async () => {
     for (const m of [{ role: 'employee' }, { role: 'spv' }, { role: 'direksi' }, { role: 'hrd', is_hrd_admin: true, hrd_sections: ['laporan'] }, null]) {
       me = m;
-      expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok, JSON.stringify(m)).toBe(false);
+      expect((await setClaudeBlock({ employeeIds: [ID], block: true })).ok, JSON.stringify(m)).toBe(false);
     }
     me = { role: 'hrd', is_hrd_admin: true, hrd_sections: null };
-    for (const o of [{ is_active: false }, { is_external: true }]) {
-      employee = { data: { ...EMP, ...o }, error: null };
-      expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok).toBe(false);
-    }
+    employee = { data: { ...EMP, is_external: true }, error: null };
+    expect((await setClaudeBlock({ employeeIds: [ID], block: true })).ok).toBe(false);
+    employee = { data: { ...EMP, id: 'u1' }, error: null };
+    expect(await setClaudeBlock({ employeeIds: [ID], block: true })).toEqual({ ok: false, error: 'Anda tidak dapat memblokir diri sendiri.' });
     employee = { data: EMP, error: null };
-    expect((await setClaudeAccess({ employeeIds: ['x'], allow: true })).ok).toBe(false);
+    expect((await setClaudeBlock({ employeeIds: ['x'], block: true })).ok).toBe(false);
     vi.stubEnv('MCP_ENABLED', 'false');
-    expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok).toBe(false);
+    expect((await setClaudeBlock({ employeeIds: [ID], block: true })).ok).toBe(false);
     vi.stubEnv('MCP_ENABLED', 'true');
     sessionUser.mockResolvedValue({ data: { user: null } });
-    expect((await setClaudeAccess({ employeeIds: [ID], allow: true })).ok).toBe(false);
+    expect((await setClaudeBlock({ employeeIds: [ID], block: true })).ok).toBe(false);
     expect(writes()).toEqual([]);
   });
-  it('beri akses banyak: nonaktif & eksternal dilewati, tercatat satu log', async () => {
-    const ids = ['1', '2', '3', '4'].map((n) => ID.slice(0, -1) + n);
-    employee = { data: ids.map((id, i) => ({ ...EMP, id, name: `P${i}`, is_active: i !== 2, is_external: i === 3 })), error: null };
-    expect(await setClaudeAccess({ employeeIds: ids, allow: true })).toEqual({ ok: true, count: 2 });
+  it('blokir banyak: eksternal dilewati, tercatat satu log', async () => {
+    const ids = ['1', '2', '3'].map((n) => ID.slice(0, -1) + n);
+    employee = { data: ids.map((id, i) => ({ ...EMP, id, name: `P${i}`, is_external: i === 2 })), error: null };
+    expect(await setClaudeBlock({ employeeIds: ids, block: true })).toEqual({ ok: true, count: 2 });
     expect(writes().map((w) => (w.payload as { employee_id: string }[]).map((p) => p.employee_id))).toEqual([ids.slice(0, 2)]);
     expect(logHrdAction).toHaveBeenCalledTimes(1);
-    expect(logHrdAction.mock.calls[0][0]).toMatchObject({ summary: 'Memberi akses koneksi Claude untuk 2 pegawai', meta: { names: ['P0', 'P1'] } });
+    expect(logHrdAction.mock.calls[0][0]).toMatchObject({ summary: 'Memblokir koneksi Claude untuk 2 pegawai', meta: { names: ['P0', 'P1'] } });
   });
   it('izin Tulis hanya diubah pemiliknya yang punya akses, bukan Direksi; tercatat di Log Aktivitas', async () => {
     expect(await setClaudeWrite(true)).toEqual({ ok: true });
-    expect(writes()).toMatchObject([{ table: 'mcp_access', payload: { can_write: true }, filters: [['employee_id', 'u1']] }]);
+    expect(writes()).toMatchObject([{ table: 'mcp_access', op: 'upsert', payload: { employee_id: 'u1', can_write: true } }]);
     expect(logAuditAsService.mock.calls.map((c) => [c[0].action, c[1].id])).toEqual([['access.claude_write_on', 'u1']]);
     employee = { data: { ...EMP, role: 'direksi' }, error: null };
     expect(await setClaudeWrite(true)).toEqual({ ok: false, error: 'Izin Tulis belum tersedia untuk Direksi.' });
     expect(await setClaudeWrite(false)).toEqual({ ok: true });
     employee = { data: EMP, error: null };
-    access = { data: null, error: null };
-    expect((await setClaudeWrite(true)).ok).toBe(false);
+    access = { data: { employee_id: 'u1', blocked_at: '2026-12-29T00:00:00Z' }, error: null };
+    expect(await setClaudeWrite(true)).toMatchObject({ ok: false });
     expect((await setClaudeWrite('ya')).ok).toBe(false);
     expect(writes()).toHaveLength(2); // nyala + mati; yang ditolak tidak menulis
   });
@@ -381,7 +386,7 @@ describe('persetujuan', () => {
     oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=1` }, error: null });
     oauth.denyAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?error=access_denied` }, error: null });
     loginAgo = FRESH_LOGIN_SEC + 5;
-    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: false, error: 'Login ulang dengan sandi dulu, lalu ulangi dari Claude.' });
+    expect(await decideConsent({ authorizationId: 'a1', approve: true, write: false })).toEqual({ ok: false, error: 'Login ulang dulu (sandi atau Google), lalu ulangi dari Claude.' });
     expect(oauth.approveAuthorization).not.toHaveBeenCalled();
     expect((await decideConsent({ authorizationId: 'a1', approve: false, write: false })).ok).toBe(true);
     loginAgo = 0;
@@ -392,8 +397,9 @@ describe('persetujuan', () => {
     const now = 1_000_000;
     expect(isFreshLogin([{ method: 'password', timestamp: now - 60 }], now)).toBe(true);
     expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method: 'password', timestamp: now - 30 }], now)).toBe(true);
-    // Login Google (oauth) atau tautan email yang baru TIDAK cukup: sandi harus diketik (2026-12-24).
-    for (const method of ['oauth', 'otp', 'recovery']) expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method, timestamp: now - 30 }], now), method).toBe(false);
+    // Login Google (oauth) yang baru juga cukup (pemilik 2026-12-29); tautan email / pemulihan TIDAK.
+    expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method: 'oauth', timestamp: now - 30 }], now)).toBe(true);
+    for (const method of ['otp', 'recovery', 'magiclink']) expect(isFreshLogin([{ method: 'password', timestamp: now - 3600 }, { method, timestamp: now - 30 }], now), method).toBe(false);
     for (const amr of [[{ method: 'password', timestamp: now - FRESH_LOGIN_SEC - 1 }], [], ['password'], undefined, null, [{ timestamp: now + 3600 }]]) {
       expect(isFreshLogin(amr, now), JSON.stringify(amr)).toBe(false);
     }
@@ -413,7 +419,7 @@ describe('persetujuan', () => {
     oauth.approveAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?code=1` }, error: null });
     oauth.denyAuthorization.mockResolvedValue({ data: { redirect_url: `${CALLBACK}?error=access_denied` }, error: null });
     expect(await decideConsent({ authorizationId: 'a1', approve: true, write: true })).toEqual({ ok: true, url: `${CALLBACK}?code=1` });
-    expect(queries.filter((q) => q.op === 'update')).toMatchObject([{ table: 'mcp_access', payload: { can_write: true }, filters: [['employee_id', 'u1']] }]);
+    expect(queries.filter((q) => q.op === 'upsert')).toMatchObject([{ table: 'mcp_access', payload: { employee_id: 'u1', can_write: true } }]);
     expect(oauth.denyAuthorization).not.toHaveBeenCalled();
     expect(await decideConsent({ authorizationId: 'a1', approve: false, write: false })).toEqual({ ok: true, url: `${CALLBACK}?error=access_denied` });
     expect(oauth.approveAuthorization).toHaveBeenCalledTimes(1);

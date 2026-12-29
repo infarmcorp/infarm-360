@@ -134,8 +134,9 @@ export interface Database {
       };
       mcp_access: {
         // hrd_access & hrd_can_write: TIDAK DIPAKAI sejak konektor disatukan (0072). Jangan dibaca/ditulis.
-        Row: { employee_id: string; granted_by: string | null; granted_at: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean };
-        Insert: { employee_id: string; granted_by?: string | null; granted_at?: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean };
+        // Sejak 0076 baris = pilihan orangnya (izin Tulis) + blokir HRD; tanpa baris = boleh, hanya baca.
+        Row: { employee_id: string; granted_by: string | null; granted_at: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean; blocked_at?: string | null; blocked_by?: string | null };
+        Insert: { employee_id: string; granted_by?: string | null; granted_at?: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean; blocked_at?: string | null; blocked_by?: string | null };
         Update: Partial<Database['public']['Tables']['mcp_access']['Insert']>;
         Relationships: [];
       };

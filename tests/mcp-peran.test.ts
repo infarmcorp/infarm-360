@@ -89,16 +89,18 @@ const as = (o: object) => { tables.employees = [{ ...HRD, ...o }, BUDI, CIA]; };
 const PERSONAL = ['akun_tersambung', 'daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
 const TEAM = ['dashboard_tim', 'tren_tim', 'laporan_pegawai', 'rencana_pegawai'];
 const SUMMARY = ['daftar_belum_diringkas', 'bahan_ringkasan'];
+/** Alat pemimpin (baca + saran saja, pemilik 2026-12-29): persetujuan & kemajuan penilaian tim, lalu laporan pelanggaran. */
+const LEAD = ['persetujuan_laporan', 'kemajuan_penilaian_tim', 'laporan_pelanggaran'];
 
 describe('satu konektor, alat mengikuti hak akses website', () => {
   it('daftar alat per peran', async () => {
     const cases: [string, object, string[]][] = [
       ['pegawai', { role: 'employee', is_hrd_admin: false }, []],
-      ['direksi (belum tahapnya)', { role: 'direksi', is_hrd_admin: false }, []],
-      ['spv', SPV, TEAM],
-      ['koordinator', { role: 'employee', is_hrd_admin: false, is_coordinator: true }, TEAM],
-      ['hrd penuh', {}, [...TEAM, 'dashboard_organisasi', 'progress_360', ...SUMMARY]],
-      ['hrd terbatas', { hrd_sections: ['progress'] }, [...TEAM, 'progress_360']],
+      ['direksi', { role: 'direksi', is_hrd_admin: false }, [...LEAD, 'status_laporan_perusahaan', ...TEAM, 'dashboard_organisasi']],
+      ['spv', SPV, [...LEAD, ...TEAM]],
+      ['koordinator', { role: 'employee', is_hrd_admin: false, is_coordinator: true }, [...LEAD, ...TEAM]],
+      ['hrd penuh', {}, [...LEAD, ...TEAM, 'dashboard_organisasi', 'progress_360', ...SUMMARY]],
+      ['hrd terbatas', { hrd_sections: ['progress'] }, [...LEAD, ...TEAM, 'progress_360']],
       ['pegawai berizin HRD', { role: 'employee', hrd_sections: ['laporan'] }, ['laporan_pegawai', ...SUMMARY]],
       ['pegawai berizin HRD tanpa bagian yang ada alatnya', { role: 'employee', hrd_sections: ['pegawai'] }, []],
     ];

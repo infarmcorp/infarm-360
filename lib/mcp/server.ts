@@ -9,18 +9,22 @@ import { registerHrdTools } from './hrd-server';
 import { registerTeamTools } from './team-server';
 import { toolErrorText } from './messages';
 import { QUARTER_RULE, withQuarterNote } from './paging';
+import { violationPageAllowed } from '@/lib/violation-access';
+import { kpiMissing } from './lead-data';
 import {
   compareQuarters, developmentPlan, finalQuarters, myTasks, noFinalReason, pickQuarter, proposePlan, quarterResult, type Db,
 } from './data';
 
 const TEAM: Record<NonNullable<McpActor['team']>, string> = {
   spv: 'timnya sebagai supervisor', hrd: 'divisinya sebagai supervisor HRD', manager: 'supervisor dan pegawai di bawahnya sebagai Manager', coordinator: 'pegawai yang dinaunginya sebagai koordinator',
+  direksi: 'pegawai yang ditanganinya sebagai Direksi, Dashboard Organisasi, dan laporan semua pegawai (skor dan ringkasan HRD)',
 };
 
 /** Petunjuk mengikuti hak akses orangnya, sehingga Claude tahu apa yang bisa dijawab. */
-const instructions = ({ canWrite, team, hrd, role }: McpActor) => {
+const instructions = ({ canWrite, team, hrd, role, row }: McpActor) => {
   const others = [team && TEAM[team], hrd.length > 0 && 'pegawai lain sebagai HRD Admin'].filter(Boolean).join(', serta ');
   const summary = hrd.includes('laporan');
+  const violation = violationPageAllowed(row, 'spv');
   return `Data penilaian kinerja Infarm, sebatas hak akses pengguna yang login di website.
 - Bila ditanya tersambung sebagai siapa atau aksesnya apa, panggil akun_tersambung dan sebutkan namanya.
 - Pengguna bisa bertanya tentang dirinya sendiri${others ? ` dan tentang ${others}. "Saya" = alat berjudul "saya"; orang lain atau tim = alat tim/HRD. Bila tidak jelas yang mana, tanyakan dulu. Contoh: "Hasil Q3 gimana?" bisa berarti hasil pengguna sendiri atau hasil timnya, jadi tanyakan "Hasil Anda sendiri atau hasil tim?" sebelum memanggil alat` : '. Data pegawai lain di luar aksesnya'}.
@@ -29,7 +33,9 @@ const instructions = ({ canWrite, team, hrd, role }: McpActor) => {
     : role === 'direksi'
       ? 'Hanya baca. Menyimpan dari Claude belum tersedia untuk Direksi; isi rencana langsung di website.'
       : 'Hanya baca. Bila pengguna ingin hasilnya disimpan ke website, minta ia menyalakan izin Tulis di Akun Saya, kartu Koneksi Claude.'}
-- KPI, rating, persetujuan, rilis, finalisasi, dan pengaturan lain hanya bisa diubah di website.
+- Peran Anda: MEMBACA dan MEMBERI SARAN. Claude tidak bisa menyetujui atau meminta perbaikan laporan maupun rencana, mengisi KPI, menindaklanjuti laporan pelanggaran, mengisi penilaian 360°, merilis, memfinalisasi, atau mengubah pengaturan. Bila pengguna memintanya, jelaskan bahwa itu dikerjakan sendiri di website dan berikan link-nya; jangan berpura-pura sudah melakukannya.${team ? `
+- Pekerjaan atasan yang menunggu: persetujuan_laporan (laporan yang menunggu persetujuannya), tugas_saya (KPI yang belum diisi per bulan), rencana_pegawai (rencana yang menunggu persetujuannya), kemajuan_penilaian_tim (penilaian 360° anggota), laporan_pelanggaran (laporan yang ia tangani atau baca).` : ''}${violation ? `
+- Laporan pelanggaran: boleh memberi pendapat tentang beratnya kejadian dan cara menindaklanjutinya (mis. klarifikasi, sesi 1-on-1, pembinaan, melibatkan HRD bila serius), dengan menimbang isi laporan apa adanya dan mengingatkan bahwa laporan belum tentu benar sebelum diklarifikasi. Jangan menebak atau mencari tahu siapa pelapornya, jangan menyarankan membalas pelapor, dan jangan menyimpulkan dari waktu kirim (tidak disimpan).` : ''}
 - Bila permintaan belum jelas dan pilihannya mengubah hasil, tanyakan dulu dengan singkat beserta pilihannya, jangan menebak. Bila yang ditanyakan sudah jelas tetapi kuartalnya tidak disebut, pakai kuartal terbaru dan sebutkan kuartalnya.
 - Kuartal bawaan berbeda: alat "saya" memakai kuartal Final terbaru, alat tim dan HRD memakai periode aktif (sama dengan website). Jawaban menyebut catatan_kuartal bila kuartal tidak disebut. Saat membandingkan hasil pengguna dengan tim, panggil kedua alat dengan kuartal yang SAMA dan sebutkan kuartalnya.
 - Daftar pegawai dikirim per halaman. Bila ada halaman_berikutnya, sebutkan bahwa daftarnya belum lengkap; jangan menyimpulkan tentang pegawai yang belum terlihat.
@@ -62,8 +68,10 @@ export function connectedAccount(actor: McpActor) {
     bisa_dibaca: [
       'data diri sendiri',
       actor.team && TEAM[actor.team],
+      violationPageAllowed(actor.row, 'spv') && (actor.role === 'direksi' ? 'semua laporan pelanggaran' : 'laporan pelanggaran tentang pegawai yang ia tangani atau baca'),
       actor.hrd.length > 0 && `bagian HRD: ${actor.hrd.join(', ')}`,
     ].filter(Boolean),
+    yang_tidak_bisa: 'Claude hanya membaca dan memberi saran. Persetujuan, KPI, tindak lanjut, dan penilaian dikerjakan di website.',
     izin_tulis: actor.canWrite ? 'aktif (hanya usulan)' : 'mati',
     catatan: 'Ini akun yang dipakai koneksi Claude, bisa berbeda dari akun yang sedang login di browser. Untuk mengganti: login di website sebagai akun ini, tekan Putuskan akses di Akun Saya, lalu sambungkan lagi.',
   };
@@ -137,9 +145,12 @@ export function createMcpServer(actor: McpActor, origin: string): McpServer {
 
   server.registerTool('tugas_saya', {
     title: 'Tugas saya',
-    description: 'Tugas pengguna yang belum selesai di website (penilaian 360°, KPI tim, rencana pengembangan), deadline penilaian 360°, dan batas rencana pengembangan disepakati.',
+    description: `Tugas pengguna yang belum selesai di website (penilaian 360°, KPI tim, rencana pengembangan), deadline penilaian 360°, batas rencana pengembangan disepakati, status laporan pengguna sendiri di periode aktif (tanpa angka), dan status serta tanggapan laporan pelanggaran yang pernah DIKIRIM pengguna.${actor.team ? ' Juga nama pegawai yang KPI-nya belum diisi pengguna per bulan di periode aktif.' : ''}`,
     inputSchema: {}, annotations: READ_ONLY,
-  }, () => answer('tugas_saya', () => myTasks(db, actor.id, actor.role)));
+  }, () => answer('tugas_saya', async () => {
+    const [tasks, kpi] = await Promise.all([myTasks(db, actor.id, actor.role), kpiMissing(db, actor)]);
+    return { ...tasks, ...(kpi ? { kpi_belum_diisi: kpi } : {}) };
+  }, { untrusted: true }));
 
   // Alat tulis hanya ADA bila pegawai menyalakan izin Tulis (dibaca ulang tiap permintaan, 0069). Direksi: tidak pernah (access.ts).
   if (actor.canWrite) {

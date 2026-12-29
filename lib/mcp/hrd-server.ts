@@ -14,7 +14,8 @@ const jenis = z.enum(KINDS).describe('aspek = per aspek budaya; pertanyaan = per
 export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, origin: string) {
   const answer = answerFor(actor.id);
 
-  if (actor.hrd.includes('dashboard')) {
+  // Direksi membuka Dashboard Organisasi di website (menu Direksi), jadi alatnya juga ada untuk Direksi.
+  if (actor.hrd.includes('dashboard') || actor.team === 'direksi') {
     server.registerTool('dashboard_organisasi', {
       title: 'Dashboard organisasi',
       description: 'Kinerja seluruh perusahaan atau satu divisi: rerata KPI, 360°, dan Skor Akhir, sebaran kategori dan 4-Box, perbandingan divisi, aspek 360°, dan daftar pegawai.',

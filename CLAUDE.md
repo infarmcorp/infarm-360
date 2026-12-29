@@ -54,7 +54,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0075` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0076` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -130,8 +130,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
     email/nama pengirim dan **tanpa** waktu kirim; satu-satunya penanda = `reporter_ref` = HMAC(`VIOLATION_REPORTER_SECRET`,
     id) (`lib/violation-ref.ts`), hanya untuk tab **Laporan Saya** pelapor sendiri. Penanda **tak pernah** ke klien,
     halaman pembaca laporan, log, `console`, pesan error, notifikasi (dikunci `tests/outside-notes.test.ts`:
-    hanya `lapor-pelanggaran/actions.ts` & `lib/outside-notes.ts` menyebut kolomnya; `reporterRef(` hanya di kirim &
-    halaman pelapor). Pemegang akses DB + kunci rahasia secara teori bisa melacak — jangan tambah penanda lain,
+    hanya `lapor-pelanggaran/actions.ts` & `lib/outside-notes.ts` menyebut kolomnya; `reporterRef(` hanya di kirim,
+    halaman pelapor, dan `tugas_saya` Koneksi Claude `lib/mcp/data.ts` — sengaja di dalam alat itu agar catatan pemakaian tak menandai pelapor). Pemegang akses DB + kunci rahasia secara teori bisa melacak — jangan tambah penanda lain,
     jangan ganti kunci. `incident_date` = tanggal **kejadian** (bukan waktu kirim). Urutan tampil = tanggal kejadian
     terbaru lalu abjad isi (`sortViolations`), bukan id/urutan masuk. Pegawai tak bisa mengubah/menghapus laporan.
     Kode laporan per laporan **ditolak** (merepotkan) — diganti Laporan Saya.
@@ -178,25 +178,32 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
 - **Koneksi Claude (MCP)** (dev/staging saja — `mcpEnabled` gagal tertutup; TEKNIS.md §5.7): token OAuth = JWT pengguna, jadi
   **tabel baru wajib** kebijakan `no_oauth_token` (contoh: 0068) dan proxy menolak klaim `client_id` sebagai sesi.
   **SATU konektor** `/api/mcp` untuk semua peran (pemilik 2026-12-21; konektor HRD terpisah sudah dicabut, jangan dihidupkan lagi):
-  yang bisa dibaca = yang bisa dibaca orangnya di website (pegawai = dirinya; SPV/HRD posisi/koordinator + timnya; pemegang izin
-  HRD + bagian HRD-nya), dihitung ulang tiap panggilan (`reachOf`, `lib/mcp/access.ts`). Identitas **hanya** dari token; nama pegawai
+  yang bisa dibaca = yang bisa dibaca orangnya di website (pegawai = dirinya; SPV/HRD posisi/koordinator/Manager + timnya; Direksi =
+  jangkauan `direksiReach` + Tinjauan Hasil Akhir + Dashboard Organisasi; pemegang izin HRD + bagian HRD-nya), dihitung ulang tiap panggilan (`reachOf`, `lib/mcp/access.ts`). Identitas **hanya** dari token; nama pegawai
   boleh menjadi argumen, tetapi hanya dicocokkan di dalam daftar yang boleh dilihat pemanggil (`findPerson`), dan detail laporan tim
   wajib lewat loader `lib/report.ts`. **Komentar/esai mentah lewat Claude hanya untuk HRD bagian Laporan** (anonim, tersamar; pemilik 2026-12-22 —
-  akun Claude pribadi tak bisa dibedakan, jadi SPV/koordinator/HRD tanpa bagian Laporan mendapat skor + ringkasan HRD saja); **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
+  akun Claude pribadi tak bisa dibedakan, jadi SPV/koordinator/Manager/Direksi/HRD tanpa bagian Laporan mendapat skor + ringkasan HRD saja); **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
   bila membawa tulisan orang lain → `answer(..., { untrusted: true })` + komentar/esai lewat `nameMasker`; gagal baca = galat, bukan jawaban kosong.
+  **Claude hanya membaca + memberi saran** (pemilik 2026-12-29): atasan boleh bertanya persetujuan yang menunggu, KPI yang belum diisi,
+  kemajuan penilaian tim, dan laporan pelanggaran (`lib/mcp/lead-data.ts`, lingkup = `setSpvAcc`/`assertKpiScope`/`lib/violation-access.ts`, HRD
+  dibaca seperti Mode SPV) — jawabannya menautkan halaman website; menyetujui, meminta perbaikan, mengisi KPI, dan menindaklanjuti tetap di website.
   Tulis hanya USULAN (pemilik 2026-12-22): `simpan_usulan_rencana` (`plan_proposals`, 0071; masuk draf setelah pemiliknya menekan Pakai Usulan di website)
   dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan, kode pegawai persis; masuk laporan setelah HRD menekan Pakai), keduanya di
   balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati, **Direksi tidak pernah** — `canWriteRole`). Claude **jangan** menulis
   langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (HRD penuh, Log
   Akses), batas per menit, tanpa kiriman bertumpuk, batas ukuran & waktu — gagal baca = ditolak. **Tidak pernah** lewat
   Claude: rating 360°, KPI (tulis), persetujuan, rilis, finalisasi, bobot, periode, hak akses, Laporan Pelanggaran; jangan menulis
-  `final_reports` dari MCP. Akses per orang (`mcp_access`, bawaan tertutup) diberikan HRD penuh. Menyambungkan **wajib login ulang** (`isFreshLogin`, ≤ 10 menit, halaman persetujuan + `decideConsent`; pemilik 2026-12-22) — jangan dilonggarkan. Direksi baru data dirinya (tahap berikutnya).
+  `final_reports` dari MCP. **Semua pegawai aktif internal otomatis boleh** (pemilik 2026-12-29 — memberi akses per orang menambah pekerjaan HRD):
+  tanpa baris `mcp_access` = boleh, hanya baca; HRD penuh hanya bisa **memblokir** (`blocked_at`, 0076). Menyambungkan **wajib login ulang** sandi
+  atau Google (`isFreshLogin`, ≤ 10 menit, halaman persetujuan + `decideConsent` tetap ditampilkan; pemilik 2026-12-22 & 2026-12-29) — jangan dilonggarkan.
+  Rencana: semua pegawai menyambung lewat **website induk** (satu konektor MCP untuk semua aplikasi Infarm); sambungan langsung dari Claude Pro ditutup
+  setelah website induk siap. Alat untuk Mode Admin HRD belum diputuskan pemilik.
   `mcp_usage` = siapa, alat, waktu, hasil, dan pegawai lain yang dibuka (`subject_id`, pemilik 2026-12-22); tanpa pertanyaan & isi jawaban,
   dibuang setelah 90 hari — jangan tambah isi. Sambung/putus/izin Tulis masuk Log Aktivitas (`lib/mcp/audit.ts`).
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
 - **Login Google** (transisi, pemilik 2026-12-24; TEKNIS.md §3.6): pintu kedua, login sandi tetap ada; **tanpa saklar aplikasi** — tombol mengikuti
   pengaturan Supabase (`googleLoginReady`: Google aktif **dan** pendaftaran akun baru mati). Jalur baru yang mengganti email akun wajib melepas
-  Gmail lama (`unlink_google_login`, 0073). Menyambungkan Claude hanya menghitung login **sandi** (`isFreshLogin`).
+  Gmail lama (`unlink_google_login`, 0073). Menyambungkan Claude menghitung login sandi **dan** Google yang baru (`isFreshLogin`, pemilik 2026-12-29).
   Isi `/privasi` (publik, statis) harus tetap sesuai kenyataan bila data Google dipakai untuk hal lain.
 - **Pengingat ke Infarm Task Manager** (pemilik 2026-12-24; TEKNIS.md §3.7, `lib/task-manager.ts`): searah, hanya email + jumlah penilaian + jumlah terkirim
   (2026-12-28) + deadline + tanda selesai. **Jangan** kirim nama yang dinilai, skor, komentar, atau Laporan Pelanggaran. Kiriman = keadaan lengkap → gagal membaca = tidak mengirim.
@@ -361,7 +368,7 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1460 tes / 87 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+  disentuh (±1506 tes / 90 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
 - `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),

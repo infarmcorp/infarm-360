@@ -6,7 +6,8 @@ import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDES, guidesFor } from '@/lib/panduan';
 import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
-import { canWriteRole, mcpEligibility, type McpActor } from '@/lib/mcp/access';
+import { mcpEligibility, type McpActor } from '@/lib/mcp/access';
+import { claudeReach } from '@/components/claude-permissions';
 import { AkunForm } from './akun-form';
 import { ClaudeCard, type ClaudeConnection } from './claude-card';
 import { usedSince } from '@/lib/mcp/used-since';
@@ -103,7 +104,7 @@ async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient
   ]);
   const grant = (grants ?? []).filter((g) => ids.includes(g.client.id)).sort((a, b) => b.granted_at.localeCompare(a.granted_at))[0];
   return {
-    reach: { team: actor.team !== null, hrd: actor.hrd, writable: canWriteRole(actor.role) }, url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
+    reach: claudeReach(actor), url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
     connected: !!grant, canWrite: actor.canWrite, lastUsed: usedSince(used?.[0]?.created_at, grant?.granted_at),
   };
 }

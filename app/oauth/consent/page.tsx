@@ -2,7 +2,8 @@ import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { BrandLogo } from '@/components/brand-logo';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
-import { canWriteRole, mcpEligibility } from '@/lib/mcp/access';
+import { mcpEligibility } from '@/lib/mcp/access';
+import { claudeReach } from '@/components/claude-permissions';
 import { mcpEnabled } from '@/lib/mcp/config';
 import { isFreshLogin } from '@/lib/mcp/fresh-login';
 import { ConsentForm } from './consent-form';
@@ -25,7 +26,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (!isFreshLogin(session?.claims?.amr)) {
     return (
       <Shell title="Login Ulang Dulu">
-        <Text>Untuk keamanan, setiap kali menyambungkan Claude Anda perlu login ulang dengan sandi, supaya Claude tersambung ke akun yang benar.</Text>
+        <Text>Untuk keamanan, setiap kali menyambungkan Claude Anda perlu login ulang (dengan sandi atau Google), supaya Claude tersambung ke akun yang benar.</Text>
         <SwitchAccount back={back} label="Login ulang" primary />
       </Shell>
     );
@@ -35,7 +36,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (!who.ok) {
     return (
       <Shell title="Koneksi Tidak Tersedia">
-        <Text>{who.reason === 'no_access' ? 'Akun Anda belum diberi akses koneksi Claude. Minta HRD membukanya, lalu ulangi dari Claude.' : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
+        <Text>{who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan HRD. Hubungi HRD bila perlu dibuka kembali.' : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
       </Shell>
     );
   }
@@ -49,7 +50,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     <Shell title="Hubungkan Claude?">
       <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
       <SwitchAccount back={back} label="Bukan Anda? Ganti akun" />
-      <ConsentForm authorizationId={authorizationId} reach={ { team: who.actor.team !== null, hrd: who.actor.hrd, writable: canWriteRole(who.actor.role) }} />
+      <ConsentForm authorizationId={authorizationId} reach={claudeReach(who.actor)} />
     </Shell>
   );
 }

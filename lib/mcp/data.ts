@@ -15,6 +15,9 @@ import { logAuditAsService } from '@/lib/audit/log';
 import { getTodos } from '@/lib/todos/compute';
 import { perfLabelOf, roundScore } from '@/lib/scoring';
 import { formatDateTimeWib } from '@/lib/datetime';
+import { fetchAllByIds } from '@/lib/supabase/paginate';
+import { reporterRef } from '@/lib/violation-ref';
+import { loadMyViolationReports, sortViolations, violationCategoryLabel, VIOLATION_STATUS_LABEL } from '@/lib/outside-notes';
 import { McpUserError } from './answer';
 import { dueIsPast } from './due';
 
@@ -245,9 +248,18 @@ export async function planContent(db: Db, plan: PlanRow, items: PlanItemRow[]) {
   };
 }
 
+const MY_REPORT_STATUS: Record<string, string> = {
+  draft: 'Sedang disusun HRD', in_review: 'Sedang ditinjau atasan', finalized: 'Final, bisa dibuka di Laporan Hasil Saya',
+};
+async function myReportStatus(db: Db, employeeId: string, periodId: string): Promise<string> {
+  const { data, error } = await db.from('final_reports').select('status').eq('employee_id', employeeId).eq('period_id', periodId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data?.status ? MY_REPORT_STATUS[data.status] ?? data.status : 'Belum dibuat HRD';
+}
+
 /** Tugas yang belum selesai. HRD posisi mendapat tugas Mode SPV dan, terpisah, tugas Mode Admin. */
 export async function myTasks(db: Db, employeeId: string, role: string) {
-  const p = await db.from('periods').select('label, assessment_deadline').eq('status', 'active').limit(1).maybeSingle();
+  const p = await db.from('periods').select('id, label, assessment_deadline').eq('status', 'active').limit(1).maybeSingle();
   if (p.error) throw new Error(p.error.message);
   // strict: bagian yang gagal dibaca menggagalkan jawaban, bukan menjadi "tidak ada tugas" (audit MCP temuan 6).
   const todos = async (mode: 'spv' | 'admin') =>
@@ -255,11 +267,42 @@ export async function myTasks(db: Db, employeeId: string, role: string) {
   return {
     periode_aktif: p.data?.label ?? null,
     deadline_penilaian_360: p.data?.assessment_deadline ? formatDateTimeWib(p.data.assessment_deadline) : null,
+    // Hanya STATUS laporan sendiri di periode aktif, tanpa angka: angka baru dibuka setelah Final (sama dengan Laporan Hasil Saya).
+    ...(p.data ? { status_laporan_saya_periode_aktif: await myReportStatus(db, employeeId, p.data.id) } : {}),
     tugas: await todos('spv'),
     ...(role === 'hrd' ? { tugas_hrd_admin: await todos('admin') } : {}),
     // Eval P04: tenggat rencana dulu tidak ada di sini, lalu Claude berkata "sistem tidak menyebutkan tenggat".
     tenggat_rencana_pengembangan: await openPlanDeadlines(db, employeeId),
+    laporan_pelanggaran_yang_saya_kirim: await myViolations(db, employeeId),
   };
+}
+
+/**
+ * Laporan pelanggaran yang DIKIRIM pemanggil ("Laporan Saya", pemilik 2026-12-29): status & tanggapan atasan, sama dengan
+ * tab Laporan Saya di website. Dicari lewat penanda tersembunyi (lib/violation-ref.ts) dari id TOKEN; penandanya tak pernah
+ * keluar dari server. Sengaja bagian dari tugas_saya (bukan alat sendiri): catatan pemakaian hanya berisi nama alat, jadi
+ * alat khusus "laporan saya" akan menandai siapa yang pernah melapor.
+ */
+export async function myViolations(db: Db, employeeId: string) {
+  const ref = reporterRef(employeeId);
+  if (!ref) return [];
+  const rows = sortViolations(await loadMyViolationReports(db as unknown as Parameters<typeof loadMyViolationReports>[0], ref));
+  if (!rows.length) return [];
+  const [targets, periods, aspects] = await Promise.all([
+    fetchAllByIds<{ id: string; name: string }>([...new Set(rows.map((r) => r.target_id))], (chunk, from, to) =>
+      db.from('employees').select('id, name').in('id', chunk).order('id').range(from, to)),
+    fetchAllByIds<{ id: string; label: string }>([...new Set(rows.map((r) => r.period_id))], (chunk, from, to) =>
+      db.from('periods').select('id, label').in('id', chunk).order('id').range(from, to)),
+    fetchAllByIds<{ id: string; name: string }>([...new Set(rows.flatMap((r) => (r.aspect_id ? [r.aspect_id] : [])))], (chunk, from, to) =>
+      db.from('culture_aspects').select('id, name').in('id', chunk).order('id').range(from, to)),
+  ]);
+  const name = new Map(targets.map((t) => [t.id, t.name])), label = new Map(periods.map((p) => [p.id, p.label]));
+  const aspectName = new Map(aspects.map((a) => [a.id, a.name]));
+  return rows.map((r) => ({
+    periode: label.get(r.period_id) ?? '—', tanggal_kejadian: r.incident_date, terlapor: name.get(r.target_id) ?? '—',
+    kategori: violationCategoryLabel(r, aspectName), isi_singkat: r.body.length > 160 ? `${r.body.slice(0, 160)}…` : r.body,
+    status: VIOLATION_STATUS_LABEL[r.status], tanggapan_atasan: r.hrd_response,
+  }));
 }
 
 /** Tenggat rencana dari laporan Final milik sendiri yang pengisiannya belum ditutup HRD. */

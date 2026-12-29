@@ -87,7 +87,8 @@ select * from (values
   ('0072', 'keterangan TIDAK DIPAKAI pada mcp_access.hrd_access & hrd_can_write', coalesce(col_description('public.mcp_access'::regclass, (select attnum from pg_attribute where attrelid='public.mcp_access'::regclass and attname='hrd_access')), '') like 'TIDAK DIPAKAI%'),
   ('0073', 'fungsi unlink_google_login (login Google)', exists(select 1 from pg_proc where proname='unlink_google_login')),
   ('0074', 'kolom outside_mapping_notes.for_leader (laporan pelanggaran ke atasan)', exists(select 1 from information_schema.columns where table_name='outside_mapping_notes' and column_name='for_leader')),
-  ('0075', 'peran manager (user_role)', exists(select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname='user_role' and e.enumlabel='manager'))
+  ('0075', 'peran manager (user_role)', exists(select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname='user_role' and e.enumlabel='manager')),
+  ('0076', 'kolom mcp_access.blocked_at (blokir koneksi Claude)', exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='blocked_at'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

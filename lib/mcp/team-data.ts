@@ -5,10 +5,11 @@
  * yang memeriksa ulang lingkup dan status rilis. Nama penilai (L3) selalu dibuang.
  */
 import {
-  loadReport, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadTeamReportForSpv, loadReportForUpper, withoutNamedFeedback, type ReportData,
+  loadReport, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadTeamReportForSpv, loadReportForUpper, loadReportForDireksiReview,
+  withoutNamedFeedback, withoutRaw, type ReportData,
 } from '@/lib/report';
 import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
-import { managerReach } from '@/lib/team-reach';
+import { direksiReach, managerReach } from '@/lib/team-reach';
 import { belowManager } from '@/lib/auth/roles';
 import { companyAverages, scoreMaps, teamAverages } from '@/lib/team-metrics';
 import { aspectAveragesFrom, aspectScoresByEmployee, orgAspectAverages } from '@/lib/aspect360';
@@ -29,8 +30,9 @@ export type Person = {
 };
 export type Period = Quarter & { status: string };
 const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau', finalized: 'Final' };
-const reportStatus = (status: string | null | undefined) => (status ? STATUS_LABEL[status] ?? status : 'Belum ada laporan');
+export const reportStatus = (status: string | null | undefined) => (status ? STATUS_LABEL[status] ?? status : 'Belum ada laporan');
 const TREND_MAX = 8;
+const KPI_MONTHS = 12;
 export const PROVISIONAL = 'sementara, baru KPI';
 /**
  * Skor Akhir yang baru berisi KPI karena 360° belum masuk (periode memakai 360°, laporan belum Final). Eval A02: tanpa tanda
@@ -77,8 +79,13 @@ export function findPerson(list: Person[], text: string): Person {
 }
 
 /** Anggota tim di Monitor Kinerja: SPV = tim + dirinya; HRD posisi = divisinya + anak buah SPV yang keluar; koordinator = naungannya;
- *  manager = dirinya + semua pegawai di bawahnya. */
-async function teamMembers(db: Db, actor: McpActor): Promise<Person[]> {
+ *  manager = dirinya + semua pegawai di bawahnya; Direksi = yang ia tangani + yang ia lihat (Laporan Kinerja Tim Direksi). */
+export async function teamMembers(db: Db, actor: McpActor): Promise<Person[]> {
+  if (actor.team === 'direksi') {
+    const reach = await direksiReach();
+    const ids = [...reach.handle, ...reach.view].map((p) => p.id);
+    return fetchAllByIds<Person>(ids, (chunk, from, to) => db.from('employees').select(PERSON).in('id', chunk).order('id').range(from, to));
+  }
   if (actor.team === 'hrd') {
     const filter = deptOrIds(actor.dept || '__none__', await loadOrphanIds());
     return belowManager(await fetchAllPaged<Person>((from, to) =>
@@ -175,21 +182,27 @@ export async function teamTrend(db: Db, actor: McpActor) {
     return !n ? {} : { catatan: n === total ? PROVISIONAL : `${n} dari ${total} anggota ${PROVISIONAL}` };
   };
   const shown = periods.filter((p) => members.some((m) => filled(rowOf(m.id, p)))).slice(0, TREND_MAX).reverse();
+  // KPI per BULAN (eval: "tren KPI bawahanku?" butuh lebih rinci dari rerata kuartal): bulan yang punya KPI, maksimal KPI_MONTHS terakhir.
+  const yms = [...new Set(h.kpi.map((r) => r.ym))].sort().slice(-KPI_MONTHS);
+  const kpiAt = (id: string, ym: string) => { const v = kpi.get(`${id}|${ym}`); return v == null ? null : Number(v); };
+  const monthOf = (id: string) => yms.flatMap((ym) => { const v = kpiAt(id, ym); return v == null ? [] : [{ bulan: ym, kpi: s(v) }]; });
   return {
+    kpi_per_bulan_tim: yms.map((ym) => ({ bulan: ym, rerata: s(mean(members.map((m) => kpiAt(m.id, ym)))) })),
     rerata_tim: shown.map((p) => {
       const rows = members.map((m) => rowOf(m.id, p));
       return rounded({ kuartal: p.label, kpi: mean(rows.map((r) => r.kpi)), skor_360: mean(rows.map((r) => r.skor_360)), skor_akhir: mean(rows.map((r) => r.skor_akhir)), ...teamNote(rows) });
     }),
-    pegawai: members.map((m) => ({ nama: m.name, kuartal: shown.map((p) => rowOf(m.id, p)).filter(filled).map(rounded) })).filter((m) => m.kuartal.length),
+    pegawai: members.map((m) => ({ nama: m.name, kuartal: shown.map((p) => rowOf(m.id, p)).filter(filled).map(rounded), kpi_per_bulan: monthOf(m.id) }))
+      .filter((m) => m.kuartal.length || m.kpi_per_bulan.length),
     catatan: `Rerata tim bisa berubah karena anggotanya berganti, bukan hanya karena skor orangnya naik atau turun. Kuartal bertanda "${PROVISIONAL}" belum punya skor 360°: jangan dibandingkan dengan kuartal lengkap untuk menyimpulkan naik atau turun.`,
   };
 }
 
-/** Laporan yang boleh dibuka pemanggil: HRD bagian Laporan = semua pegawai; tim = lingkup halaman detail laporan. */
+/** Laporan yang boleh dibuka pemanggil: HRD bagian Laporan & Direksi (Tinjauan Hasil Akhir) = semua pegawai; tim = lingkup halaman detail laporan. */
 async function reportSubjects(db: Db, actor: McpActor): Promise<Person[]> {
   if ((actor.team === 'coordinator' || actor.team === 'manager') && !actor.hrd.includes('laporan')) return teamMembers(db, actor);
   const people = (await loadPeople(db)).filter((p) => !p.is_external);
-  if (actor.hrd.includes('laporan')) return people;
+  if (actor.hrd.includes('laporan') || actor.team === 'direksi') return people;
   const orphans = new Set(actor.team === 'hrd' ? await loadOrphanIds() : []);
   return people.filter((p) => p.id === actor.id || (p.role !== 'direksi' && p.role !== 'manager' && ((!!actor.dept && p.dept === actor.dept) || orphans.has(p.id))));
 }
@@ -203,6 +216,11 @@ async function reportFor(db: Db, actor: McpActor, id: string, p: Period): Promis
   if (actor.team === 'hrd') return loadTeamReportForHrdSpv(actor.id, id, p);
   if (actor.team === 'manager') return loadReportForUpper(actor.id, id, p);
   if (actor.team === 'coordinator') return loadTeamReportForCoordinator(actor.id, id, p);
+  if (actor.team === 'direksi') {
+    // Jalur Tinjauan Hasil Akhir (semua pegawai, semua status). Komentar anonim TIDAK lewat Claude (pemilik 2026-12-29): dibuang di server.
+    const rep = await loadReportForDireksiReview(actor.id, id, p);
+    return rep && withoutRaw(rep);
+  }
   return null;
 }
 
@@ -215,7 +233,8 @@ export async function employeeReport(db: Db, actor: McpActor, who: string, text:
   const p = pickPeriod(periods, text), emp = findPerson(people, who);
   note(emp.id);
   const rep = await reportFor(db, actor, emp.id, p);
-  if (!rep) throw new McpUserError(`Laporan ${emp.name} untuk ${p.label} belum dirilis HRD.`);
+  if (!rep) throw new McpUserError(actor.team === 'direksi' && !actor.hrd.includes('laporan')
+    ? `Belum ada laporan ${emp.name} untuk ${p.label}.` : `Laporan ${emp.name} untuk ${p.label} belum dirilis HRD.`);
   const hrd = actor.hrd.includes('laporan');
   // Catatan PDF milik HRD: atasan baru melihatnya setelah Final.
   const notes = hrd || rep.status === 'finalized';
@@ -267,11 +286,18 @@ export async function teamPlans(db: Db, actor: McpActor, who: string | undefined
       db.from('development_plans').select('employee_id, status').eq('source_period_id', p.id).in('employee_id', chunk).order('employee_id').range(from, to)),
   ]);
   const final = new Set(finals.map((f) => f.employee_id)), status = new Map(plans.map((x) => [x.employee_id, x.status]));
+  const rows = seen.filter((e) => final.has(e.id)).sort((a, b) => a.name.localeCompare(b.name)).map((e) => {
+    const mine = canActAsSupervisor(resolve(e), me, e.id, 'spv'), st = status.get(e.id) ?? null;
+    return {
+      nama: e.name, divisi: e.dept, status: planStatusLabel(st, e.role), anda_atasannya: mine,
+      // Rencana yang sedang menunggu persetujuan PEMANGGIL sebagai atasan. Menyetujui tetap di website.
+      ...(mine && st === 'waiting_supervisor' ? { menunggu_persetujuan_anda: true } : {}),
+    };
+  });
+  const waiting = rows.filter((r) => 'menunggu_persetujuan_anda' in r).length;
   return {
-    ...base,
-    pegawai: seen.filter((e) => final.has(e.id)).sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({
-      nama: e.name, divisi: e.dept, status: planStatusLabel(status.get(e.id) ?? null, e.role), anda_atasannya: canActAsSupervisor(resolve(e), me, e.id, 'spv'),
-    })),
-    catatan: 'Hanya pegawai yang laporannya sudah Final di kuartal itu.',
+    ...base, menunggu_persetujuan_anda: waiting,
+    pegawai: rows,
+    catatan: `Hanya pegawai yang laporannya sudah Final di kuartal itu. Menyetujui atau meminta perbaikan rencana hanya bisa di website${waiting ? `: ${origin}/pengembangan` : ''}.`,
   };
 }

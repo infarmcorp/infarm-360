@@ -60,7 +60,7 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
   - 🔑 pastikan email tiap pegawai di Kelola Pegawai sama dengan Gmail yang dipakainya;
   - perbarui PANDUAN dan halaman Notion per peran (bagian cara masuk, ambil ulang gambar halaman login), lalu umumkan ke pegawai;
   - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login. Yang harus
-    diputuskan saat itu: pegawai tanpa akun Google, dan menyambungkan Claude yang masih memakai sandi.
+    diputuskan saat itu: pegawai tanpa akun Google (menyambungkan Claude sudah bisa lewat Google sejak 2026-12-29).
 - 🔑🔄 **Tugas penilaian 360° di Infarm Task Manager** (kode kedua aplikasi selesai 2026-12-28, belum aktif). Versi uji sudah tersambung; tampil,
   tanda Selesai, dan ganti periode lulus uji. Sisa: pasang penerima versi baru, uji kemajuan, kalender, dan akun kedua, lalu rilis
   setelah pemetaan Q4 selesai. Langkah di [TEKNIS.md](TEKNIS.md) §3.7. Disepakati 2026-12-24: tampil di bagian tersendiri "Dari
@@ -270,9 +270,14 @@ Dipindah ke §2 bila diputuskan dikerjakan.
 
 - **Koneksi Claude (MCP), kode di `dev`, hanya hidup di staging (2026-12-21).** Satu konektor untuk semua peran: yang bisa ditanyakan
   mengikuti akses orangnya di website. Tahap pegawai sudah dicoba pemilik lewat Claude. Tahap SPV/koordinator dan HRD sudah lulus uji
-  teknis di staging. 🔑 Pemilik mencobanya lewat Claude. Berikutnya: Direksi, lalu catatan sesi 1-on-1 untuk atasan.
-  Sebelum rilis: 🔑 persetujuan HRD/Direksi soal data (termasuk komentar anonim) di akun Claude pribadi, 🔑 uji coba 5–10 orang, dan
-  perubahan database 0067 sampai 0070 di production. Alternatif dari API berbayar yang ditolak karena biaya. Rincian di Notion: Catatan
+  teknis di staging. Sejak 2026-12-29: semua pegawai aktif otomatis boleh menyambung (HRD hanya bisa memblokir), login Google juga
+  berlaku untuk menyambung, dan Claude hanya membaca + memberi saran untuk semua atasan (supervisor, koordinator, Manager, Direksi):
+  persetujuan yang menunggu, KPI yang belum diisi, kemajuan penilaian tim, laporan pelanggaran, dan untuk Direksi status laporan seluruh
+  perusahaan. Menyetujui, mengisi KPI, dan menindaklanjuti tetap di website. 🔑 Jalankan perubahan database 0076 di staging, lalu pemilik
+  mencobanya lewat Claude. 🔑 Belum diputuskan: alat untuk HRD Admin. Berikutnya: menyambung lewat website induk (satu konektor untuk
+  semua aplikasi Infarm), lalu sambungan langsung dari Claude Pro ditutup; catatan sesi 1-on-1 untuk atasan.
+  Sebelum rilis: 🔑 persetujuan HRD/Direksi soal data di akun Claude pribadi, 🔑 uji coba 5–10 orang, dan
+  perubahan database 0067 sampai 0072 serta 0076 di production. Alternatif dari API berbayar yang ditolak karena biaya. Rincian di Notion: Catatan
   Teknis (internal) → Rencana Koneksi Claude (MCP).
 - **Ringkas otomatis bisa memakai Claude (2026-11-17, dev saja).** Selain Gemini, Pengaturan AI kini menawarkan tiga model
   Claude: Haiku 5.5 (paling cepat dan murah), Sonnet 5.5 (menengah), dan Opus 5.5 (paling teliti). Daftar sengaja dibatasi

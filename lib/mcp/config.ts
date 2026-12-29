@@ -9,6 +9,9 @@
 const PROD_SUPABASE_REF = 'beajoczjpywozavatzmf';
 type Env = Record<string, string | undefined>;
 
+/** Peran yang boleh memakai izin Tulis lewat Claude. Direksi belum (audit MCP temuan 17). Di sini (bukan access.ts) agar komponen layar bisa memakainya. */
+export const canWriteRole = (role: string | null | undefined) => role !== 'direksi';
+
 /** Client OAuth yang dikenal (dipisah koma). */
 export function mcpClientIds(env: Env = process.env): string[] {
   return (env.MCP_CLIENT_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);

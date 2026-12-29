@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0075](#6-daftar-migrasi-00010075)
+6. [Daftar migrasi 0001–0076](#6-daftar-migrasi-00010076)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -571,23 +571,34 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-protected-resource` → OAuth Server Supabase →
 `/oauth/consent` (login aplikasi, Izinkan/Tolak) → token → alat. Rencana lengkap: Notion "Rencana Koneksi Claude (MCP)".
 - **Gerbang** `mcpEnabled` (`lib/mcp/config.ts`): `MCP_ENABLED` + `MCP_CLIENT_IDS`, bukan production. Mati = 404.
-- **`authenticateMcp`**: tanda tangan JWT → `client_id` dikenal → `getUser(token)` (menangkap akses diputus) → pegawai aktif, bukan eksternal, punya
-  baris `mcp_access` (`mcpEligibility`; halaman persetujuan memakai cek yang sama).
+- **`authenticateMcp`**: tanda tangan JWT → `client_id` dikenal → `getUser(token)` (menangkap akses diputus) → pegawai aktif, bukan eksternal, **tidak diblokir**
+  (`mcpEligibility`; halaman persetujuan memakai cek yang sama). Sejak 2026-12-29 (pemilik) semua pegawai aktif internal boleh tanpa diberi akses:
+  tidak ada baris `mcp_access` = boleh, hanya baca. Baris ada untuk izin Tulis dan blokir (`blocked_at`/`blocked_by`, 0076; blokir mematikan izin Tulis).
 - **Satu konektor, alat per hak akses** (`reachOf`, `lib/mcp/access.ts`; dibaca ulang tiap permintaan). Mode Admin/SPV hanya ada di browser, jadi HRD
   mendapat keduanya. Alat yang tidak berhak tidak didaftarkan sama sekali:
   - *Semua orang* (`server.ts`, `data.ts`; argumen hanya `kuartal`, hanya laporan Final, tanpa raw): `akun_tersambung` (nama, peran, akses dari
     token — website dan Claude bisa memegang akun berbeda), `daftar_kuartal`, `hasil_kuartal`,
     `bandingkan_kuartal` (≤ 4 kuartal), `rencana_pengembangan` (membawa `tanyakan_sebelum_membuat_draf`), `link_pdf` (tetap butuh login), `tugas_saya`
     (HRD posisi: tugas Mode SPV + `tugas_hrd_admin`).
-  - *SPV, HRD posisi, koordinator* (`team-server.ts`, `team-data.ts`): `dashboard_tim` dan `tren_tim` (lingkup Monitor Kinerja),
+  - *Atasan: SPV, HRD posisi, koordinator, Manager, Direksi* — hanya membaca + memberi saran (pemilik 2026-12-29; `lead-data.ts`):
+    `persetujuan_laporan` (lingkup `setSpvAcc`, periode aktif: menunggu / sudah disetujui / belum dirilis), `kemajuan_penilaian_tim` (jumlah
+    penilaian 360° wajib tiap anggota sebagai penilai, dibatalkan gugur, tanpa siapa yang dinilai), `kpi_belum_diisi` di dalam `tugas_saya`
+    (lingkup `assertKpiScope`, bulan periode aktif s.d. bulan berjalan WIB), `laporan_pelanggaran` (bila `violationPageAllowed(row, 'spv')`; HRD dibaca
+    seperti Mode SPV; via `loadVisibleViolations`, tanpa pelapor & waktu kirim, `untrusted`). Direksi: `status_laporan_perusahaan` (jumlah status
+    laporan per divisi) dan `dashboard_organisasi`. Jawaban menautkan halaman website; tak ada alat yang menyetujui, mengisi KPI, atau menindaklanjuti.
+  - *Semua orang* juga mendapat `status_laporan_saya_periode_aktif` (status saja, tanpa angka) dan `laporan_pelanggaran_yang_saya_kirim` di
+    `tugas_saya` (Laporan Saya via `reporterRef` dari id token — sengaja di dalam `tugas_saya` agar `mcp_usage` tak menandai pelapor).
+  - *SPV, HRD posisi, koordinator, Manager, Direksi* (`team-server.ts`, `team-data.ts`): `dashboard_tim` dan `tren_tim` (lingkup Monitor Kinerja;
+    `tren_tim` membawa KPI per bulan 12 bulan terakhir),
     `laporan_pegawai` (lingkup & gerbang rilis loader `lib/report.ts`, L3 dibuang; **tanpa** komentar/esai mentah — `RAW_HRD_ONLY`),
-    `rencana_pegawai` (`canViewPlan`).
+    `rencana_pegawai` (`canViewPlan`, dengan `menunggu_persetujuan_anda`). Direksi: jangkauan `direksiReach`, `laporan_pegawai` semua pegawai lewat
+    `loadReportForDireksiReview` + `withoutRaw`.
   - *Pemegang izin HRD* (`hrd-server.ts`, `hrd-data.ts`) per bagian: Dashboard → `dashboard_organisasi`; Progress → `progress_360`; Laporan →
     `laporan_pegawai` semua pegawai/kuartal/status, `daftar_belum_diringkas`, `bahan_ringkasan` (periode aktif & belum Final, prompt sama dengan Ringkas
     otomatis); Rencana → `rencana_pegawai` semua pegawai.
-  - Belum ada alat: Direksi (tahap berikutnya), pemegang grant halaman, catatan sesi 1-on-1.
+  - Belum ada alat: Mode Admin HRD di luar yang di atas (belum diputuskan pemilik), pemegang grant halaman, catatan sesi 1-on-1.
 - **Komentar mentah lewat Claude hanya HRD bagian Laporan** (pemilik 2026-12-22): server tidak bisa membedakan akun Claude pribadi dari akun
-  kantor, jadi aturannya per peran. SPV, koordinator, dan HRD posisi tanpa bagian Laporan mendapat skor + ringkasan HRD saja (website
+  kantor, jadi aturannya per peran. SPV, koordinator, Manager, Direksi, dan HRD posisi tanpa bagian Laporan mendapat skor + ringkasan HRD saja (website
   tetap seperti biasa). HRD bagian Laporan mendapat komentar anonim (tersamar, L3 tetap dibuang).
 - **Nama sebagai argumen:** `findPerson` mencocokkan di dalam daftar yang boleh dilihat; di luar lingkup = pesan yang sama dengan nama yang tidak ada.
 - **Tulisan orang lain** (audit MCP 2026-12-22): alat yang membawa komentar, esai, ringkasan, rencana, atau catatan orang lain
@@ -627,15 +638,18 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   kiriman bertumpuk (array JSON-RPC) = 400, kiriman > `MCP_MAX_BODY` (256 KB) = 413, tiap alat dibatasi `MCP_TOOL_TIMEOUT_MS` (25 detik,
   `McpTimeoutError`, dicatat ke log) dan route `maxDuration = 30`. Saklar diubah HRD penuh di Manajemen Akses → Koneksi Claude
   (`setClaudeSwitch`, Log Akses `access.claude_switch`).
-- **Layar:** kartu Koneksi Claude di Akun Saya (hanya bila diberi akses; Putuskan akses = `revokeGrant`, hanya untuk akun yang sedang login;
+- **Layar:** kartu Koneksi Claude di Akun Saya (semua pegawai aktif kecuali yang diblokir; Putuskan akses = `revokeGrant`, hanya untuk akun yang sedang login;
   "Terakhir dipakai Claude" dari `mcp_usage` sesudah `granted_at` (`usedSince`), bila belum ada = peringatan bahwa Claude mungkin memakai akun
   lain). Menyambungkan **wajib login ulang** (pemilik 2026-12-22, `lib/mcp/fresh-login.ts`): halaman persetujuan & `decideConsent`
-  (setuju) menolak bila login terakhir di klaim `amr` > 10 menit — dicek sebelum `readConsent` sehingga persetujuan lama pun tak lolos.
+  (setuju) menolak bila login sandi atau Google (`password`/`oauth`) terakhir di klaim `amr` > 10 menit — dicek sebelum `readConsent` sehingga persetujuan lama pun tak lolos.
   Halaman persetujuan **tidak** membaca permintaan (`getAuthorizationDetails` mengunci permintaan ke akun pembaca pertama, sehingga Ganti akun
   sesudahnya = "Permintaan Tidak Berlaku"); permintaan dibaca & divalidasi di `decideConsent` saat tombol ditekan.
   Halaman persetujuan punya "Bukan Anda? Ganti akun" (POST `/auth/signout` dengan `next` lewat `safeNext`) dan tab Koneksi Claude di
-  Manajemen Akses (HRD penuh; beri/cabut banyak orang sekaligus, saklar darurat, daftar "Data pegawai yang dibuka lewat Claude").
-  Mencabut akses berlaku pada panggilan berikutnya.
+  Manajemen Akses (HRD penuh; semua pegawai aktif dengan saringan peran/divisi/status, blokir/buka blokir `setClaudeBlock` — tidak bisa
+  memblokir diri sendiri, saklar darurat, daftar "Data pegawai yang dibuka lewat Claude"). Blokir berlaku pada panggilan berikutnya.
+- **Rencana website induk** (pemilik 2026-12-29, belum dikerjakan): satu konektor MCP untuk semua aplikasi Infarm; pegawai menautkan Infarm 360
+  dari website induk (login sandi/Google + halaman persetujuan tetap tampil). Setelah siap: daftarkan client OAuth-nya di `MCP_CLIENT_IDS` dan
+  tutup sambungan langsung dari Claude.
 - **Log Aktivitas sambungan sendiri** (`lib/mcp/audit.ts` `logClaudeChange`, temuan 14 — bukan Server Action): menyambungkan, memutus, dan
   nyala/mati izin Tulis (`access.claude_connect|disconnect|write_on|write_off`, ikut Log Akses).
 - **Keluar** (`app/auth/signout`) memakai `scope: 'local'`; bawaan `global` ikut mematikan sambungan Claude dan perangkat lain.
@@ -653,7 +667,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0075
+## 6. Daftar migrasi 0001–0076
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -732,6 +746,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). Sudah di staging; **production sebelum Google diaktifkan** |
 | 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). Staging & production sudah (2026-12-26) |
 | 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
+| 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging; production sebelum fiturnya dirilis** |
 
 ---
 

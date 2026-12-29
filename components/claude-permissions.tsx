@@ -1,18 +1,24 @@
 import { Eye, PencilLine, type LucideIcon } from 'lucide-react';
-import type { HrdPart } from '@/lib/mcp/access';
+import type { HrdPart, McpActor } from '@/lib/mcp/access';
+import { canWriteRole } from '@/lib/mcp/config';
 
 /** Jangkauan orangnya, dari hak akses terkini (lib/mcp/access.ts). */
-export type ClaudeReach = { team: boolean; hrd: HrdPart[]; writable: boolean };
+export type ClaudeReach = { team: boolean; direksi: boolean; hrd: HrdPart[]; writable: boolean };
+
+/** Satu sumber untuk halaman persetujuan dan Akun Saya. */
+export const claudeReach = (a: Pick<McpActor, 'team' | 'hrd' | 'role'>): ClaudeReach =>
+  ({ team: a.team !== null, direksi: a.team === 'direksi', hrd: a.hrd, writable: canWriteRole(a.role) });
 
 const HRD_TEXT: Record<HrdPart, string> = {
   dashboard: 'dashboard organisasi', laporan: 'laporan semua pegawai termasuk komentar anonim', progress: 'progress 360°', pengembangan: 'rencana pengembangan semua pegawai',
 };
 
 /** Penjelasan izin — satu sumber untuk halaman persetujuan dan Akun Saya. */
-function readLines({ team, hrd }: ClaudeReach): [string, string][] {
+function readLines({ team, direksi, hrd }: ClaudeReach): [string, string][] {
   return [
-    ['Diri sendiri', 'laporan Final, perbandingan kuartal, rencana pengembangan, link PDF, dan tugas.'],
-    ...(team ? [['Tim', `dashboard dan tren tim, laporan yang sudah dirilis HRD${hrd.includes('laporan') ? '' : ' (tanpa komentar asli)'}, dan rencana pengembangan.`] as [string, string]] : []),
+    ['Diri sendiri', 'laporan Final, perbandingan kuartal, rencana pengembangan, link PDF, tugas, dan status laporan pelanggaran yang Anda kirim.'],
+    ...(team ? [[direksi ? 'Yang Anda tangani' : 'Tim', `dashboard dan tren${direksi ? '' : ' tim'}, laporan yang menunggu persetujuan Anda, laporan yang sudah dirilis HRD${hrd.includes('laporan') ? '' : ' (tanpa komentar asli)'}, KPI yang belum diisi, kemajuan penilaian 360°, rencana pengembangan, dan laporan pelanggaran yang Anda tangani.`] as [string, string]] : []),
+    ...(direksi ? [['Perusahaan', 'Dashboard Organisasi, status laporan semua pegawai, laporan semua pegawai (skor dan ringkasan HRD, tanpa komentar asli), dan semua laporan pelanggaran.'] as [string, string]] : []),
     ...(hrd.length ? [['HRD Admin', `${hrd.map((h) => HRD_TEXT[h]).join(', ')}.`] as [string, string]] : []),
   ];
 }

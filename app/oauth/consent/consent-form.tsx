@@ -25,16 +25,14 @@ export function ConsentForm({ authorizationId, reach }: { authorizationId: strin
       <PermissionPicker reach={reach} write={write} onWrite={setWrite} disabled={busy} />
       <p className="text-xs text-ink-soft">
         {reach.hrd.includes('laporan')
-          ? 'Nama penilai tidak dikirim. Komentar anonim dikirim dengan nama orang disamarkan. Jangan pakai akun Claude yang dipakai bersama.'
-          : reach.team || reach.hrd.length > 0
-            ? 'Nama penilai dan komentar aslinya tidak dikirim; laporan orang lain berisi skor dan ringkasan HRD saja.'
-            : 'Claude tidak dapat melihat nama atau komentar asli penilai, atau membuka laporan orang lain.'}{' '}
-        Jawaban tersimpan di riwayat chat akun Claude Anda. Izin bisa diubah kapan saja di Akun Saya.
+          ? 'Nama penilai tidak dikirim; komentar anonim dikirim dengan nama disamarkan. Jangan pakai akun Claude bersama.'
+          : 'Nama penilai dan komentar asli tidak dikirim.'}{' '}
+        Jawaban tersimpan di riwayat chat Claude Anda. Izin bisa diubah di Akun Saya.
       </p>
       {error && <p className="text-xs text-danger-ink">{error}</p>}
-      <div className="flex gap-2">
-        <Button variant="ghost" className="flex-1" disabled={busy} onClick={() => decide(false)}>Tolak</Button>
-        <Button className="flex-1" disabled={busy} onClick={() => decide(true)}>{busy ? 'Memproses…' : 'Izinkan'}</Button>
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" className="w-32" disabled={busy} onClick={() => decide(false)}>Tolak</Button>
+        <Button className="w-32" disabled={busy} onClick={() => decide(true)}>{busy ? 'Memproses…' : 'Izinkan'}</Button>
       </div>
     </div>
   );

@@ -47,9 +47,11 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
     return <Shell title="Permintaan Tidak Berlaku"><Text>{EXPIRED}</Text></Shell>;
   }
   return (
-    <Shell title="Hubungkan Claude?">
-      <Text>Anda login sebagai <strong className="text-ink">{who.actor.name}</strong>.</Text>
-      <SwitchAccount back={back} label="Bukan Anda? Ganti akun" />
+    <Shell title="Hubungkan Claude?" wide>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="text-[13px] text-ink-soft">Login sebagai <strong className="text-ink">{who.actor.name}</strong></p>
+        <SwitchAccount back={back} label="Bukan Anda? Ganti akun" />
+      </div>
       <ConsentForm authorizationId={authorizationId} reach={claudeReach(who.actor)} />
     </Shell>
   );
@@ -60,7 +62,7 @@ const EXPIRED = 'Permintaan koneksi ini tidak dikenal atau sudah kedaluwarsa. Tu
 /** Keluar dari website lalu login lagi, kembali ke persetujuan yang sama (POST /auth/signout, `next` lewat safeNext). */
 function SwitchAccount({ back, label, primary = false }: { back: string; label: string; primary?: boolean }) {
   return (
-    <form action="/auth/signout" method="post" className={primary ? '' : '-mt-2 mb-3'}>
+    <form action="/auth/signout" method="post">
       <input type="hidden" name="next" value={back} />
       <button type="submit" className={primary
         ? 'w-full min-h-9 rounded-control bg-brand px-4 text-[13px] font-semibold text-white hover:bg-brand-ink'
@@ -73,12 +75,20 @@ function Text({ children }: { children: React.ReactNode }) {
   return <p className="text-[13px] text-ink-soft mb-3">{children}</p>;
 }
 
-function Shell({ title, children }: { title: string; children: React.ReactNode }) {
+/** `wide` = halaman persetujuan: kartu lebar, logo & judul sebaris agar isi izin tidak memanjang ke bawah (pemilik 2026-12-29). */
+function Shell({ title, wide = false, children }: { title: string; wide?: boolean; children: React.ReactNode }) {
   return (
     <main className={`${INFARM_PAGE} min-h-[100dvh] flex items-center justify-center p-4 sm:p-6`}>
-      <div className="w-full max-w-sm bg-surface border border-line rounded-card shadow-card p-5 sm:p-6">
-        <div className="flex justify-center mb-4"><BrandLogo className="w-12 h-12" /></div>
-        <h1 className="text-[22px] leading-tight font-bold text-ink text-center mb-4">{title}</h1>
+      <div className={`w-full ${wide ? 'max-w-2xl' : 'max-w-sm'} bg-surface border border-line rounded-card shadow-card p-5 sm:p-6`}>
+        {wide ? (
+          <div className="mb-3 flex items-center gap-3">
+            <BrandLogo className="w-9 h-9 shrink-0" />
+            <h1 className="text-[22px] leading-tight font-bold text-ink">{title}</h1>
+          </div>
+        ) : <>
+          <div className="flex justify-center mb-4"><BrandLogo className="w-12 h-12" /></div>
+          <h1 className="text-[22px] leading-tight font-bold text-ink text-center mb-4">{title}</h1>
+        </>}
         {children}
       </div>
     </main>

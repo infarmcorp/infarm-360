@@ -747,7 +747,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). Sudah di staging; **production sebelum Google diaktifkan** |
 | 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). Staging & production sudah (2026-12-26) |
 | 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
-| 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging; production sebelum fiturnya dirilis** |
+| 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging sudah (2026-12-29); production sebelum fiturnya dirilis** |
 
 ---
 

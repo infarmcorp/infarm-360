@@ -598,7 +598,8 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
     otomatis); Rencana → `rencana_pegawai` semua pegawai.
   - Belum ada alat: Mode Admin HRD di luar yang di atas (belum diputuskan pemilik), pemegang grant halaman, catatan sesi 1-on-1.
 - **Komentar mentah lewat Claude hanya HRD bagian Laporan** (pemilik 2026-12-22): server tidak bisa membedakan akun Claude pribadi dari akun
-  kantor, jadi aturannya per peran. SPV, koordinator, Manager, Direksi, dan HRD posisi tanpa bagian Laporan mendapat skor + ringkasan HRD saja (website
+  kantor, jadi aturannya per peran. SPV, koordinator, Manager, Direksi, dan HRD posisi tanpa bagian Laporan mendapat skor + ringkasan HRD + `rating_per_indikator`
+  (`indicatorRatings`, rerata tanpa Self; `null` bila penilai < `MIN_RATERS_PER_INDICATOR` = 3 agar penilai tak mudah ditebak; pemilik 2026-12-29) saja (website
   tetap seperti biasa). HRD bagian Laporan mendapat komentar anonim (tersamar, L3 tetap dibuang).
 - **Nama sebagai argumen:** `findPerson` mencocokkan di dalam daftar yang boleh dilihat; di luar lingkup = pesan yang sama dengan nama yang tidak ada.
 - **Tulisan orang lain** (audit MCP 2026-12-22): alat yang membawa komentar, esai, ringkasan, rencana, atau catatan orang lain

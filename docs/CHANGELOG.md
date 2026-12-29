@@ -18,6 +18,9 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   Pertanyaan "berapa laporan hari ini" tidak bisa dijawab, karena waktu kirim sengaja tidak disimpan.
 - **Direksi** kini bisa bertanya laporan pegawai mana pun (seperti Tinjauan Hasil Akhir), Dashboard Organisasi, dan status laporan
   seluruh perusahaan. Atasan dan Direksi mendapat skor dan ringkasan HRD, tanpa komentar asli.
+- Agar atasan tetap bisa bertanya "kenapa ringkasan HRD-nya begini?", Claude kini menerima rerata rating per indikator (angka saja,
+  tanpa penilaian diri). Indikator yang dinilai kurang dari 3 orang tidak diberi angka agar penilainya tidak mudah ditebak. Komentar
+  aslinya tetap hanya bisa dibaca di website.
 - Semua pegawai bisa bertanya status laporannya di periode aktif (tanpa angka) dan status laporan pelanggaran yang pernah dikirimnya.
 - Rencana berikutnya: menyambung lewat satu website induk untuk semua aplikasi Infarm. Alat untuk HRD Admin belum diputuskan.
 

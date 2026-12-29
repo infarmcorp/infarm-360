@@ -164,6 +164,16 @@ describe('Direksi', () => {
     for (const s of ['KOMENTAR-MENTAH', 'ESAI-MENTAH', 'NAMA-PENILAI']) expect(res.content[0].text).not.toContain(s);
     expect(res.content[0].text).toContain('RINGKASAN-HRD');
   });
+  it('rerata rating per indikator: angka saja; penilai < 3 disembunyikan', async () => {
+    const ind = (text: string, ratings: number[]) => ({ num: 1, text, ratings, entries: ratings.map((rating) => ({ rating, comment: 'KOMENTAR-MENTAH' })) });
+    direksiLoader.mockResolvedValue({ ...REPORT, byAspect: [{ name: 'Integritas', indicators: [ind('Jujur', [5, 4, 3]), ind('Tepat waktu', [2, 1])] }] });
+    const res = await runTool('laporan_pegawai', { pegawai: 'Eko Luar' });
+    expect(res.content[0].text).not.toContain('KOMENTAR-MENTAH');
+    expect(JSON.parse(res.content[0].text).rating_per_indikator.aspek).toEqual([{ aspek: 'Integritas', indikator: [
+      { indikator: 'Jujur', rerata: 4, jumlah_penilai: 3 },
+      { indikator: 'Tepat waktu', rerata: null, jumlah_penilai: 2, catatan: 'Disembunyikan: penilai kurang dari 3 orang' },
+    ] }]);
+  });
   it('status laporan perusahaan: jumlah per status & per divisi', async () => {
     const a = await answer('status_laporan_perusahaan');
     expect(a.semua.jumlah).toBe(5);

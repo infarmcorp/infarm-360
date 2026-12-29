@@ -6,7 +6,7 @@
  */
 import {
   loadReport, loadTeamReportForCoordinator, loadTeamReportForHrdSpv, loadTeamReportForSpv, loadReportForUpper, loadReportForDireksiReview,
-  withoutNamedFeedback, withoutRaw, type ReportData,
+  withoutNamedFeedback, type ReportData,
 } from '@/lib/report';
 import { deptOrIds, loadOrphanIds } from '@/lib/orphan-team';
 import { direksiReach, managerReach } from '@/lib/team-reach';
@@ -217,15 +217,31 @@ async function reportFor(db: Db, actor: McpActor, id: string, p: Period): Promis
   if (actor.team === 'manager') return loadReportForUpper(actor.id, id, p);
   if (actor.team === 'coordinator') return loadTeamReportForCoordinator(actor.id, id, p);
   if (actor.team === 'direksi') {
-    // Jalur Tinjauan Hasil Akhir (semua pegawai, semua status). Komentar anonim TIDAK lewat Claude (pemilik 2026-12-29): dibuang di server.
-    const rep = await loadReportForDireksiReview(actor.id, id, p);
-    return rep && withoutRaw(rep);
+    // Jalur Tinjauan Hasil Akhir (semua pegawai, semua status). Komentar anonim TIDAK lewat Claude (pemilik 2026-12-29): teksnya dibuang
+    // di employeeReport sesudah rating per indikator dihitung (indicatorRatings).
+    return loadReportForDireksiReview(actor.id, id, p);
   }
   return null;
 }
 
 /** Komentar mentah di koneksi Claude: hanya pemegang izin HRD bagian Laporan (keputusan pemilik 2026-12-22). */
-export const RAW_HRD_ONLY = 'Komentar dan jawaban esai asli tidak dibuka lewat koneksi Claude untuk atasan. Pakai ringkasan HRD di atas; komentar anonimnya bisa dibaca di website lewat link.';
+export const RAW_HRD_ONLY = 'Komentar dan jawaban esai asli tidak dibuka lewat koneksi Claude untuk atasan. Untuk menjelaskan ringkasan HRD, pakai skor aspek dan rating_per_indikator; komentar anonimnya bisa dibaca sendiri di website lewat link.';
+
+/** Indikator dengan penilai lebih sedikit dari ini tidak diberi angka: rerata dari 1–2 orang mudah ditebak penilainya (pemilik 2026-12-29). */
+export const MIN_RATERS_PER_INDICATOR = 3;
+
+/**
+ * Rerata rating per indikator untuk ATASAN lewat Claude (pemilik 2026-12-29): angka saja, tanpa teks komentar, Self tidak ikut
+ * (sudah dibuang di loadReport). Atasan sudah melihat rating ini di website; komentar tetap hanya di website.
+ */
+export function indicatorRatings(rep: Pick<ReportData, 'byAspect'>) {
+  return rep.byAspect.map((a) => ({
+    aspek: a.name,
+    indikator: a.indicators.map((i) => i.ratings.length >= MIN_RATERS_PER_INDICATOR
+      ? { indikator: i.text, rerata: roundScore(i.ratings.reduce((n, r) => n + r, 0) / i.ratings.length), jumlah_penilai: i.ratings.length }
+      : { indikator: i.text, rerata: null, jumlah_penilai: i.ratings.length, catatan: `Disembunyikan: penilai kurang dari ${MIN_RATERS_PER_INDICATOR} orang` }),
+  }));
+}
 
 /** Satu laporan. Tim: hanya sesudah HRD merilis, tanpa komentar mentah; HRD bagian Laporan: semua status, komentar anonim. */
 export async function employeeReport(db: Db, actor: McpActor, who: string, text: string | undefined, origin: string, note: NoteSubject = () => {}) {
@@ -243,7 +259,13 @@ export async function employeeReport(db: Db, actor: McpActor, who: string, text:
     ...(await reportAnswer(db, emp.id, p, notes ? rep : { ...rep, pdfNotes: {} })),
   };
   const link = `${origin}/laporan/${emp.id}?period=${p.id}`;
-  if (!hrd) return { ...base, komentar_anonim: RAW_HRD_ONLY, link };
+  if (!hrd) {
+    return {
+      ...base,
+      ...(rep.byAspect.length ? { rating_per_indikator: { skala: '1–5, tanpa penilaian diri', aspek: indicatorRatings(rep) } } : {}),
+      komentar_anonim: RAW_HRD_ONLY, link,
+    };
+  }
   // Semua nama pegawai yang dikenal disamarkan di tulisan penilai (audit MCP temuan 4), termasuk penilai eksternal.
   const mask = nameMasker(await loadPeople(db), emp);
   return {

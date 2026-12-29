@@ -182,7 +182,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   jangkauan `direksiReach` + Tinjauan Hasil Akhir + Dashboard Organisasi; pemegang izin HRD + bagian HRD-nya), dihitung ulang tiap panggilan (`reachOf`, `lib/mcp/access.ts`). Identitas **hanya** dari token; nama pegawai
   boleh menjadi argumen, tetapi hanya dicocokkan di dalam daftar yang boleh dilihat pemanggil (`findPerson`), dan detail laporan tim
   wajib lewat loader `lib/report.ts`. **Komentar/esai mentah lewat Claude hanya untuk HRD bagian Laporan** (anonim, tersamar; pemilik 2026-12-22 —
-  akun Claude pribadi tak bisa dibedakan, jadi SPV/koordinator/Manager/Direksi/HRD tanpa bagian Laporan mendapat skor + ringkasan HRD saja); **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
+  akun Claude pribadi tak bisa dibedakan, jadi SPV/koordinator/Manager/Direksi/HRD tanpa bagian Laporan mendapat skor + ringkasan HRD + rerata rating per indikator
+  (angka saja, disembunyikan bila penilai < `MIN_RATERS_PER_INDICATOR` = 3; pemilik 2026-12-29)); **L3 tidak pernah**. Alat baru: jawaban = daftar kolom, bukan baris mentah;
   bila membawa tulisan orang lain → `answer(..., { untrusted: true })` + komentar/esai lewat `nameMasker`; gagal baca = galat, bukan jawaban kosong.
   **Claude hanya membaca + memberi saran** (pemilik 2026-12-29): atasan boleh bertanya persetujuan yang menunggu, KPI yang belum diisi,
   kemajuan penilaian tim, dan laporan pelanggaran (`lib/mcp/lead-data.ts`, lingkup = `setSpvAcc`/`assertKpiScope`/`lib/violation-access.ts`, HRD

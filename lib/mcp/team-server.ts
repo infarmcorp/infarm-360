@@ -79,8 +79,8 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
       description: actor.hrd.includes('laporan')
         ? 'Laporan lengkap satu pegawai: skor, KPI per bulan, aspek 360°, ringkasan HRD, serta komentar dan jawaban esai anonim. Semua pegawai dan semua kuartal.'
         : actor.team === 'direksi'
-          ? 'Laporan satu pegawai mana pun: skor, KPI per bulan, aspek 360°, dan ringkasan HRD (tanpa komentar asli), semua status termasuk Draf, seperti Tinjauan Hasil Akhir.'
-          : 'Laporan satu pegawai: skor, KPI per bulan, aspek 360°, dan ringkasan HRD (tanpa komentar asli). Hanya pegawai dalam lingkup pengguna, setelah laporannya dirilis HRD.',
+          ? 'Laporan satu pegawai mana pun: skor, KPI per bulan, aspek 360°, rerata rating per indikator, dan ringkasan HRD (tanpa komentar asli), semua status termasuk Draf, seperti Tinjauan Hasil Akhir.'
+          : 'Laporan satu pegawai: skor, KPI per bulan, aspek 360°, rerata rating per indikator, dan ringkasan HRD (tanpa komentar asli). Hanya pegawai dalam lingkup pengguna, setelah laporannya dirilis HRD.',
       inputSchema: { pegawai, kuartal }, annotations: READ_ONLY,
     }, (a) => answer('laporan_pegawai', async (note) => {
       const r = await employeeReport(db, actor, a.pegawai, a.kuartal, origin, note);

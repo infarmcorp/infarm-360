@@ -42,7 +42,8 @@ Appraisal — Docs" (panduan per peran 2A–2G, Bab 1–11, Peta Aplikasi). Tiap
 susunan Notion — jangan salin PANDUAN.md mentah) dan tambah entri di database **Daily Report** (di bawah "Catatan Teknis
 (internal)"). Bila tampilan berubah, tandai gambar layar yang usang di entri Daily Report (diambil ulang terpisah). Panduan
 pegawai/SPV/koordinator menyebut laporan pelanggaran sesuai teks pop-up yang sedang dirilis (sejak 0074: atasan rekan yang dilaporkan + Direksi).
-Kartu **Panduan Saya** di Akun Saya menautkan halaman Notion per peran (`lib/panduan.ts`, `guidesFor` dari izin terkini,
+Kartu **Panduan Saya** di Akun Saya menautkan **satu video Drive** untuk semua peran (`GUIDE_VIDEO`, pemilik 2026-12-29, sementara);
+pemetaan halaman Notion per peran disimpan tetapi tidak tampil (`lib/panduan.ts`, `guidesFor` dari izin terkini,
 diuji `tests/panduan.test.ts`) — bila halaman Notion dipindah/diganti, perbarui URL-nya di sana. Hanya 2A–2F yang
 di-publish ke web (Bab 1–8 & halaman induk sengaja tertutup, pemilik 2026-11-12), jadi isi 2A–2F **tidak boleh merujuk
 halaman lain** ("lihat Bab 5", "sama dengan Panduan Pegawai") — tulis ulang informasinya di halaman itu.

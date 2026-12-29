@@ -8,6 +8,11 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-29 — Panduan Saya menjadi video
+- Kartu **Panduan Saya** di Akun Saya kini membuka satu video panduan untuk semua peran, menggantikan link panduan Notion per peran
+  (permintaan pemilik). Sementara: bisa dibagi per peran lagi bila videonya sudah ada.
+- Halaman panduan di Notion tidak dihapus, hanya tidak lagi ditautkan dari aplikasi.
+
 ### 2026-12-29 — Koneksi Claude untuk semua pegawai dan atasan (di `dev`, belum dirilis)
 - **Semua pegawai aktif otomatis boleh menyambungkan Claude**, tanpa diberi akses satu per satu (keputusan pemilik: memberi akses
   per orang menambah pekerjaan HRD). HRD penuh tetap bisa memblokir orang tertentu di Manajemen Akses, dan saklar darurat tetap ada.

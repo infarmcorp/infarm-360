@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDES, guidesFor } from '@/lib/panduan';
+import { GUIDES, GUIDE_VIDEO, guidesFor } from '@/lib/panduan';
 
 describe('guidesFor — panduan di Akun Saya mengikuti izin terkini', () => {
   it('pegawai biasa → 2A', () => {
@@ -53,6 +53,10 @@ describe('guidesFor — panduan di Akun Saya mengikuti izin terkini', () => {
 
   it('data pegawai tak terbaca → 2A (aman)', () => {
     expect(guidesFor(null, false)).toEqual(['2A']);
+  });
+
+  it('video panduan = berkas Google Drive', () => {
+    expect(GUIDE_VIDEO.url).toMatch(/^https:\/\/drive\.google\.com\/file\/d\/[\w-]+\/view/);
   });
 
   it('semua tautan = halaman Notion', () => {

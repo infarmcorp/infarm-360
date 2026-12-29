@@ -8,6 +8,11 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-29 — Panduan Saya menjadi video
+- Kartu **Panduan Saya** di Akun Saya kini membuka satu video panduan untuk semua peran, menggantikan link panduan Notion per peran
+  (permintaan pemilik). Sementara: bisa dibagi per peran lagi bila videonya sudah ada.
+- Halaman panduan di Notion tidak dihapus, hanya tidak lagi ditautkan dari aplikasi.
+
 ### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (aktif setelah kodenya dipasang)
 - Pegawai yang memakai Infarm Task Manager akan melihat pengingat **Dari Infarm 360** di halaman Tugas saya di sana, juga di kalendernya:
   kemajuan (mis. 1 dari 7 selesai) dan deadline-nya. Angkanya berubah dalam hitungan detik setiap ada penilaian terkirim dan setiap HRD

@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { columnMissing } from '@/lib/ai/settings';
 import { canCoordinate, canSection, type ActorRow } from '@/lib/auth/roles';
-import { canWriteRole } from './config';
+import { canWriteRole, inPilot } from './config';
 
 /** Bagian HRD yang punya alat di koneksi Claude. */
 const HRD_PARTS = ['laporan', 'progress', 'dashboard', 'pengembangan', 'kepatuhan', 'pegawai', 'struktur', 'pemetaan'] as const;
@@ -14,7 +14,7 @@ export type TeamKind = 'spv' | 'hrd' | 'manager' | 'coordinator' | 'direksi';
 export type McpActor = {
   id: string; name: string; dept: string; role: string; row: ActorRow; canWrite: boolean; team: TeamKind | null; hrd: HrdPart[];
 };
-export type McpEligibility = { ok: true; actor: McpActor } | { ok: false; reason: 'inactive' | 'blocked' | 'error' };
+export type McpEligibility = { ok: true; actor: McpActor } | { ok: false; reason: 'inactive' | 'blocked' | 'pilot' | 'error' };
 
 const teamKind = (m: ActorRow): TeamKind | null =>
   (m.role === 'spv' || m.role === 'hrd' || m.role === 'manager' || m.role === 'direksi'
@@ -32,13 +32,15 @@ export const reachOf = (m: ActorRow): Pick<McpActor, 'team' | 'hrd'> => ({ team:
 export async function mcpEligibility(userId: string): Promise<McpEligibility> {
   const admin = createAdminClient();
   const [emp, access] = await Promise.all([
-    admin.from('employees').select('name, dept, role, is_active, is_external, is_hrd_admin, is_coordinator, hrd_sections').eq('id', userId).maybeSingle(),
+    admin.from('employees').select('name, emp_code, dept, role, is_active, is_external, is_hrd_admin, is_coordinator, hrd_sections').eq('id', userId).maybeSingle(),
     admin.from('mcp_access').select('*').eq('employee_id', userId).maybeSingle(),
   ]);
   if (emp.error || access.error) return { ok: false, reason: 'error' };
   const e = emp.data;
   if (e?.is_active !== true || e.is_external === true) return { ok: false, reason: 'inactive' };
   if (access.data?.blocked_at) return { ok: false, reason: 'blocked' };
+  // Uji coba di production (MCP_PILOT): selain peserta ditolak di halaman persetujuan DAN di setiap panggilan alat.
+  if (!inPilot(e.emp_code)) return { ok: false, reason: 'pilot' };
   const row: ActorRow = { role: e.role, is_hrd_admin: e.is_hrd_admin, is_coordinator: e.is_coordinator, hrd_sections: e.hrd_sections };
   return {
     ok: true,

@@ -17,7 +17,8 @@ export type ClaudeAccessRow = {
   id: string; name: string; dept: string; role: string; canWrite: boolean; blocked: boolean; reach: string; lastUsed: string | null; calls: number;
 };
 /** `ready` = tabel 0068 sudah ada. `switchOn` null = saklar darurat (0071) belum ada. */
-export type ClaudeAccessData = { ready: boolean; rows: ClaudeAccessRow[]; switchOn: boolean | null; opened: ClaudeOpened[] };
+/** `pilot` = nama peserta uji coba di production (null = tanpa pembatas). */
+export type ClaudeAccessData = { ready: boolean; rows: ClaudeAccessRow[]; switchOn: boolean | null; opened: ClaudeOpened[]; pilot: string[] | null };
 
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set);
@@ -97,6 +98,12 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
           langsung ikut tertutup. Pertanyaan dan jawabannya tidak dicatat.
         </p>
       </div>
+      {data.pilot && (
+        <Note tone="warn">
+          Uji coba terbatas: {data.pilot.length ? <>hanya <b>{data.pilot.join(', ')}</b> yang bisa menyambungkan Claude</> : 'belum ada peserta'}. Pegawai lain ditolak
+          walau tampil di daftar di bawah. Menambah peserta atau membuka untuk semua pegawai: hubungi admin aplikasi.
+        </Note>
+      )}
       <ClaudeSwitch on={data.switchOn} />
       {msg && <p className={`text-xs ${msg.ok ? 'text-brand-ink' : 'text-danger-ink'}`}>{msg.text}</p>}
 

@@ -6,7 +6,7 @@ import { AksesClient, type AksesEmployee } from './akses-client';
 import { type AksesLogRow } from './akses-log';
 import { type ClaudeAccessData } from './claude-access';
 import { reachOf } from '@/lib/mcp/access';
-import { mcpEnabled } from '@/lib/mcp/config';
+import { mcpEnabled, mcpPilot } from '@/lib/mcp/config';
 import { tableMissing } from '@/lib/report-folder';
 import { fetchAllPaged } from '@/lib/supabase/paginate';
 import { CARD, PageTitle } from '@/components/infarm-ui';
@@ -127,7 +127,7 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
   try {
     const [access, people, usage, sw, opened] = await Promise.all([
       fetchAllPaged((from, to) => admin.from('mcp_access').select('*').order('employee_id').range(from, to)),
-      fetchAllPaged((from, to) => admin.from('employees').select('id, name, dept, role, is_active, is_hrd_admin, is_coordinator, hrd_sections').eq('is_external', false).order('name').order('id').range(from, to)),
+      fetchAllPaged((from, to) => admin.from('employees').select('id, emp_code, name, dept, role, is_active, is_hrd_admin, is_coordinator, hrd_sections').eq('is_external', false).order('name').order('id').range(from, to)),
       fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, created_at').order('id').range(from, to)),
       admin.from('mcp_settings').select('enabled').eq('id', 1).maybeSingle(),
       fetchAllPaged((from, to) => admin.from('mcp_usage').select('employee_id, subject_id, tool, ok, created_at').not('subject_id', 'is', null)
@@ -138,8 +138,10 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
     const use = new Map<string, { calls: number; last: string }>();
     for (const u of usage) use.set(u.employee_id, { calls: (use.get(u.employee_id)?.calls ?? 0) + 1, last: u.created_at });
     const pick = new Map(access.map((a) => [a.employee_id, a]));
+    const pilot = mcpPilot();
     return {
       ready: true,
+      pilot: pilot === 'all' ? null : pilot.map((code) => people.find((p) => p.emp_code?.toUpperCase() === code)?.name ?? code),
       switchOn: sw.error ? null : sw.data?.enabled !== false,
       opened: opened.map((u) => ({
         at: u.created_at, by: nameOf.get(u.employee_id) ?? '—', tool: u.tool, subject: nameOf.get(u.subject_id ?? '') ?? '—', ok: u.ok,
@@ -152,7 +154,7 @@ async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Pr
       })).sort((a, b) => (b.lastUsed ?? '').localeCompare(a.lastUsed ?? '') || a.name.localeCompare(b.name)),
     };
   } catch {
-    return { ready: false, rows: [], switchOn: null, opened: [] };
+    return { ready: false, rows: [], switchOn: null, opened: [], pilot: null };
   }
 }
 

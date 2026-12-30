@@ -4,7 +4,7 @@ import { BrandLogo } from '@/components/brand-logo';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { mcpEligibility } from '@/lib/mcp/access';
 import { claudeReach } from '@/components/claude-permissions';
-import { mcpEnabled } from '@/lib/mcp/config';
+import { mcpEnabled, PILOT_MESSAGE } from '@/lib/mcp/config';
 import { isFreshLogin } from '@/lib/mcp/fresh-login';
 import { ConsentForm } from './consent-form';
 
@@ -36,7 +36,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (!who.ok) {
     return (
       <Shell title="Koneksi Tidak Tersedia">
-        <Text>{who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan HRD. Hubungi HRD bila perlu dibuka kembali.' : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
+        <Text>{who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan HRD. Hubungi HRD bila perlu dibuka kembali.' : who.reason === 'pilot' ? `${PILOT_MESSAGE}.` : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
       </Shell>
     );
   }

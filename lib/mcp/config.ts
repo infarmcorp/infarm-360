@@ -1,8 +1,10 @@
 /**
- * Koneksi Claude (MCP), HANYA dev/staging.
+ * Koneksi Claude (MCP).
  *
- * GERBANG (gagal tertutup, pola sama dengan `aiSummaryEnabled`): MCP_ENABLED harus 'true', client terisi,
- * bukan VERCEL_ENV production, dan bukan database production. Mati = semua route MCP menjawab 404.
+ * GERBANG (gagal tertutup): MCP_ENABLED harus 'true' dan client terisi. Di PRODUCTION (VERCEL_ENV production atau database
+ * production) juga wajib MCP_PILOT terisi (pemilik 2026-12-30, uji coba di website live): daftar kode pegawai yang boleh, atau
+ * "semua" yang ditulis sengaja. MCP_PILOT kosong di production = mati, jadi lupa mengisi tidak membuka konektor untuk semua orang.
+ * Di dev/staging MCP_PILOT diabaikan. Mati = semua route MCP menjawab 404.
  *
  * SATU KONEKTOR untuk semua peran (pemilik 2026-12-21): alat yang tersedia mengikuti hak akses orangnya di website.
  */
@@ -17,11 +19,38 @@ export function mcpClientIds(env: Env = process.env): string[] {
   return (env.MCP_CLIENT_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
+/** Berjalan di production: Vercel production ATAU tersambung ke database production. Alamat database kosong = dianggap production. */
+export function mcpIsProduction(env: Env = process.env): boolean {
+  const url = env.NEXT_PUBLIC_SUPABASE_URL ?? '';
+  return env.VERCEL_ENV === 'production' || !url || url.includes(PROD_SUPABASE_REF);
+}
+
+/** Kata untuk membuka ke semua pegawai aktif — harus ditulis persis, agar tak terbuka tanpa sengaja. */
+export const PILOT_ALL = 'semua';
+
+/**
+ * Peserta uji coba: 'all' = tanpa pembatas (dev/staging, atau production dengan MCP_PILOT=semua); daftar kode pegawai (huruf besar);
+ * daftar kosong = tak seorang pun (production tanpa MCP_PILOT). "semua" yang bercampur kode lain dianggap kode biasa (bukan semua).
+ */
+export function mcpPilot(env: Env = process.env): 'all' | string[] {
+  if (!mcpIsProduction(env)) return 'all';
+  const raw = (env.MCP_PILOT ?? '').trim();
+  if (raw.toLowerCase() === PILOT_ALL) return 'all';
+  return raw.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+}
+
+/** Pesan untuk pegawai di luar daftar uji coba (tanpa titik; pemanggil menambah tanda baca). */
+export const PILOT_MESSAGE = 'Koneksi Claude sedang uji coba terbatas dan belum dibuka untuk akun ini';
+
+export const inPilot = (empCode: string | null | undefined, env: Env = process.env): boolean => {
+  const p = mcpPilot(env);
+  return p === 'all' || (!!empCode && p.includes(empCode.trim().toUpperCase()));
+};
+
 export function mcpEnabled(env: Env = process.env): boolean {
   if (env.MCP_ENABLED !== 'true' || mcpClientIds(env).length === 0) return false;
-  if (env.VERCEL_ENV === 'production') return false;
-  const url = env.NEXT_PUBLIC_SUPABASE_URL ?? '';
-  return !!url && !url.includes(PROD_SUPABASE_REF);
+  const pilot = mcpPilot(env);
+  return pilot === 'all' || pilot.length > 0;
 }
 
 /** Alamat balik Claude. Kode login tak pernah dikirim ke alamat lain. */

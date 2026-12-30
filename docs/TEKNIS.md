@@ -121,7 +121,8 @@ Semua di Vercel Dashboard (jangan commit). Hanya `NEXT_PUBLIC_*` yang boleh samp
 | `BACKUP_PASSPHRASE` | secret GitHub | kata sandi enkripsi backup harian (§8.2) |
 | `ALLOW_PROD`, `VU`, dll. | skrip uji beban | lihat §7.5 |
 | `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` | server, **Preview saja, khusus branch `fitur/ringkas-ai`** | "Ringkas otomatis" + halaman Pengaturan AI. Fitur ini dipisah dari `dev` (2026-12-30) dan kodenya hanya ada di branch itu; di `dev` kedua kunci tidak dibaca. Yang tetap di `dev`: `lib/ai/summary-prompt.ts` & `lib/ai/settings.ts` (aturan penulisan, penyusun bahan, penyamar nama) karena dipakai Koneksi Claude. Jangan set di scope Production |
-| `MCP_ENABLED`, `MCP_CLIENT_IDS` | server, **Preview/Development saja** | Koneksi Claude (§5.7). Client ID dipisah koma, dari `scripts/mcp-staging.ts daftar`. Mati sendiri di production |
+| `MCP_ENABLED`, `MCP_CLIENT_IDS` | server | Koneksi Claude (§5.7). Client ID dipisah koma, dari `scripts/mcp-staging.ts daftar` (staging) atau `scripts/mcp-production.ts daftar` (production) |
+| `MCP_PILOT` | server, **wajib di Production** | Peserta uji coba Koneksi Claude: kode pegawai dipisah koma, atau `semua`. Kosong di production = konektor mati. Diabaikan di Preview/Development |
 | `VIOLATION_REPORTER_SECRET` | server (Preview/staging **dan** Production, nilai berbeda per lingkungan boleh) | kunci rahasia penanda pelapor Laporkan Pelanggaran (§5.4, 0062), ≥ 32 karakter acak (mis. `openssl rand -hex 32`). **Jangan pernah diganti** setelah dipakai — laporan lama hilang dari Laporan Saya pelapornya. Kosong → laporan terkirim tanpa penanda, Laporan Saya "belum aktif" |
 
 ---
@@ -566,10 +567,12 @@ Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
 - Tidak menyentuh skor, `final_reports`, kunci laporan Final. Diuji `tests/dev-plan.test.ts`, `tests/dev-plan-actions.test.ts`,
   `tests/ekspor-dev-plans.test.ts`.
 
-### 5.7 Koneksi Claude / MCP (dev/staging saja)
+### 5.7 Koneksi Claude / MCP
 Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-protected-resource` → OAuth Server Supabase →
 `/oauth/consent` (login aplikasi, Izinkan/Tolak) → token → alat. Rencana lengkap: Notion "Rencana Koneksi Claude (MCP)".
-- **Gerbang** `mcpEnabled` (`lib/mcp/config.ts`): `MCP_ENABLED` + `MCP_CLIENT_IDS`, bukan production. Mati = 404.
+- **Gerbang** `mcpEnabled` (`lib/mcp/config.ts`): `MCP_ENABLED` + `MCP_CLIENT_IDS`; di production (`mcpIsProduction`: Vercel production atau database
+  production) juga `MCP_PILOT` tidak kosong. Mati = 404. Peserta (`inPilot`) dicek di `mcpEligibility`, jadi selain peserta ditolak di halaman
+  persetujuan dan di setiap panggilan alat (pesan "uji coba terbatas"); kartu Akun Saya tidak tampil; Manajemen Akses menampilkan nama pesertanya.
 - **`authenticateMcp`**: tanda tangan JWT → `client_id` dikenal → `getUser(token)` (menangkap akses diputus) → pegawai aktif, bukan eksternal, **tidak diblokir**
   (`mcpEligibility`; halaman persetujuan memakai cek yang sama). Sejak 2026-12-29 (pemilik) semua pegawai aktif internal boleh tanpa diberi akses:
   tidak ada baris `mcp_access` = boleh, hanya baca. Baris ada untuk izin Tulis dan blokir (`blocked_at`/`blocked_by`, 0076; blokir mematikan izin Tulis).
@@ -675,6 +678,12 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   (5) `npx tsx scripts/mcp-staging.ts daftar`, isi env di Vercel scope Preview, redeploy; (6) di Claude: konektor custom
   `<alamat Preview>/api/mcp` + client ID. Preview harus bisa dibuka tanpa login Vercel (Deployment Protection), karena server
   Claude yang menghubunginya.
+- **Aktivasi di production (uji coba, pemilik 2026-12-30), urutannya penting:** (1) `scripts/mcp-production-cek.sql` bagian A — tabel ber-RLS mati
+  harus kosong; (2) jalankan 0067, lalu 0068–0072 dan 0076; bagian B harus OK semua; (3) PR `dev` → `main` (konektor tetap mati: `MCP_PILOT`
+  belum diisi); (4) Authentication → OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati — **Site URL jangan diubah**;
+  (5) `npx tsx scripts/mcp-production.ts cek --env <file> --ya` harus Semua LULUS (akun & client uji dihapus sendiri); (6) `... daftar --env <file>`,
+  isi `MCP_ENABLED`, `MCP_CLIENT_IDS`, `MCP_PILOT` di Vercel scope Production, redeploy; (7) konektor custom `<domain>/api/mcp` + client ID.
+  Mematikan: saklar darurat (langsung) → hapus `MCP_ENABLED` + redeploy → matikan OAuth Server.
 
 ---
 

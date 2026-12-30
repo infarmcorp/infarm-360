@@ -145,10 +145,10 @@ export async function kpiMissing(db: Db, actor: McpActor) {
   return {
     periode: ap.label, jumlah_pegawai_kpi_anda: ids.length,
     bulan: months.map((ym) => ({
-      bulan: ym, belum_diisi: ids.filter((id) => !filled.has(`${id}|${ym}`)).map((id) => name.get(id) ?? '—').sort((a, b) => a.localeCompare(b, 'id')),
+      bulan: ym, belum_diisi: ids.filter((id) => !filled.has(`${id}|${ym}`)).map((id) => id === actor.id ? `${name.get(id) ?? '—'} (Anda sendiri)` : name.get(id) ?? '—').sort((a, b) => a.localeCompare(b, 'id')),
     })),
     ...(viaCoord.length ? { diisi_koordinator: viaCoord } : {}),
-    catatan: 'KPI diisi sendiri di website, menu Input KPI Anggota. Claude tidak bisa mengisinya. Anggota di diisi_koordinator diisi koordinatornya, bukan Anda.',
+    catatan: 'KPI diisi sendiri di website, menu Input KPI Anggota. Claude tidak bisa mengisinya. Anggota di diisi_koordinator diisi koordinatornya, bukan Anda. Nama bertanda (Anda sendiri) = KPI pemanggil sendiri; sebut "KPI Anda sendiri", bukan pegawai lain yang kebetulan bernama sama.',
   };
 }
 

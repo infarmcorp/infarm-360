@@ -139,7 +139,7 @@ describe('alat atasan hanya membaca', () => {
 
   it('tugas_saya menyertakan KPI yang belum diisi (bulan yang sudah berjalan saja)', async () => {
     const a = await answer('tugas_saya');
-    expect(a.kpi_belum_diisi.bulan).toEqual([{ bulan: '2026-10', belum_diisi: ['Cia Lestari', 'Sari Supervisor'] }]);
+    expect(a.kpi_belum_diisi.bulan).toEqual([{ bulan: '2026-10', belum_diisi: ['Cia Lestari', 'Sari Supervisor (Anda sendiri)'] }]);
     as({ role: 'employee' });
     expect((await answer('tugas_saya')).kpi_belum_diisi).toBeUndefined();
   });

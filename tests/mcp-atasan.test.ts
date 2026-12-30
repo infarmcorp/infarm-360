@@ -173,6 +173,32 @@ describe('alat atasan hanya membaca', () => {
   });
 });
 
+describe('saringan laporan pelanggaran', () => {
+  const v = (id: string, target: string, access: string) => ({ id, period_id: 'p4', target_id: target, category: 'Integritas', aspect_id: null, body: `Isi ${id}`, note: null, incident_date: '2026-12-01', status: 'received', hrd_response: null, access });
+  beforeEach(() => visible.mockResolvedValue({
+    reports: [v('v1', 'k1', 'handle'), v('v2', 'k2', 'view'), v('v3', 'e2', 'handle')],
+    people: new Map([
+      ['k1', { name: '[CONTOH] Rina Kembar', dept: 'Operasional (Contoh)', role: 'employee' }],
+      ['k2', { name: '[CONTOH] Rina Kembar', dept: 'Penjualan (Contoh)', role: 'employee' }],
+      ['e2', { name: 'Budi Santoso', dept: 'Produksi', role: 'spv' }],
+    ]),
+  }));
+  it('terlapor: nama kembar diminta diperjelas, nama + divisi menyaring; di luar daftar = tidak ada', async () => {
+    const kembar = await runTool('laporan_pelanggaran', { terlapor: 'Rina Kembar' });
+    expect(kembar.isError).toBe(true);
+    expect(kembar.content[0].text).toContain('Ada 2 pegawai yang cocok');
+    const a = await answer('laporan_pelanggaran', { terlapor: 'rina operasional' });
+    expect(a.ringkasan.total).toBe(1);
+    expect(a.laporan.map((l: { isi: string }) => l.isi)).toEqual(['Isi v1']);
+    expect((await runTool('laporan_pelanggaran', { terlapor: 'Eko' })).content[0].text).toContain('Tidak ada laporan pelanggaran tentang "Eko"');
+  });
+  it('tanggungan_saja: hanya yang pengguna tindak lanjuti', async () => {
+    const a = await answer('laporan_pelanggaran', { tanggungan_saja: true });
+    expect(a.ringkasan.total).toBe(2);
+    expect(a.laporan.every((l: { peran_anda: string }) => l.peran_anda === 'Anda yang menindaklanjuti')).toBe(true);
+  });
+});
+
 describe('peta waktu', () => {
   it('akun_tersambung membawa periode aktif, laporan Final terbaru, dan rencana yang bisa diisi beserta kuartal pelaksanaannya', async () => {
     tables.periods.push({ id: 'p3', label: 'Q3 2026', has_360: true, status: 'ended', start_date: '2026-07-01', dev_plan_closed_at: null, dev_plan_due: '2027-01-15' });

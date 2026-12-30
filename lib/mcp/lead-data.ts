@@ -200,7 +200,9 @@ export const VIOLATION_FILTERS = ['semua', 'belum', 'proses', 'selesai'] as cons
  * Laporan pelanggaran yang boleh dibaca pemanggil (sama dengan halaman Laporan Pelanggaran): atasan = tentang timnya, Direksi
  * = semua. Untuk menjawab jumlah dan memberi saran tindak lanjut; menindaklanjuti tetap di website. Tanpa pelapor & waktu kirim.
  */
-export async function violationsFor(db: Db, actor: McpActor, opts: { kuartal?: string; status?: string; page?: number }, origin: string) {
+export async function violationsFor(
+  db: Db, actor: McpActor, opts: { kuartal?: string; status?: string; terlapor?: string; tanggunganSaja?: boolean; page?: number }, origin: string,
+) {
   // Koneksi Claude tidak punya Mode Admin: HRD dibaca seperti Mode SPV (HRD Mode Admin memang tidak punya akses, 0074).
   if (!violationPageAllowed(actor.row, 'spv')) throw new McpUserError('Laporan pelanggaran hanya bisa dibaca atasan pegawai yang dilaporkan dan Direksi.');
   const admin = db as unknown as Parameters<typeof loadVisibleViolations>[0];
@@ -211,7 +213,24 @@ export async function violationsFor(db: Db, actor: McpActor, opts: { kuartal?: s
   ]);
   const period = opts.kuartal?.trim() ? pickPeriod(periods, opts.kuartal) : null;
   const label = new Map(periods.map((p) => [p.id, p.label])), aspectName = new Map(aspects.map((a) => [a.id, a.name]));
-  const inPeriod = sortViolations(reports.filter((r) => !period || r.period_id === period.id));
+  let inPeriod = sortViolations(reports.filter((r) => (!period || r.period_id === period.id) && (!opts.tanggunganSaja || r.access === 'handle')));
+  // Saring per terlapor (uji staging 2026-12-30: tanpa ini Claude harus membuka semua halaman, boros kuota Claude gratis).
+  // Dicocokkan HANYA di antara terlapor laporan yang boleh dibaca pemanggil.
+  const who = opts.terlapor?.trim().toLowerCase();
+  if (who) {
+    const words = who.split(/\s+/);
+    const hit = [...new Set(inPeriod.map((r) => r.target_id))].filter((id) => {
+      const p = people.get(id); // nama + divisi, agar nama kembar bisa dibedakan ("Rina Kembar Operasional")
+      const own = `${p?.name ?? ''} ${p?.dept ?? ''}`.toLowerCase().replace(/[[\]()]/g, ' ').split(/\s+/);
+      return words.every((w) => own.some((o) => o.startsWith(w)));
+    });
+    if (!hit.length) throw new McpUserError(`Tidak ada laporan pelanggaran tentang "${opts.terlapor}" yang bisa Anda baca${period ? ` di ${period.label}` : ''}.`);
+    if (hit.length > 1) {
+      const names = hit.map((id) => `${people.get(id)?.name ?? '—'} (${people.get(id)?.dept ?? '—'})`);
+      throw new McpUserError(`Ada ${hit.length} pegawai yang cocok: ${names.slice(0, 10).join('; ')}. Tanyakan yang mana, lalu panggil lagi dengan nama beserta divisinya (mis. "${people.get(hit[0])?.name.replace(/^\[[^\]]*\]\s*/, '') ?? ''} ${people.get(hit[0])?.dept ?? ''}").`);
+    }
+    inPeriod = inPeriod.filter((r) => r.target_id === hit[0]);
+  }
   const want = opts.status && opts.status !== 'semua' ? STATUS_FILTER[opts.status] : null;
   const shown = inPeriod.filter((r) => !want || r.status === want);
   const count = (s: ViolationStatus) => inPeriod.filter((r) => r.status === s).length;
@@ -225,7 +244,7 @@ export async function violationsFor(db: Db, actor: McpActor, opts: { kuartal?: s
     };
   }), opts.page);
   return {
-    cakupan: period ? period.label : 'Semua periode',
+    cakupan: [period ? period.label : 'Semua periode', opts.terlapor?.trim() && `terlapor: ${people.get(inPeriod[0]?.target_id)?.name ?? opts.terlapor}`, opts.tanggunganSaja && 'hanya yang Anda tindak lanjuti'].filter(Boolean).join(' · '),
     ringkasan: {
       total: inPeriod.length, belum_ditangani: count('received'), sedang_ditindaklanjuti: count('in_progress'), selesai: count('done'),
       anda_tindaklanjuti_belum_selesai: inPeriod.filter((r) => r.access === 'handle' && r.status !== 'done').length,

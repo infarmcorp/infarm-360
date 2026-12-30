@@ -35,14 +35,16 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
   if (violationPageAllowed(actor.row, 'spv')) {
     server.registerTool('laporan_pelanggaran', {
       title: 'Laporan pelanggaran',
-      description: `${actor.role === 'direksi' ? 'Semua laporan pelanggaran' : 'Laporan pelanggaran tentang pegawai yang pengguna tangani atau baca'}: jumlah per status dan kategori, serta isi tiap laporan (tanpa pelapor). Pakai untuk "berapa yang belum ditindaklanjuti" dan untuk memberi saran tindak lanjut. Menindaklanjuti tetap di website.`,
+      description: `${actor.role === 'direksi' ? 'Semua laporan pelanggaran' : 'Laporan pelanggaran tentang pegawai yang pengguna tangani atau baca'}: jumlah per status dan kategori, serta isi tiap laporan (tanpa pelapor). Saring dengan terlapor, status, kuartal, atau tanggungan_saja daripada membuka semua halaman. Pakai untuk "berapa yang belum ditindaklanjuti" dan untuk memberi saran tindak lanjut. Menindaklanjuti tetap di website.`,
       inputSchema: {
         kuartal: z.string().max(40).optional().describe('Mis. "Q3 2026". Kosongkan untuk semua periode.'),
         status: z.enum(VIOLATION_FILTERS).optional().describe('belum = belum ditangani, proses = sedang ditindaklanjuti, selesai. Kosongkan untuk semua.'),
+        terlapor: z.string().max(80).optional().describe('Nama pegawai yang dilaporkan, bila pengguna menanyakan satu orang. Boleh ditambah divisi untuk nama kembar, mis. "Rina Operasional".'),
+        tanggungan_saja: z.boolean().optional().describe('true = hanya laporan yang pengguna sendiri tindak lanjuti (bukan yang hanya ia baca).'),
         halaman,
       },
       annotations: READ_ONLY,
-    }, (a) => answer('laporan_pelanggaran', () => violationsFor(db, actor, { kuartal: a.kuartal, status: a.status, page: a.halaman }, origin), { untrusted: true }));
+    }, (a) => answer('laporan_pelanggaran', () => violationsFor(db, actor, { kuartal: a.kuartal, status: a.status, terlapor: a.terlapor, tanggunganSaja: a.tanggungan_saja, page: a.halaman }, origin), { untrusted: true }));
   }
 
   if (actor.team === 'direksi') {

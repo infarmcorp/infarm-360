@@ -63,7 +63,7 @@ export function CorrectionButton({
         <div>
           <label className={FIELD_LABEL}>Alasan Koreksi</label>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} disabled={busy} rows={3}
-            placeholder="Mis. 'Beliau bukan atasan saya melainkan rekan sejawat di divisi yang sama.'"
+            placeholder="Mis. 'Saya bukan atasannya, kami rekan di divisi yang sama.'"
             className={FIELD_AREA} />
         </div>
         {err && <p className="text-xs text-danger-ink font-semibold">{err}</p>}

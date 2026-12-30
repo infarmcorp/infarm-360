@@ -34,6 +34,15 @@ describe('arah garis hubungan = posisi penilai terhadap yang dinilai', () => {
     expect(html).toContain('Menilai Budi sebagai bawahannya');
   });
 
+  it('form Ajukan Penilaian & Minta Koreksi memakai pilihan yang sama, tanpa pilihan awal', () => {
+    for (const f of ['request-assessment-form.tsx', 'correction-button.tsx']) {
+      const src = readFileSync(join('app/(app)/penilaian', f), 'utf8');
+      expect(src).toContain('POSITION_OPTION[r]');
+      expect(src).toContain('<option value="">');
+      expect(src).not.toMatch(/(atasan|bawahan) saya/i);
+    }
+  });
+
   it('label terbalik tidak dipakai lagi di layar', () => {
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true })
       .flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []));

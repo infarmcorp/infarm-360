@@ -1,3 +1,4 @@
+import { positionPhrase } from '@/lib/relation-label';
 import { redirect } from 'next/navigation';
 import { Network, Wrench, Map as MapIcon, ArrowRight, Check, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
@@ -164,22 +165,23 @@ async function KoreksiTab({ supabase, periodId }: { supabase: Awaited<ReturnType
 
               {/* Ringkas apa yang diminta, per jenis. */}
               {kind === 'relation' && (
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="bg-danger-tint text-danger-ink font-semibold px-2 py-0.5 rounded-full line-through">{r.old_relation ?? '—'}</span>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-ink-soft">Posisi penilai terhadap yang dinilai:</span>
+                  <span className="bg-danger-tint text-danger-ink font-semibold px-2 py-0.5 rounded-full line-through">{positionPhrase(r.old_relation)}</span>
                   <span className="text-ink-soft">menjadi</span>
-                  <span className="bg-brand-tint text-brand-ink font-semibold px-2 py-0.5 rounded-full">{r.new_relation ?? '—'}</span>
+                  <span className="bg-brand-tint text-brand-ink font-semibold px-2 py-0.5 rounded-full">{positionPhrase(r.new_relation)}</span>
                 </div>
               )}
               {kind === 'remove' && (
                 <p className="text-xs text-ink-soft">
                   Minta <strong>dikeluarkan</strong> dari daftar penilaiannya
-                  {r.old_relation && <> (saat ini <span className="font-semibold">{r.old_relation}</span>)</>}. Bila disetujui, pemetaan dinonaktifkan.
+                  {r.old_relation && <> (saat ini <span className="font-semibold">sebagai {positionPhrase(r.old_relation)}</span>)</>}. Bila disetujui, pemetaan dinonaktifkan.
                 </p>
               )}
               {kind === 'add' && (
                 <p className="text-xs text-ink-soft">
-                  Minta <strong>menilai rekan ini</strong> sebagai{' '}
-                  <span className="bg-brand-tint text-brand-ink font-semibold px-2 py-0.5 rounded-full">{r.new_relation ?? '—'}</span>. Bila disetujui, pemetaan baru dibuat (sifat Opsional).
+                  <strong>{nameById.get(r.assessor_id) ?? 'Penilai'}</strong> akan menilai <strong>{nameById.get(r.target_id) ?? 'rekan ini'}</strong> sebagai{' '}
+                  <span className="bg-brand-tint text-brand-ink font-semibold px-2 py-0.5 rounded-full">{positionPhrase(r.new_relation)}</span>. Bila disetujui, pemetaan baru dibuat (sifat Opsional).
                 </p>
               )}
 

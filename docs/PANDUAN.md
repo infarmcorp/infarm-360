@@ -124,8 +124,8 @@ dan melihat status permohonan Anda).
 - Banner **"Deadline penilaian sudah lewat"** muncul bila deadline lewat dan masih ada penilaian wajib atau
   ajuan yang belum dikirim. Form masih bisa diisi, tetapi tercatat **Terlambat** dan Skor 360° Anda
   dipotong 3 poin (sekali per periode; HRD bisa menyesuaikan).
-- Banner **Garis Hubungan**: hubungan kerja (Atasan/Rekan/Bawahan/dst.) menentukan bobot Skor 360°. Bila
-  keliru, gunakan **Minta Koreksi**.
+- Kolom **Garis Hubungan** = **posisi Anda** terhadap yang dinilai, misalnya **Saya atasannya** atau **Saya bawahannya**.
+  Posisi ini menentukan bobot Skor 360°. Bila keliru, gunakan **Minta Koreksi**.
 - **Masa tinjau pemetaan:** bila HRD sudah mengumumkan daftar tetapi form belum dibuka, daftar tampil
   untuk diperiksa. Tombol **Mulai Nilai** belum ada (tertulis "belum dibuka"). Anda sudah boleh **Ajukan Hapus**,
   **Minta Koreksi**, atau **Ajukan Penilaian**.
@@ -140,7 +140,7 @@ dan melihat status permohonan Anda).
 | Tombol | Fungsi | Kapan muncul | Konfirmasi |
 |---|---|---|---|
 | **Mulai Nilai** / **Lanjutkan** / **Ubah** / **Lihat** | Buka form. Label menyesuaikan status. **Lihat** = baca saja, untuk penilaian terkirim setelah deadline | Tidak muncul di masa tinjau pemetaan | — |
-| **Minta Koreksi** | Ajukan koreksi hubungan kerja (alasan minimal 5 karakter) → **Kirim Pengajuan** | Semua baris. Jadi "Menunggu HRD" bila ada permohonan | Membuka jendela |
+| **Minta Koreksi** | Ajukan koreksi posisi Anda terhadap yang dinilai (alasan minimal 5 karakter) → **Kirim Pengajuan** | Semua baris. Jadi "Menunggu HRD" bila ada permohonan | Membuka jendela |
 | **Ajukan Hapus** | Minta HRD menghapus pasangan ini (mis. tak pernah bekerja sama), alasan minimal 5 karakter. Baris baru hilang setelah HRD setuju | Pasangan dari HRD; satu permohonan aktif per rekan | Membuka jendela |
 | **Hapus** (baris Ad-Hoc lama) | Hapus penilaian Ad-Hoc dari periode sebelum kebijakan baru | Hanya baris Ad-Hoc lama yang belum terkirim | Ya — "Hapus Penilaian Ad-Hoc" |
 
@@ -151,7 +151,8 @@ atau form sedang ditutup HRD.
 Fitur "Hak Penilaian Ad-Hoc Mandiri" (menambah rekan langsung) **sudah tidak ada**. Penggantinya:
 1. Klik **Ajukan Penilaian**.
 2. Pilih rekan (pegawai aktif, bukan Direksi, bukan penilai eksternal, belum ada di daftar Anda).
-3. Pilih hubungan kerja: **Atasan saya / Rekan sejawat / Lintas Divisi / Bawahan saya**.
+3. Pilih hubungan Anda dengan rekan itu: **Saya atasannya / Rekan sejawat (Peer) / Lintas Divisi (Cross) / Saya
+   bawahannya**. Contoh: untuk menilai atasan Anda, pilih **Saya bawahannya**.
 4. Pilih alasan. Pilihan "Lainnya" wajib keterangan minimal 5 karakter.
 5. Kirim. Permohonan menunggu keputusan HRD.
 
@@ -682,7 +683,7 @@ dan dashboard sub-aspek ikut.
 
 ### 5.6 Pemetaan 360°
 - Form **Tambah Relasi** dan daftar pemetaan tampil berdampingan. Pilih **Penilai** dan **Target**
-  (dropdown berpencarian) → **Relasi** (Atasan / Peer / Cross / Bawahan) → **Tambah Relasi**. Bisa juga
+  (dropdown berpencarian) → **Posisi Penilai terhadap yang Dinilai** (Atasan / Peer / Cross / Bawahan) → **Tambah Relasi**. Bisa juga
   **+ Impor dari Excel** (dengan **Unduh template**) atau **Salin dari Periode Sebelumnya**.
 - Relasi **Self tidak tersedia**; baris impor dengan penilai = yang dinilai ditolak. Penilai eksternal dan
   pegawai nonaktif tidak bisa dijadikan target; pegawai nonaktif tidak bisa dipetakan.

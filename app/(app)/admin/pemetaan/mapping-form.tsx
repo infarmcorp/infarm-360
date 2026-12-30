@@ -52,7 +52,7 @@ export function MappingForm({ employees }: { employees: Emp[] }) {
           <SearchableSelect value={targetId} onChange={setTargetId} options={targetOptions} placeholder="— pilih target —" className={inputCls} />
         </div>
         <div>
-          <label className={FIELD_LABEL}>Relasi</label>
+          <label className={FIELD_LABEL}>Posisi Penilai terhadap yang Dinilai</label>
           <select value={relation} onChange={(e) => setRelation(e.target.value as (typeof RELATIONS)[number])}
             className={inputCls}>
             {RELATIONS.map((r) => <option key={r} value={r}>{r === 'Peer' ? 'Rekan (Peer)' : r === 'Cross' ? 'Lintas Divisi (Cross)' : r}</option>)}

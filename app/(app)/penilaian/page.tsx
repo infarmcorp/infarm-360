@@ -15,10 +15,7 @@ import { BTN_GHOST, BTN_PRIMARY } from './penilaian-ui';
 import { RequestAssessmentButton } from './request-assessment-form';
 import { MyRequests, type MyRequest } from './my-requests';
 import { LATE_PENALTY_360, formatWib, isPastDeadline, ajuanPenaltyApplies, progressStatusOf, PROGRESS_STATUS_LABEL, type ProgressStatus } from '@/lib/late';
-
-const REL_LABEL: Record<string, string> = {
-  Atasan: 'Atasan', Peer: 'Rekan (Peer)', Cross: 'Lintas Divisi (Cross)', Self: 'Diri Sendiri', Bawahan: 'Bawahan',
-};
+import { positionShort } from '@/lib/relation-label';
 
 /**
  * Daftar Penilaian Saya (read-only, versi termigrasi Supabase).
@@ -359,8 +356,8 @@ export default async function PenilaianPage({ searchParams }: { searchParams: Pr
       ) : (
         <>
           <Note>
-            Periksa kolom <strong className="text-ink">Garis Hubungan</strong>. Bila relasinya keliru (mis. tertulis Rekan padahal
-            Anda atasannya), klik <strong className="text-ink">“Minta Koreksi”</strong>. Relasi menentukan{' '}
+            Periksa kolom <strong className="text-ink">Garis Hubungan</strong>: isinya posisi Anda terhadap yang dinilai. Bila keliru
+            (mis. tertulis “Saya atasannya” padahal Anda bawahannya), klik <strong className="text-ink">“Minta Koreksi”</strong>. Relasi menentukan{' '}
             <strong className="text-ink">bobot Skor 360°</strong>.
           </Note>
           {/* HP (Decision 03, opsi kartu): satu kartu per rekan — nama, divisi · relasi, status, progres draf,
@@ -371,7 +368,7 @@ export default async function PenilaianPage({ searchParams }: { searchParams: Pr
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[13px] font-bold text-ink leading-tight">{it.name}</p>
-                    <p className="text-xs text-ink-soft mt-0.5">{it.dept} · {REL_LABEL[it.relation] ?? it.relation}</p>
+                    <p className="text-xs text-ink-soft mt-0.5">{it.dept} · {positionShort(it.relation)}</p>
                   </div>
                   <StatusBadge status={it.progress} counted={it.counted} />
                 </div>
@@ -411,7 +408,7 @@ export default async function PenilaianPage({ searchParams }: { searchParams: Pr
                     <span className="font-bold text-ink block truncate" title={it.name}>{it.name}</span>
                     <span className="text-xs text-ink-soft block truncate">{it.dept}</span>
                   </td>
-                  <td className="py-3 px-3 text-ink-soft">{REL_LABEL[it.relation] ?? it.relation}</td>
+                  <td className="py-3 px-3 text-ink-soft">{positionShort(it.relation)}</td>
                   <td className="py-3 px-3">
                     <div className="flex flex-col items-start gap-1">{sifatChips(it)}</div>
                   </td>

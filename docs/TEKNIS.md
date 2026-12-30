@@ -615,6 +615,12 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   `daftar_belum_diringkas` per `PAGE_SIZE` (40) dengan `jumlah_seluruh`/`halaman`/`halaman_berikutnya`; rerata & sebaran tetap dari semua baris.
   `dashboard_organisasi` punya `ringkas` (tanpa daftar pegawai & aspek per divisi). Kuartal bawaan sengaja berbeda (alat "saya" = Final terbaru,
   tim/HRD = periode aktif seperti website); bila kuartal tidak disebut, jawaban membawa `catatan_kuartal` (`withQuarterNote`).
+- **Peta waktu** (`timeMap`, `lib/mcp/data.ts`, pemilik 2026-12-30): `akun_tersambung` membawa `peta_waktu` = periode aktif (bulan KPI berjalan,
+  form/deadline 360°), laporan Final terbaru pemanggil, dan rencana yang bisa diisi (`dari_laporan` → `dijalankan_di`). Petunjuk server: lihat peta
+  waktu sebelum menafsirkan "kuartal ini/lalu"; tanya dengan pilihan konkret hanya bila dua arti memberi jawaban berbeda; selalu sebut nama
+  kuartal. Uji manual di staging (pertanyaan sengaja ambigu): "hasilku kuartal ini gimana?", "rencanaku kuartal ini sudah disetujui?",
+  "KPI bulan lalu siapa yang belum?", "bandingkan kuartal ini dengan kuartal lalu", "tim saya kuartal lalu bagaimana?".
+  Koordinator tiap anggota ikut di `dashboard_tim` (`kelompok_koordinator`), `kpi_belum_diisi.diisi_koordinator`, `disetujui_koordinator`.
 - **Pesan isian salah** (`lib/mcp/messages.ts` `toolErrorText`): galat bawaan SDK/Zod (Inggris) diterjemahkan lewat `createToolError` server;
   pesan Zod yang kita tulis sendiri diteruskan. Naik versi SDK = jalankan tes `mcp-guards`.
 - **Log developer:** galat selain `McpUserError` → `console.error('[mcp] alat gagal', { tool, galat: errorKind(e) })` (ID & email dibuang);

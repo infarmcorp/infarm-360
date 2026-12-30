@@ -12,7 +12,7 @@ import { QUARTER_RULE, withQuarterNote } from './paging';
 import { violationPageAllowed } from '@/lib/violation-access';
 import { kpiMissing } from './lead-data';
 import {
-  compareQuarters, developmentPlan, finalQuarters, myTasks, noFinalReason, pickQuarter, proposePlan, quarterResult, type Db,
+  compareQuarters, developmentPlan, finalQuarters, myTasks, noFinalReason, pickQuarter, proposePlan, quarterResult, timeMap, type Db,
 } from './data';
 
 const TEAM: Record<NonNullable<McpActor['team']>, string> = {
@@ -37,6 +37,7 @@ const instructions = ({ canWrite, team, hrd, role, row }: McpActor) => {
 - Pekerjaan atasan yang menunggu: persetujuan_laporan (laporan yang menunggu persetujuannya), tugas_saya (KPI yang belum diisi per bulan), rencana_pegawai (rencana yang menunggu persetujuannya), kemajuan_penilaian_tim (penilaian 360° anggota), laporan_pelanggaran (laporan yang ia tangani atau baca).` : ''}${violation ? `
 - Laporan pelanggaran: boleh memberi pendapat tentang beratnya kejadian dan cara menindaklanjutinya (mis. klarifikasi, sesi 1-on-1, pembinaan, melibatkan HRD bila serius), dengan menimbang isi laporan apa adanya dan mengingatkan bahwa laporan belum tentu benar sebelum diklarifikasi. Jangan menebak atau mencari tahu siapa pelapornya, jangan menyarankan membalas pelapor, dan jangan menyimpulkan dari waktu kirim (tidak disimpan).` : ''}
 - Bila permintaan belum jelas dan pilihannya mengubah hasil, tanyakan dulu dengan singkat beserta pilihannya, jangan menebak. Bila yang ditanyakan sudah jelas tetapi kuartalnya tidak disebut, pakai kuartal terbaru dan sebutkan kuartalnya.
+- Waktu: "kuartal ini", "kuartal lalu", "sekarang", atau "bulan lalu" bisa merujuk ke kuartal berbeda — periode aktif (KPI dan 360° berjalan, belum Final), laporan Final terbaru, atau rencana pengembangan (dari laporan satu kuartal, dijalankan di kuartal berikutnya). Sebelum menafsirkannya, lihat peta_waktu di akun_tersambung. Bila dua arti memberi jawaban berbeda, tanyakan dengan pilihan konkret, mis. "Maksudnya hasil Q3 2026 yang sudah Final, atau Q4 2026 yang sedang berjalan dan baru berisi KPI?". Bila hanya satu arti yang masuk akal, langsung jawab tanpa bertanya. Di jawaban selalu sebut nama kuartal atau bulan (mis. "Q3 2026", "November 2026"), jangan "kuartal ini".
 - Kuartal bawaan berbeda: alat "saya" memakai kuartal Final terbaru, alat tim dan HRD memakai periode aktif (sama dengan website). Jawaban menyebut catatan_kuartal bila kuartal tidak disebut. Saat membandingkan hasil pengguna dengan tim, panggil kedua alat dengan kuartal yang SAMA dan sebutkan kuartalnya.
 - Daftar pegawai dikirim per halaman. Bila ada halaman_berikutnya, sebutkan bahwa daftarnya belum lengkap; jangan menyimpulkan tentang pegawai yang belum terlihat.
 - Jawab dalam bahasa Indonesia yang mudah dipahami. Pakai angka apa adanya; jangan menghitung ulang skor dan jangan mengarang data yang tidak ada.
@@ -96,9 +97,9 @@ export function createMcpServer(actor: McpActor, origin: string): McpServer {
 
   server.registerTool('akun_tersambung', {
     title: 'Akun yang tersambung',
-    description: 'Nama, divisi, peran, dan akses akun website yang tersambung ke Claude saat ini. Pakai untuk pertanyaan "saya tersambung sebagai siapa?".',
+    description: 'Nama, divisi, peran, dan akses akun website yang tersambung ke Claude saat ini, plus peta_waktu (periode aktif, laporan Final terbaru, rencana pengembangan yang bisa diisi). Pakai untuk "saya tersambung sebagai siapa?" dan sebelum menafsirkan "kuartal ini", "kuartal lalu", atau "bulan lalu".',
     inputSchema: {}, annotations: READ_ONLY,
-  }, () => answer('akun_tersambung', async () => connectedAccount(actor)));
+  }, () => answer('akun_tersambung', async () => ({ ...connectedAccount(actor), peta_waktu: await timeMap(db, actor.id) })));
 
   server.registerTool('daftar_kuartal', {
     title: 'Daftar kuartal saya',

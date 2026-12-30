@@ -313,5 +313,41 @@ async function openPlanDeadlines(db: Db, employeeId: string) {
   if (per.error) throw new Error(per.error.message);
   const row = new Map((per.data ?? []).map((p) => [p.id, p]));
   return quarters.filter((q) => row.has(q.id) && !row.get(q.id)!.dev_plan_closed_at)
-    .map((q) => ({ dari_laporan: q.label, ...planDeadline(row.get(q.id)!.dev_plan_due ?? null) }));
+    .map((q) => ({ dari_laporan: q.label, dijalankan_di: nextQuarterLabel(q.label), ...planDeadline(row.get(q.id)!.dev_plan_due ?? null) }));
+}
+
+const nowYmWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }).slice(0, 7);
+
+/**
+ * PETA WAKTU (pemilik 2026-12-30): "kuartal ini" bisa berarti periode aktif (KPI & 360° berjalan, belum Final), laporan Final
+ * terbaru, atau rencana pengembangan (dari laporan satu kuartal, dijalankan di kuartal berikutnya). Dikumpulkan di satu tempat
+ * agar Claude tahu kapan harus bertanya. Gagal baca = dilempar.
+ */
+export async function timeMap(db: Db, employeeId: string) {
+  const [active, finals, plans] = await Promise.all([
+    db.from('periods').select('id, label, has_360, form_open, assessment_deadline').eq('status', 'active').limit(1).maybeSingle(),
+    finalQuarters(db, employeeId),
+    openPlanDeadlines(db, employeeId),
+  ]);
+  if (active.error) throw new Error(active.error.message);
+  const ap = active.data;
+  let months: string[] = [];
+  if (ap) {
+    const pm = await db.from('period_months').select('ym').eq('period_id', ap.id).order('ym');
+    if (pm.error) throw new Error(pm.error.message);
+    months = (pm.data ?? []).map((m) => m.ym);
+  }
+  const now = nowYmWib();
+  return {
+    bulan_ini: now,
+    periode_aktif: ap ? {
+      kuartal: ap.label,
+      arti: 'Kuartal yang sedang berjalan: KPI diisi tiap bulan' + (ap.has_360 ? ', penilaian 360° berjalan' : '') + '. Hasilnya belum Final.',
+      bulan_kpi_berjalan: months.filter((m) => m <= now),
+      ...(ap.has_360 ? { form_360_terbuka: !!ap.form_open, deadline_360: ap.assessment_deadline ? formatDateTimeWib(ap.assessment_deadline) : null } : {}),
+    } : null,
+    laporan_final_terbaru_saya: finals[0]?.label ?? null,
+    rencana_pengembangan_bisa_diisi: plans,
+    aturan: 'Rencana pengembangan dibuat dari laporan Final satu kuartal dan dijalankan di kuartal berikutnya. Alat "saya" memakai laporan Final terbaru; alat tim memakai periode aktif.',
+  };
 }

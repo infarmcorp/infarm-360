@@ -169,6 +169,22 @@ describe('alat atasan hanya membaca', () => {
   });
 });
 
+describe('peta waktu', () => {
+  it('akun_tersambung membawa periode aktif, laporan Final terbaru, dan rencana yang bisa diisi beserta kuartal pelaksanaannya', async () => {
+    tables.periods.push({ id: 'p3', label: 'Q3 2026', has_360: true, status: 'ended', start_date: '2026-07-01', dev_plan_closed_at: null, dev_plan_due: '2027-01-15' });
+    tables.final_reports.push({ period_id: 'p3', employee_id: 'u1', status: 'finalized', spv_acc: true });
+    const { peta_waktu: w } = await answer('akun_tersambung');
+    expect(w.periode_aktif).toMatchObject({ kuartal: 'Q4 2026', bulan_kpi_berjalan: ['2026-10'], form_360_terbuka: true });
+    expect(w.laporan_final_terbaru_saya).toBe('Q3 2026');
+    expect(w.rencana_pengembangan_bisa_diisi).toEqual([expect.objectContaining({ dari_laporan: 'Q3 2026', dijalankan_di: 'Q4 2026' })]);
+  });
+  it('petunjuk: tanya bila "kuartal ini" bisa dua arti, sebut nama kuartal', () => {
+    const src = readFileSync('lib/mcp/server.ts', 'utf8');
+    expect(src).toContain('lihat peta_waktu di akun_tersambung');
+    expect(src).toContain('jangan "kuartal ini"');
+  });
+});
+
 describe('Direksi', () => {
   beforeEach(() => as({ role: 'direksi', dept: 'BOD' }));
   it('laporan pegawai mana pun lewat jalur Tinjauan Hasil Akhir, tanpa komentar asli maupun nama penilai', async () => {

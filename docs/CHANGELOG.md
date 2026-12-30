@@ -27,6 +27,9 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   tanpa penilaian diri). Indikator yang dinilai kurang dari 3 orang tidak diberi angka agar penilainya tidak mudah ditebak. Komentar
   aslinya tetap hanya bisa dibaca di website.
 - Semua pegawai bisa bertanya status laporannya di periode aktif (tanpa angka) dan status laporan pelanggaran yang pernah dikirimnya.
+- Claude tahu siapa koordinator di tim atasan (hasil uji staging 2026-12-30), dan memegang "peta waktu": kuartal yang sedang berjalan,
+  laporan Final terbaru, dan rencana pengembangan yang bisa diisi beserta kuartal pelaksanaannya. Bila "kuartal ini" bisa berarti dua hal
+  dengan jawaban berbeda, Claude bertanya dulu dengan pilihan; bila tidak, langsung menjawab dan menyebut nama kuartalnya.
 - Rencana berikutnya: menyambung lewat satu website induk untuk semua aplikasi Infarm. Alat untuk HRD Admin belum diputuskan.
 
 ### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (rilis 2026-12-28, tersambung di production)

@@ -1,6 +1,6 @@
 import { createClient as createSupabase } from '@supabase/supabase-js';
 import { mcpEligibility, type McpActor } from './access';
-import { mcpClientIds, PILOT_MESSAGE } from './config';
+import { mcpClientIds } from './config';
 
 export type McpAuth = { ok: true; actor: McpActor } | { ok: false; status: 401 | 403 | 503; error: string };
 
@@ -29,5 +29,5 @@ export async function authenticateMcp(req: Request): Promise<McpAuth> {
   if (who.ok) return who;
   return who.reason === 'error'
     ? { ok: false, status: 503, error: 'Gagal memeriksa akun' }
-    : { ok: false, status: 403, error: who.reason === 'blocked' ? 'Koneksi Claude untuk akun ini dimatikan HRD' : who.reason === 'pilot' ? PILOT_MESSAGE : 'Akun tidak aktif' };
+    : { ok: false, status: 403, error: who.reason === 'blocked' ? 'Koneksi Claude untuk akun ini dimatikan HRD' : 'Akun tidak aktif' };
 }

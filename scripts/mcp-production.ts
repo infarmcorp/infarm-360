@@ -8,11 +8,12 @@
  *
  * <file> = berkas env berisi NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY project tujuan
  * (jangan di-commit). Prasyarat: migrasi 0067–0072 + 0076 dan OAuth Server menyala (Authorization Path /oauth/consent, DCR mati).
+ * Pembatas uji coba = blokir per pegawai (0076): sebelum MCP_ENABLED dinyalakan, jalankan mcp-production-cek.sql bagian C.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
-import { CLAUDE_CALLBACKS, mcpIsProduction } from '../lib/mcp/config';
+import { CLAUDE_CALLBACKS } from '../lib/mcp/config';
 
 const arg = (name: string) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : undefined; };
 const envFile = arg('--env');
@@ -46,7 +47,7 @@ async function daftar() {
   console.log('\nIsi di Vercel (scope Production), lalu redeploy:');
   console.log('MCP_ENABLED=true');
   console.log(`MCP_CLIENT_IDS=${c.client_id}`);
-  console.log('MCP_PILOT=<kode pegawai peserta, dipisah koma>');
+  console.log('\nSEBELUM redeploy: jalankan scripts/mcp-production-cek.sql bagian C (blokir semua kecuali peserta).');
 }
 
 async function cek() {
@@ -107,18 +108,19 @@ async function cek() {
     const pw = await fetch(`${URL_}/auth/v1/user`, { method: 'PUT', headers: H, body: JSON.stringify({ password: password + 'x' }) });
     check('Token DITOLAK mengganti sandi', !pw.ok, String(pw.status));
 
-    // --- Alat MCP lewat handler yang sama dengan build, dengan gerbang production + daftar peserta ---
-    Object.assign(process.env, { MCP_ENABLED: 'true', MCP_CLIENT_IDS: clientId, MCP_PILOT: 'BUKAN-PESERTA' });
+    // --- Alat MCP lewat handler yang sama dengan build; pembatas uji coba = blokir (0076) ---
+    Object.assign(process.env, { MCP_ENABLED: 'true', MCP_CLIENT_IDS: clientId });
     const { POST } = await import('../app/api/mcp/route');
     const call = (token: string) => POST(new Request('http://localhost/api/mcp', {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'daftar_kuartal', arguments: {} } }),
     }));
-    if (mcpIsProduction()) check('Bukan peserta uji coba ditolak (403)', (await call(tok.access_token)).status === 403);
-    else console.log('(lewati: daftar peserta hanya berlaku di production)');
-    process.env.MCP_PILOT = code;
+    const b = await admin.from('mcp_access').upsert({ employee_id: userId, blocked_at: new Date().toISOString(), can_write: false });
+    if (b.error) throw new Error(`Gagal memblokir akun uji: ${b.error.message} — migrasi 0076 sudah dijalankan?`);
+    check('Pegawai yang diblokir ditolak (403)', (await call(tok.access_token)).status === 403);
+    await admin.from('mcp_access').update({ blocked_at: null }).eq('employee_id', userId);
     const r = await call(tok.access_token);
-    check('Peserta uji coba: alat menjawab', r.status === 200, `${r.status} ${(await r.text()).slice(0, 200)} — 503 berarti migrasi 0068/0076 belum dijalankan`);
+    check('Pegawai yang tidak diblokir: alat menjawab', r.status === 200, `${r.status} ${(await r.text()).slice(0, 200)} — 503 berarti migrasi 0068/0076 belum dijalankan`);
     check('Token login website biasa DITOLAK alat MCP', (await call(login.data.session!.access_token)).status === 401);
 
     // --- Putus akses ---

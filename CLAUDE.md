@@ -176,9 +176,9 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   kunci publik terlihat di browser; pakai `(select is_active_user())`. Halaman tanpa login membaca lewat service_role.
   Akun nonaktif dikunci **sebelum** langkah lain di `setEmployeeActive`. Aturan di layar (tombol hilang/terkunci) wajib
   punya penolakan yang sama di Server Action; cek keberadaan baris yang bisa > 1 pakai `.limit(1)` (`maybeSingle` galat = lolos).
-- **Koneksi Claude (MCP)** (`mcpEnabled` gagal tertutup; TEKNIS.md §5.7). **Di production wajib `MCP_PILOT`** (pemilik 2026-12-30, uji coba
-  di website live): daftar kode pegawai peserta, atau `semua` yang ditulis sengaja; kosong = mati. Ditegakkan di `mcpEligibility` (halaman persetujuan
-  + setiap panggilan alat) — jangan dilonggarkan menjadi "kosong = semua". Pagar token diperiksa `scripts/mcp-production.ts cek` sebelum menyalakan: token OAuth = JWT pengguna, jadi
+- **Koneksi Claude (MCP)** (`mcpEnabled` gagal tertutup; TEKNIS.md §5.7). **Production boleh** (pemilik 2026-12-30, uji coba di website live); pembatas
+  uji coba = **blokir** per pegawai (0076): sebelum `MCP_ENABLED` dinyalakan di production, jalankan `scripts/mcp-production-blokir.sql` (blokir semua
+  kecuali peserta) dan `scripts/mcp-production.ts cek` (pagar token) — jangan dibalik urutannya: token OAuth = JWT pengguna, jadi
   **tabel baru wajib** kebijakan `no_oauth_token` (contoh: 0068) dan proxy menolak klaim `client_id` sebagai sesi.
   **SATU konektor** `/api/mcp` untuk semua peran (pemilik 2026-12-21; konektor HRD terpisah sudah dicabut, jangan dihidupkan lagi):
   yang bisa dibaca = yang bisa dibaca orangnya di website (pegawai = dirinya; SPV/HRD posisi/koordinator/Manager + timnya; Direksi =
@@ -374,7 +374,7 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1468 tes / 89 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+  disentuh (±1466 tes / 89 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
 - `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),

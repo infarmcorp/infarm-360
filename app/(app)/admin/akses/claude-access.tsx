@@ -17,8 +17,7 @@ export type ClaudeAccessRow = {
   id: string; name: string; dept: string; role: string; canWrite: boolean; blocked: boolean; reach: string; lastUsed: string | null; calls: number;
 };
 /** `ready` = tabel 0068 sudah ada. `switchOn` null = saklar darurat (0071) belum ada. */
-/** `pilot` = nama peserta uji coba di production (null = tanpa pembatas). */
-export type ClaudeAccessData = { ready: boolean; rows: ClaudeAccessRow[]; switchOn: boolean | null; opened: ClaudeOpened[]; pilot: string[] | null };
+export type ClaudeAccessData = { ready: boolean; rows: ClaudeAccessRow[]; switchOn: boolean | null; opened: ClaudeOpened[] };
 
 const toggled = (set: Set<string>, id: string) => {
   const next = new Set(set);
@@ -98,12 +97,6 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
           langsung ikut tertutup. Pertanyaan dan jawabannya tidak dicatat.
         </p>
       </div>
-      {data.pilot && (
-        <Note tone="warn">
-          Uji coba terbatas: {data.pilot.length ? <>hanya <b>{data.pilot.join(', ')}</b> yang bisa menyambungkan Claude</> : 'belum ada peserta'}. Pegawai lain ditolak
-          walau tampil di daftar di bawah. Menambah peserta atau membuka untuk semua pegawai: hubungi admin aplikasi.
-        </Note>
-      )}
       <ClaudeSwitch on={data.switchOn} />
       {msg && <p className={`text-xs ${msg.ok ? 'text-brand-ink' : 'text-danger-ink'}`}>{msg.text}</p>}
 
@@ -157,6 +150,10 @@ export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
             </Button>
             <Button variant="ghost" size="sm" disabled={!toOpen.length || busy} onClick={() => change(toOpen, false)}>
               Buka blokir{toOpen.length ? ` (${toOpen.length} orang)` : ''}
+            </Button>
+            {/* Uji coba lewat blokir (pemilik 2026-12-30): memilih banyak orang sekaligus tanpa menelusuri tiap halaman. */}
+            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setSel(sel.size ? new Set() : new Set(shown.map((r) => r.id)))}>
+              {sel.size ? `Batalkan pilihan (${sel.size})` : `Pilih semua ${shown.length} hasil filter`}
             </Button>
           </div>
           <Pager {...pager} unit="pegawai" />

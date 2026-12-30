@@ -8,13 +8,14 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
-### 2026-12-30 — Koneksi Claude bisa diuji di website live secara terbatas (di `dev`, belum dirilis)
-- Koneksi Claude kini bisa dinyalakan di website live, tetapi **hanya untuk pegawai yang ada di daftar peserta uji coba**. Pegawai lain
-  ditolak dengan pesan "sedang uji coba terbatas", dan kartu Koneksi Claude tidak tampil di Akun Saya mereka. Bila daftar peserta tidak
-  diisi, konektor tetap mati; membuka untuk semua pegawai harus ditulis dengan sengaja.
-- Manajemen Akses → Koneksi Claude menampilkan siapa saja peserta uji cobanya.
-- Sebelum dinyalakan ada pemeriksaan keamanan: login untuk Claude tidak bisa dipakai untuk membaca atau mengubah database secara langsung,
-  dan sambungan yang diputus langsung tidak berlaku. Pemeriksaan ini memakai akun uji sementara yang dihapus sendiri.
+### 2026-12-30 — Koneksi Claude bisa diuji di website live (di `dev`, belum dirilis)
+- Koneksi Claude kini boleh dinyalakan di website live. Uji cobanya dibatasi lewat **blokir**: sebelum konektor dinyalakan, semua pegawai
+  diblokir kecuali peserta, lalu peserta berikutnya dibuka dari Manajemen Akses → Koneksi Claude. Pegawai yang ditambahkan setelah itu
+  tidak otomatis diblokir.
+- Di Manajemen Akses → Koneksi Claude ada tombol **Pilih semua hasil filter**, supaya blokir atau buka blokir banyak orang tidak perlu
+  dipilih per halaman.
+- Sebelum dinyalakan ada pemeriksaan keamanan: login untuk Claude tidak bisa dipakai membaca atau mengubah database secara langsung, orang
+  yang diblokir ditolak, dan sambungan yang diputus langsung tidak berlaku. Pemeriksaan memakai akun uji sementara yang dihapus sendiri.
 
 ### 2026-12-30 — Ringkas otomatis (AI) dipisah dari versi uji
 - Tombol **Ringkas otomatis** dan halaman **Pengaturan AI** dikeluarkan dari branch `dev` ke branch sendiri, `fitur/ringkas-ai`,

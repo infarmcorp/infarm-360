@@ -275,10 +275,10 @@ Dipindah ke §2 bila diputuskan dikerjakan.
   perusahaan. Menyetujui, mengisi KPI, dan menindaklanjuti tetap di website. Perubahan database 0076 sudah di staging (2026-12-29).
   🔑 Pemilik mencobanya lewat Claude. HRD Admin kini juga bisa bertanya status laporan seluruh perusahaan, kepatuhan penilaian, dan data pegawai yang perlu dibereskan (2026-12-30). Berikutnya: menyambung lewat website induk (satu konektor untuk
   semua aplikasi Infarm), lalu sambungan langsung dari Claude Pro ditutup; catatan sesi 1-on-1 untuk atasan.
-  Uji coba di website live disiapkan (2026-12-30): konektor bisa dinyalakan di production hanya untuk pegawai yang ada di daftar peserta;
-  pegawai lain ditolak. Langkahnya: perubahan database 0067 sampai 0072 serta 0076 di production, rilis kode, nyalakan login untuk Claude
-  di Supabase, pemeriksaan keamanan token, lalu isi daftar peserta (pemilik dulu). Sebelum dibuka untuk semua: 🔑 persetujuan HRD/Direksi
-  soal data di akun Claude pribadi dan 🔑 uji coba 5–10 orang. Alternatif dari API berbayar yang ditolak karena biaya. Rincian di Notion: Catatan
+  Uji coba di website live disiapkan (2026-12-30), dibatasi lewat blokir: sebelum konektor dinyalakan, semua pegawai diblokir kecuali peserta,
+  lalu peserta berikutnya dibuka dari Manajemen Akses. Langkahnya: perubahan database 0067 sampai 0072 serta 0076 di production, rilis kode,
+  nyalakan login untuk Claude di Supabase, pemeriksaan keamanan token, blokir semua kecuali peserta, baru konektor dinyalakan. Sebelum dibuka
+  untuk semua: 🔑 persetujuan HRD/Direksi soal data di akun Claude pribadi dan 🔑 uji coba 5–10 orang. Alternatif dari API berbayar yang ditolak karena biaya. Rincian di Notion: Catatan
   Teknis (internal) → Rencana Koneksi Claude (MCP).
 - **Ringkas otomatis bisa memakai Claude (2026-11-17, dev saja).** Selain Gemini, Pengaturan AI kini menawarkan tiga model
   Claude: Haiku 5.5 (paling cepat dan murah), Sonnet 5.5 (menengah), dan Opus 5.5 (paling teliti). Daftar sengaja dibatasi

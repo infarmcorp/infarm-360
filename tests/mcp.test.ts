@@ -52,7 +52,7 @@ import { POST, GET } from '@/app/api/mcp/route';
 import { GET as metadata } from '@/app/.well-known/oauth-protected-resource/[[...path]]/route';
 import { decideConsent } from '@/app/oauth/consent/actions';
 import { FRESH_LOGIN_SEC, isFreshLogin } from '@/lib/mcp/fresh-login';
-import { inPilot, isClaudeCallback, mcpEnabled, mcpPilot } from '@/lib/mcp/config';
+import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
 import { dueIsPast } from '@/lib/mcp/due';
 import { setClaudeBlock } from '@/app/(app)/admin/akses/claude-actions';
@@ -107,27 +107,13 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('gerbang mcpEnabled (gagal tertutup)', () => {
-  it('aktif dengan saklar & client terisi; di production juga wajib daftar peserta uji coba', () => {
+  it('aktif hanya dengan saklar & client terisi; production boleh (uji coba dibatasi lewat blokir)', () => {
     expect(mcpEnabled(ENV)).toBe(true);
-    for (const o of [{ MCP_ENABLED: undefined }, { MCP_ENABLED: '1' }, { MCP_CLIENT_IDS: ' , ' }, { VERCEL_ENV: 'production' },
-      { NEXT_PUBLIC_SUPABASE_URL: 'https://beajoczjpywozavatzmf.supabase.co' }, { NEXT_PUBLIC_SUPABASE_URL: undefined },
-      { VERCEL_ENV: 'production', MCP_PILOT: ' , ' }, { VERCEL_ENV: 'production', MCP_PILOT: 'P-1', MCP_ENABLED: 'false' }]) {
+    expect(mcpEnabled({ ...ENV, VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: 'https://beajoczjpywozavatzmf.supabase.co' })).toBe(true);
+    for (const o of [{ MCP_ENABLED: undefined }, { MCP_ENABLED: '1' }, { MCP_CLIENT_IDS: ' , ' }, { NEXT_PUBLIC_SUPABASE_URL: undefined },
+      { VERCEL_ENV: 'production', MCP_ENABLED: undefined }]) {
       expect(mcpEnabled({ ...ENV, ...o }), JSON.stringify(o)).toBe(false);
     }
-    const PROD = { ...ENV, VERCEL_ENV: 'production', NEXT_PUBLIC_SUPABASE_URL: 'https://beajoczjpywozavatzmf.supabase.co' };
-    expect(mcpEnabled({ ...PROD, MCP_PILOT: 'P-1' })).toBe(true);
-    expect(mcpEnabled({ ...PROD, MCP_PILOT: 'Semua' })).toBe(true);
-  });
-  it('daftar peserta: hanya berlaku di production; "semua" harus ditulis sendiri; kode tak peka huruf besar', () => {
-    expect(mcpPilot({ ...ENV, MCP_PILOT: 'P-1' })).toBe('all');
-    const PROD = { ...ENV, VERCEL_ENV: 'production' };
-    expect(mcpPilot(PROD)).toEqual([]);
-    expect(mcpPilot({ ...PROD, MCP_PILOT: ' semua ' })).toBe('all');
-    expect(mcpPilot({ ...PROD, MCP_PILOT: 'semua, P-1' })).toEqual(['SEMUA', 'P-1']);
-    expect(inPilot('ft2026-041', { ...PROD, MCP_PILOT: 'FT2026-041, P-2' })).toBe(true);
-    expect(inPilot('P-3', { ...PROD, MCP_PILOT: 'FT2026-041, P-2' })).toBe(false);
-    expect(inPilot(null, { ...PROD, MCP_PILOT: 'P-2' })).toBe(false);
-    expect(inPilot(null, ENV)).toBe(true);
   });
   it('mati → semua route 404 tanpa menyentuh login', async () => {
     vi.stubEnv('MCP_ENABLED', 'false');
@@ -179,18 +165,6 @@ describe('/api/mcp — siapa yang boleh masuk', () => {
     expect(await blocked.text()).toContain('dimatikan HRD');
     access = { data: null, error: { message: 'relation does not exist' } };
     expect((await call('tools/list')).status).toBe(503);
-  });
-  it('production: hanya peserta uji coba; selain itu 403 dengan pesan uji coba', async () => {
-    vi.stubEnv('VERCEL_ENV', 'production');
-    vi.stubEnv('MCP_PILOT', 'P-9');
-    employee = { data: { ...EMP, emp_code: 'P-1' }, error: null };
-    const out = await call('tools/list');
-    expect(out.status).toBe(403);
-    expect(await out.text()).toContain('uji coba terbatas');
-    vi.stubEnv('MCP_PILOT', 'p-1');
-    expect((await call('tools/list')).status).toBe(200);
-    vi.stubEnv('MCP_PILOT', '');
-    expect((await call('tools/list')).status).toBe(404);
   });
 });
 

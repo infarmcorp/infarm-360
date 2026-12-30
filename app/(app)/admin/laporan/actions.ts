@@ -10,13 +10,8 @@ import { finalScoreOf, kpiAvgOf, hasScoreDrift, fmt2 } from '@/lib/scoring';
 import { refreshLatePenalties } from '@/lib/late-server';
 import { finalLockError } from '@/lib/final-lock';
 import { mergeSummaryOverwrite, SUMMARY_MAX_LEN } from '@/lib/import/summaries';
-import { loadReport, withoutNamedFeedback } from '@/lib/report';
 import { PDF_NOTE_KEYS, PaPdfSettingsSchema } from '@/lib/pa-pdf';
-import { aiSummaryEnabled, costOf, type AiUsage, type AiCost } from '@/lib/ai/gemini';
-import { summarize } from '@/lib/ai/provider';
 import { dropProposalKeys } from '@/lib/summary-proposals';
-import { buildAspectMaterial, buildNotesMaterial, buildQualMaterial } from '@/lib/ai/summary-prompt';
-import { composePrompt, loadAiSettings, effectivePrices } from '@/lib/ai/settings';
 
 /**
  * Review Hasil Akhir: hitung Skor Akhir kalibrasi & tulis final_reports.
@@ -701,75 +696,4 @@ export async function dropSummaryProposal(raw: unknown): Promise<{ ok: true } | 
   }
   revalidatePath(`/laporan/${employeeId}`);
   return { ok: true };
-}
-
-/**
- * RINGKAS OTOMATIS (Gemini / Claude) — EKSPERIMEN, hanya dev/staging (gerbang `aiSummaryEnabled`, gagal tertutup).
- * HRD menekan tombol sendiri (hemat token). Otorisasi = penulis ringkasan (resolveReportWriteActor:
- * HRD Mode Admin / grant Review Meringkas+ berlingkup, bukan laporan sendiri untuk grant).
- * Bahan = komentar mentah ANONIM (byAspect/essays) yang dimuat di server — L3 (nama penilai) tak ikut,
- * nama & divisi pegawai juga tak dikirim. Hasil = SARAN; tidak disimpan — HRD memilih memakainya.
- * Model, harga, kurs & prompt = Pengaturan AI (satu untuk semua, lib/ai/settings.ts); versinya dicatat.
- */
-const AiSummaryInput = z.object({
-  employeeId: z.string().uuid(),
-  // aspect = per aspek · qual = per pertanyaan esai · notes = Kesimpulan + Masukan Lain (isian PDF Pegawai)
-  kind: z.enum(['aspect', 'qual', 'notes']),
-});
-export type AiSummaryResult =
-  | { ok: true; summaries: Record<string, string>; skipped: string[]; model: string; version: number; usage: AiUsage; cost: AiCost }
-  | { ok: false; error: string; model?: string; version?: number; usage?: AiUsage; cost?: AiCost };
-
-export async function suggestSummariesAI(raw: unknown): Promise<AiSummaryResult> {
-  if (!aiSummaryEnabled()) return { ok: false, error: 'Ringkas otomatis tidak aktif di lingkungan ini.' };
-  const parsed = AiSummaryInput.safeParse(raw);
-  if (!parsed.success) return { ok: false, error: 'Permintaan tidak valid' };
-  const { employeeId, kind } = parsed.data;
-
-  const supabase = await createClient();
-  const actor = await resolveReportWriteActor(supabase, employeeId);
-  if (!actor.ok) return { ok: false, error: actor.error };
-
-  const admin = createAdminClient();
-  const { data: ap } = await admin.from('periods').select('id, label, has_360').eq('status', 'active').limit(1).maybeSingle();
-  if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
-  if (!ap.has_360) return { ok: false, error: 'Periode aktif tanpa 360°.' };
-  const { data: fr } = await admin.from('final_reports').select('status').eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
-  if (fr?.status === 'finalized') return { ok: false, error: 'Laporan sudah final — Buka Kembali (ke Draf) dulu.' };
-
-  const loaded = await loadReport(admin, employeeId, ap);
-  if (!loaded) return { ok: false, error: 'Data tidak ditemukan.' };
-  const data = withoutNamedFeedback(loaded); // L3 dibuang sebelum apa pun disusun
-
-  // Bahan per jenis (Prompt PA v2.0): skor aspek & sebaran nilai ikut dikirim; tanpa nama/divisi/jenis penilai.
-  const scores = data.aspects.map((a) => ({ name: a.name, score: a.score }));
-  const allKeys = kind === 'aspect' ? data.aspects.map((a) => a.name) : kind === 'qual' ? data.qualQuestions : [...PDF_NOTE_KEYS];
-  const mat = kind === 'aspect' ? buildAspectMaterial(data.byAspect, allKeys, scores)
-    : kind === 'qual' ? buildQualMaterial(data.essays, allKeys, data.byAspect, scores)
-    : (() => { const text = buildNotesMaterial(data); return { text, keys: text ? allKeys : [] }; })();
-  if (!mat.keys.length) return { ok: false, error: 'Belum ada komentar penilai yang dapat diringkas.' };
-
-  const cfg = await loadAiSettings(admin);
-  if (!cfg.model) return { ok: false, error: 'Model AI belum dipilih — atur dulu di halaman Pengaturan AI (menu Administrasi).' };
-  const task = kind === 'aspect' ? cfg.aspectPrompt : kind === 'qual' ? cfg.qualPrompt : cfg.notesPrompt;
-  // Penyedia (Claude/Gemini) dipilih dari nama model — lib/ai/provider.ts.
-  const res = await summarize(composePrompt(cfg.rulesPrompt, task), mat.text, mat.keys, SUMMARY_MAX_LEN, cfg.model);
-  // Harga kosong di Pengaturan AI → harga resmi yang diketahui (effectivePrices). Bila fallback server
-  // Claude melayani dengan model lain, biaya tetap dihitung dengan harga model yang dipilih (perkiraan).
-  const cost = res.usage ? costOf(res.usage, effectivePrices(cfg)) : undefined;
-  const label = cfg.model;
-
-  // Catat pemakaian (tanpa isi komentar/ringkasan) agar total token bisa ditelusuri.
-  await logReportAction(actor, {
-    action: 'report.ai_summary', category: 'laporan',
-    summary: `Ringkas otomatis (${kind === 'aspect' ? 'aspek' : kind === 'qual' ? 'kualitatif' : 'kesimpulan & masukan lain'}) — ${res.ok ? 'berhasil' : 'gagal'}`,
-    targetType: 'employee', targetId: employeeId, targetLabel: data.emp.name,
-    meta: { via_grant: actor.viaGrant, model: res.model ?? null, prompt_version: cfg.version, ...(res.usage ?? {}), cost_idr: cost ? Math.round(cost.idr * 100) / 100 : null },
-  });
-
-  if (!res.ok) return { ok: false, error: res.error, model: label, version: cfg.version, usage: res.usage, cost };
-  return {
-    ok: true, summaries: res.summaries, model: label, version: cfg.version, usage: res.usage, cost: cost!,
-    skipped: allKeys.filter((k) => !res.summaries[k]),
-  };
 }

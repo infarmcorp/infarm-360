@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Sparkles, Lock, Star, Check, X, WandSparkles, Loader2 } from 'lucide-react';
+import { Sparkles, Lock, Star, Check, X, WandSparkles } from 'lucide-react';
 import { CARD, CardTitle } from '@/components/infarm-ui';
-import { dropSummaryProposal, saveAspectSummaries, suggestSummariesAI, type AiSummaryResult } from '@/app/(app)/admin/laporan/actions';
+import { dropSummaryProposal, saveAspectSummaries } from '@/app/(app)/admin/laporan/actions';
 import { Button } from '@/components/button';
 import { callAction } from '@/lib/call-action';
 import { hasSummaryMarkup } from '@/lib/summary-format';
@@ -26,40 +25,12 @@ import { SummaryText } from './summary-text';
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
 type SaveResult = { ok: true } | { ok: false; error: string };
 type SaveFn = (employeeId: string, vals: Record<string, string>) => Promise<SaveResult>;
-type AiOk = Extract<AiSummaryResult, { ok: true }>;
-
-const fmtInt = (n: number) => n.toLocaleString('id-ID');
-const fmtRp = (n: number) => `Rp ${n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-/** Baris pemakaian token + perkiraan biaya (Gemini/Claude). */
-function usageLine(r: Pick<AiOk, 'model' | 'version' | 'usage' | 'cost'>) {
-  const out = r.usage.outputTokens + r.usage.thoughtTokens;
-  return (
-    <>
-      Token input <span className="data-value">{fmtInt(r.usage.inputTokens)}</span> · output{' '}
-      <span className="data-value">{fmtInt(out)}</span>
-      {r.usage.thoughtTokens > 0 && <> (termasuk thinking <span className="data-value">{fmtInt(r.usage.thoughtTokens)}</span>)</>}
-      {' '}· {r.usage.inputTokens + out === 0 ? (
-        <strong className="data-value">tidak ada biaya</strong>
-      ) : r.cost.priced ? (
-        <>
-          perkiraan biaya <strong className="data-value">{fmtRp(r.cost.idr)}</strong>{' '}
-          <span className="data-value">(US$ {r.cost.usd.toFixed(6)}; tarif US$ {r.cost.priceIn}/{r.cost.priceOut} per 1 jt token, kurs Rp {r.cost.usdIdr.toLocaleString('id-ID')})</span>
-        </>
-      ) : (
-        <strong className="text-warn-ink">biaya belum bisa dihitung — isi harga model ini di Pengaturan AI</strong>
-      )} · <span className="data-value">{r.model}</span> · prompt versi <span className="data-value">{r.version}</span>
-    </>
-  );
-}
 
 export function AspectSummaryEditor({
   employeeId, aspects, initial, locked = false, saveAction = saveAspectSummaries,
   title = 'Evaluasi Aspek Budaya & Perilaku 360°',
   intro = 'Rangkuman evaluasi 360° pelaku budaya perusahaan dari seluruh komentar penilai. Pihak manajemen (HRD) melakukan kalibrasi atas aspek ini secara adil & transparan — tanpa menyebut identitas penilai.',
   noun = 'aspek',
-  aiKind,
-  aiInfo,
   proposal,
 }: {
   employeeId: string; aspects: string[]; initial: Record<string, string>; locked?: boolean;
@@ -71,10 +42,6 @@ export function AspectSummaryEditor({
   title?: string;
   intro?: string;
   noun?: string;
-  /** Diisi hanya bila Ringkas otomatis (Gemini/Claude) aktif di lingkungan ini (dev/staging). */
-  aiKind?: 'aspect' | 'qual' | 'notes';
-  /** Model & versi prompt dari Pengaturan AI (satu untuk semua); tautan ubah hanya untuk HRD Mode Admin. */
-  aiInfo?: { model: string; version: number; settingsHref?: string };
   /** Usulan dari konektor Claude HRD (0070): baru masuk ringkasan setelah HRD menekan Pakai. */
   proposal?: Proposal & { kind: 'aspect' | 'qual' | 'notes' };
 }) {
@@ -87,27 +54,6 @@ export function AspectSummaryEditor({
   const router = useRouter();
   const hydratedRef = useRef(false); // lewati render awal (mount)
   const savingRef = useRef(false);
-
-  const [aiBusy, setAiBusy] = useState(false);
-  const [ai, setAi] = useState<AiOk | null>(null);
-  const [aiError, setAiError] = useState<{ msg: string; detail: AiSummaryResult | null } | null>(null);
-
-  async function runAi() {
-    if (!aiKind || aiBusy) return;
-    setAiBusy(true); setAiError(null);
-    const res = await callAction(() => suggestSummariesAI({ employeeId, kind: aiKind }));
-    setAiBusy(false);
-    if (res.ok) setAi(res as AiOk);
-    else setAiError({ msg: res.error, detail: 'usage' in res ? (res as AiSummaryResult) : null });
-  }
-  function applySuggestion(keys: string[]) {
-    if (!ai) return;
-    setVals((v) => {
-      const n = { ...v };
-      for (const k of keys) if (ai.summaries[k]) n[k] = ai.summaries[k];
-      return n;
-    });
-  }
 
   // Usulan Claude: kunci yang sudah dipakai/dibuang langsung hilang tanpa menunggu muat ulang.
   const [gone, setGone] = useState<Set<string>>(new Set());
@@ -171,12 +117,6 @@ export function AspectSummaryEditor({
     <section className={`${CARD} print:shadow-none mt-4 break-inside-avoid`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <CardTitle icon={Sparkles}>{title}</CardTitle>
-        {aiKind && !locked && (
-          <Button variant="ghost" size="sm" onClick={() => { void runAi(); }} disabled={aiBusy} className="no-print">
-            {aiBusy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <WandSparkles className="w-4 h-4" aria-hidden />}
-            {aiBusy ? 'Meringkas…' : ai ? 'Ringkas ulang' : 'Ringkas otomatis'}
-          </Button>
-        )}
         {locked && (
           <span className="text-xs font-semibold bg-brand-tint text-brand-ink px-2 py-0.5 rounded-full inline-flex items-center gap-1">
             <Lock className="w-3 h-3" /> Terkunci (Final)
@@ -187,36 +127,6 @@ export function AspectSummaryEditor({
         {intro}
         {!locked && <> Tersimpan <strong>otomatis</strong> — tak perlu tombol Simpan.</>}
       </p>
-      {aiKind && !locked && aiInfo && (
-        <p className="text-xs text-ink-soft mt-1.5 no-print">
-          Ringkas otomatis: <span className="data-value">{aiInfo.model}</span> · prompt versi <span className="data-value">{aiInfo.version}</span>
-          {aiInfo.settingsHref && <> · <Link href={aiInfo.settingsHref} prefetch={false} className="underline font-semibold text-brand-ink">Ubah di Pengaturan AI</Link></>}
-        </p>
-      )}
-      {aiKind && !locked && (aiError || ai) && (
-        <div className={`mt-3 rounded-xl px-3.5 py-2.5 text-xs leading-relaxed no-print ${aiError ? 'bg-danger-tint text-danger-ink' : 'bg-neutral-tint text-ink-soft'}`}>
-          {aiError ? (
-            <>
-              <p className="font-semibold">{aiError.msg}</p>
-              {aiError.detail && !aiError.detail.ok && aiError.detail.usage && aiError.detail.cost && aiError.detail.model && (
-                <p className="mt-1">{usageLine({ model: aiError.detail.model, version: aiError.detail.version ?? 0, usage: aiError.detail.usage, cost: aiError.detail.cost })}</p>
-              )}
-            </>
-          ) : ai && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p><strong className="text-ink">Saran AI siap</strong> — tampil di bawah tiap {noun}. Belum tersimpan sampai dipakai.</p>
-                <div className="flex gap-2">
-                  <Button variant="ghost" size="sm" onClick={() => applySuggestion(Object.keys(ai.summaries))}>Pakai semua</Button>
-                  <Button variant="ghost" size="sm" onClick={() => setAi(null)}>Tutup saran</Button>
-                </div>
-              </div>
-              <p className="mt-1.5">{usageLine(ai)}</p>
-              {ai.skipped.length > 0 && <p className="mt-1">{aiKind === 'notes' ? 'Tanpa saran (tidak ada yang perlu ditulis)' : 'Tanpa saran (belum ada komentar)'}: {ai.skipped.join(', ')}</p>}
-            </>
-          )}
-        </div>
-      )}
       {(proposed.length > 0 || propError) && (
         <div className="mt-3 rounded-xl bg-warn-tint px-3.5 py-2.5 text-xs leading-relaxed text-warn-ink no-print">
           {proposed.length > 0 && proposal && (
@@ -277,17 +187,6 @@ export function AspectSummaryEditor({
                   </div>
                 </div>
                 <SummaryText text={proposal.items[a]} className="text-[13px] p-3 text-ink leading-relaxed" />
-              </div>
-            )}
-            {!locked && ai?.summaries[a] && (
-              <div className="border-t border-line bg-warn-tint/40 no-print">
-                <div className="flex items-center justify-between gap-2 px-3 pt-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-warn-ink flex items-center gap-1">
-                    <WandSparkles className="w-3 h-3" aria-hidden /> Saran AI
-                  </p>
-                  <Button variant="ghost" size="sm" onClick={() => applySuggestion([a])}>Pakai saran ini</Button>
-                </div>
-                <SummaryText text={ai.summaries[a]} className="text-[13px] p-3 text-ink leading-relaxed" />
               </div>
             )}
           </div>

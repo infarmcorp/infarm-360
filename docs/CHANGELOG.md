@@ -8,6 +8,12 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-30 — Ringkas otomatis (AI) dipisah dari versi uji
+- Tombol **Ringkas otomatis** dan halaman **Pengaturan AI** dikeluarkan dari branch `dev` ke branch sendiri, `fitur/ringkas-ai`,
+  supaya bisa diuji langsung di tampilan tanpa ikut terbawa rilis (permintaan pemilik).
+- **Koneksi Claude** tidak berubah, termasuk usulan ringkasan dari Claude yang ditinjau HRD di halaman laporan.
+- Pengguna di production tidak merasakan perubahan: fitur ini memang belum pernah aktif di sana.
+
 ### 2026-12-30 — Arah hubungan di pengajuan penilaian diperbaiki
 - Form **Ajukan Penilaian** dulu menawarkan "Atasan saya" / "Bawahan saya", padahal yang disimpan dan dipakai untuk bobot adalah
   posisi **penilai**. Akibatnya bawahan yang menilai atasannya tercatat sebagai atasan (terjadi pada satu penilaian di Q3 2026).

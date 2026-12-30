@@ -1,5 +1,5 @@
 /**
- * PROMPT "Ringkas otomatis" (Gemini) — EKSPERIMEN, hanya aktif di dev/staging (lihat lib/ai/gemini.ts).
+ * PROMPT "Ringkas otomatis" (Gemini) — tombolnya ada di branch `fitur/ringkas-ai`; di sini dipakai Koneksi Claude (lib/mcp/hrd-data.ts).
  *
  * Disusun dari "Prompt Laporan PA Q3 2026 v2.0" (HRD, 8 Okt 2026) + gaya PDF HRD terbaru (judul + poin, sapaan
  * "Anda"; keputusan pemilik 2026-11-17). Empat bagian, semuanya bisa diubah di halaman Pengaturan AI:

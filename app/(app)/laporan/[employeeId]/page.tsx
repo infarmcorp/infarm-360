@@ -19,14 +19,8 @@ import { PDF_NOTE_KEYS } from '@/lib/pa-pdf';
 import { AlertTriangle, ArrowLeft, FileText, Info } from 'lucide-react';
 import { CARD } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
-import { aiSummaryEnabled } from '@/lib/ai/gemini';
-import { loadAiSettings } from '@/lib/ai/settings';
 import { loadProposals, type Proposals } from '@/lib/summary-proposals';
 import { mcpEnabled } from '@/lib/mcp/config';
-
-// Server Action "Ringkas otomatis" (Gemini/Claude) berjalan di route ini dan bisa menunggu jawaban AI hingga ±55 dtk
-// (GEMINI_TIMEOUT_MS). 60 dtk = batas yang aman untuk semua paket Vercel.
-export const maxDuration = 60;
 
 // Label ringkasan pertanyaan kualitatif (dipakai editor & tampilan read-only).
 const QUAL_TITLE = 'Ringkasan Umpan Balik Kualitatif 360°';
@@ -58,10 +52,6 @@ export default async function LaporanDetailPage({
   const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, is_coordinator, hrd_sections, dept').eq('id', user.id).maybeSingle();
   const role = me?.role;
   const isAdmin = canAdmin(me);
-  // Ringkas otomatis (Gemini/Claude) — hanya dev/staging; aksi server menegakkan gerbang yang sama.
-  const aiOn = aiSummaryEnabled();
-  const aiCfg = aiOn ? await loadAiSettings(createAdminClient()) : null;
-  const aiInfoBase = aiCfg ? { model: aiCfg.model || 'model belum dipilih', version: aiCfg.version } : undefined;
   // Pemegang grant "Review & Finalisasi" (Manajemen Akses) juga boleh membuka detail dalam lingkupnya
   // (dicek di cabang grant di bawah). Tanpa itu, gate kasar tetap: SPV / HRD / Direksi / Koordinator.
   // SADAR-MODE: HRD "penuh" HANYA di Mode Admin; di Mode-SPV, akses detail lewat grant (bila ada).
@@ -199,7 +189,7 @@ export default async function LaporanDetailPage({
           <ReportDoc data={data} anonymize hideAssessorComments />
           {data.has360 && (canEditReport ? (
             <>
-              <AspectSummaryEditor employeeId={employeeId} aspects={data.aspects.map((a) => a.name)} initial={data.aspectSummaries} locked={locked} aiKind={aiOn ? 'aspect' : undefined} aiInfo={aiInfoBase} />
+              <AspectSummaryEditor employeeId={employeeId} aspects={data.aspects.map((a) => a.name)} initial={data.aspectSummaries} locked={locked} />
               {data.qualQuestions.length > 0 && (
                 <AspectSummaryEditor
                   employeeId={employeeId}
@@ -207,8 +197,6 @@ export default async function LaporanDetailPage({
                   initial={data.qualSummaries}
                   locked={locked}
                   saveAction={saveQualSummaries}
-                  aiKind={aiOn ? 'qual' : undefined}
-                  aiInfo={aiInfoBase}
                   title={QUAL_TITLE}
                   intro={QUAL_INTRO}
                   noun="pertanyaan"
@@ -466,8 +454,6 @@ export default async function LaporanDetailPage({
                 title="Isian PDF Pegawai"
                 intro="Hanya tampil di PDF Pegawai. Kesimpulan: 1–3 kalimat di awal Ringkasan Umpan Balik Kualitatif. Masukan Lain dari Penilai (opsional): masukan penilai di luar topik indikator."
                 noun="isian"
-                aiKind={aiOn && data.has360 ? 'notes' : undefined}
-                aiInfo={aiInfoBase && { ...aiInfoBase, settingsHref: '/admin/ai' }}
               />
             ) : null;
             if (!(isAdmin && data.has360)) return <>{doc}{notesEditor}</>;
@@ -476,7 +462,7 @@ export default async function LaporanDetailPage({
               <ReportSplit
                 left={<>
               {doc}
-              <AspectSummaryEditor employeeId={employeeId} aspects={data.aspects.map((a) => a.name)} initial={data.aspectSummaries} locked={data.status === 'finalized' || !periodActive} proposal={proposals.aspect && { ...proposals.aspect, kind: 'aspect' }} aiKind={aiOn ? 'aspect' : undefined} aiInfo={aiInfoBase && { ...aiInfoBase, settingsHref: '/admin/ai' }} />
+              <AspectSummaryEditor employeeId={employeeId} aspects={data.aspects.map((a) => a.name)} initial={data.aspectSummaries} locked={data.status === 'finalized' || !periodActive} proposal={proposals.aspect && { ...proposals.aspect, kind: 'aspect' }} />
               {data.qualQuestions.length > 0 && (
                 <AspectSummaryEditor
                   employeeId={employeeId}
@@ -485,8 +471,6 @@ export default async function LaporanDetailPage({
                   proposal={proposals.qual && { ...proposals.qual, kind: 'qual' }}
                   locked={data.status === 'finalized' || !periodActive}
                   saveAction={saveQualSummaries}
-                  aiKind={aiOn ? 'qual' : undefined}
-                  aiInfo={aiInfoBase && { ...aiInfoBase, settingsHref: '/admin/ai' }}
                   title={QUAL_TITLE}
                   intro={QUAL_INTRO}
                   noun="pertanyaan"

@@ -678,7 +678,8 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   Claude yang menghubunginya.
 - **Aktivasi di production (uji coba lewat blokir, pemilik 2026-12-30), urutannya penting:** (1) `scripts/mcp-production-cek.sql` bagian A — tabel
   ber-RLS mati harus kosong; (2) jalankan 0067, lalu 0068–0072 dan 0076; bagian B harus OK semua; (3) PR `dev` → `main` (konektor masih mati: `MCP_ENABLED`
-  belum diisi); (4) Authentication → OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati — **Site URL jangan diubah**;
+  belum diisi); (4) Authentication → OAuth Server: nyalakan, Authorization Path `/oauth/consent`, DCR mati; **Site URL = domain production** (Authentication → URL Configuration; production sempat masih `http://localhost:3000` — Supabase
+  mengarahkan ke Site URL + `/oauth/consent`, jadi localhost membuat sambungan gagal. Lupa Sandi & Google mengirim alamat baliknya sendiri, jadi tak terpengaruh);
   (5) `npx tsx scripts/mcp-production.ts cek --env <file> --ya` harus Semua LULUS (akun & client uji dihapus sendiri); (6) `scripts/mcp-production-blokir.sql`
   dengan kode peserta — semua pegawai aktif lain diblokir; (7) `... daftar --env <file>`, isi `MCP_ENABLED` + `MCP_CLIENT_IDS` di Vercel scope Production,
   redeploy; (8) konektor custom `<domain>/api/mcp` + client ID. Peserta berikutnya dibuka di Manajemen Akses → Koneksi Claude (Pilih semua hasil

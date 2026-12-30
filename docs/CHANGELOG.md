@@ -8,6 +8,13 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-30 — Arah hubungan di pengajuan penilaian diperbaiki
+- Form **Ajukan Penilaian** dulu menawarkan "Atasan saya" / "Bawahan saya", padahal yang disimpan dan dipakai untuk bobot adalah
+  posisi **penilai**. Akibatnya bawahan yang menilai atasannya tercatat sebagai atasan (terjadi pada satu penilaian di Q3 2026).
+- Kini form menanyakan **posisi Anda** ("Saya atasannya", "Saya bawahannya", dst.), wajib dipilih, dan menampilkan kalimat penegas.
+  Minta Koreksi, daftar penilaian, Permohonan Saya, dan layar persetujuan HRD memakai arah yang sama.
+- Rumus skor dan data lama tidak berubah. Koreksi skor Q3 menunggu keputusan HRD.
+
 ### 2026-12-29 — Panduan Saya menjadi video
 - Kartu **Panduan Saya** di Akun Saya kini membuka satu video panduan untuk semua peran, menggantikan link panduan Notion per peran
   (permintaan pemilik). Sementara: bisa dibagi per peran lagi bila videonya sudah ada.

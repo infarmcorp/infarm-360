@@ -182,6 +182,7 @@ describe('peta waktu', () => {
     const src = readFileSync('lib/mcp/server.ts', 'utf8');
     expect(src).toContain('lihat peta_waktu di akun_tersambung');
     expect(src).toContain('jangan "kuartal ini"');
+    expect(src).toContain('(bukan ACC)');
   });
 });
 

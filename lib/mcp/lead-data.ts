@@ -16,7 +16,7 @@ import { McpUserError } from './answer';
 import { pageOf } from './paging';
 import type { McpActor } from './access';
 import type { Db } from './data';
-import { allPeriods, loadPeople, pickPeriod, reportStatus, teamMembers, type Person } from './team-data';
+import { allPeriods, coordinatorOf, loadPeople, pickPeriod, reportStatus, teamMembers, type Person } from './team-data';
 
 type Report = { employee_id: string; status: string; spv_acc: boolean };
 const todayWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -89,13 +89,22 @@ export async function kpiScope(db: Db, actor: McpActor, people: Person[]): Promi
   return [...new Set(ids)].filter((id) => active.has(id));
 }
 
+/** Anggota tim yang KPI & persetujuannya oleh koordinator LAIN — agar Claude tidak menebak kenapa mereka tak ada di daftar. */
+async function byOtherCoordinator(db: Db, actor: McpActor) {
+  if (actor.team === 'coordinator') return [];
+  const members = (await teamMembers(db, actor)).filter((m) => m.is_active && m.id !== actor.id);
+  const coord = await coordinatorOf(db, members.map((m) => m.id));
+  return members.flatMap((m) => { const c = coord.get(m.id); return c && c.id !== actor.id ? [{ nama: m.name, koordinator: c.name }] : []; })
+    .sort(byName);
+}
+
 /** Persetujuan laporan periode aktif: yang menunggu pemanggil, yang sudah disetujui, dan yang belum dirilis HRD. */
 export async function pendingApprovals(db: Db, actor: McpActor, origin: string) {
   const ap = await activePeriod(db);
   if (!ap) throw new McpUserError('Tidak ada periode aktif. Persetujuan laporan hanya untuk periode aktif.');
   const people = await loadPeople(db);
-  const ids = await approvalScope(db, actor, people);
-  if (!ids.length) throw new McpUserError('Tidak ada laporan yang Anda setujui. Laporan anggota yang punya koordinator disetujui koordinatornya.');
+  const [ids, viaCoord] = await Promise.all([approvalScope(db, actor, people), byOtherCoordinator(db, actor)]);
+  if (!ids.length) throw new McpUserError(`Tidak ada laporan yang Anda setujui.${viaCoord.length ? ` Laporan ${viaCoord.map((c) => `${c.nama} (koordinator ${c.koordinator})`).join(', ')} disetujui koordinatornya.` : ''}`);
   const reports = await fetchAllByIds<Report>(ids, (chunk, from, to) =>
     db.from('final_reports').select('employee_id, status, spv_acc').eq('period_id', ap.id).in('employee_id', chunk).order('employee_id').range(from, to));
   const rep = new Map(reports.map((r) => [r.employee_id, r])), who = new Map(people.map((p) => [p.id, p]));
@@ -111,6 +120,7 @@ export async function pendingApprovals(db: Db, actor: McpActor, origin: string) 
     menunggu_persetujuan_anda: { jumlah: waiting.length, pegawai: waiting },
     sudah_disetujui: { jumlah: done.length, pegawai: done.map((d) => d.nama) },
     belum_dirilis_hrd: { jumlah: notYet.length, pegawai: notYet.map((d) => d.nama), arti: 'Belum bisa disetujui sampai HRD merilisnya.' },
+    ...(viaCoord.length ? { disetujui_koordinator: viaCoord } : {}),
     catatan: 'Claude tidak bisa menyetujui laporan. Persetujuan diberikan sendiri di website, menu Laporan Kinerja Tim.',
     link: `${origin}/laporan-tim`,
   };
@@ -122,7 +132,7 @@ export async function kpiMissing(db: Db, actor: McpActor) {
   const ap = await activePeriod(db);
   if (!ap) return null;
   const people = await loadPeople(db);
-  const ids = await kpiScope(db, actor, people);
+  const [ids, viaCoord] = await Promise.all([kpiScope(db, actor, people), byOtherCoordinator(db, actor)]);
   if (!ids.length) return null;
   const pm = await db.from('period_months').select('ym').eq('period_id', ap.id).order('ym');
   if (pm.error) throw new Error(pm.error.message);
@@ -137,7 +147,8 @@ export async function kpiMissing(db: Db, actor: McpActor) {
     bulan: months.map((ym) => ({
       bulan: ym, belum_diisi: ids.filter((id) => !filled.has(`${id}|${ym}`)).map((id) => name.get(id) ?? '—').sort((a, b) => a.localeCompare(b, 'id')),
     })),
-    catatan: 'KPI diisi sendiri di website, menu Input KPI Anggota. Claude tidak bisa mengisinya.',
+    ...(viaCoord.length ? { diisi_koordinator: viaCoord } : {}),
+    catatan: 'KPI diisi sendiri di website, menu Input KPI Anggota. Claude tidak bisa mengisinya. Anggota di diisi_koordinator diisi koordinatornya, bukan Anda.',
   };
 }
 

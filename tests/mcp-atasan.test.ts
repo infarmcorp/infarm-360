@@ -117,9 +117,23 @@ describe('alat atasan hanya membaca', () => {
     const a = await answer('persetujuan_laporan');
     expect(a.menunggu_persetujuan_anda).toEqual({ jumlah: 1, pegawai: [{ nama: 'Budi Santoso', divisi: 'Produksi', status_laporan: expect.any(String) }] });
     expect(a.belum_dirilis_hrd).toMatchObject({ jumlah: 1, pegawai: ['Cia Lestari'] });
-    expect(JSON.stringify(a)).not.toMatch(/Dedi|Eko|Sari/);
+    expect(JSON.stringify({ ...a, disetujui_koordinator: undefined })).not.toMatch(/Dedi|Eko|Sari/);
+    expect(a.disetujui_koordinator.map((c: { nama: string }) => c.nama)).toEqual(['Dedi Koordinasi']); // disebut, tidak masuk daftar Anda
     expect(a.link).toBe('https://app.test/laporan-tim');
     expect(queries.filter((q) => q.op !== 'select' && q.table !== 'mcp_usage')).toEqual([]); // selain catatan pemakaian
+  });
+
+  it('koordinator di tim terlihat: dashboard_tim, KPI, dan persetujuan menyebut anggota yang diurus koordinator', async () => {
+    tables.employees = [SPV, BUDI, CIA, DEDI, EKO, { ...base, id: 'k1', emp_code: 'K-1', name: 'Kiki Koordinator', is_coordinator: true }];
+    tables.spv_team_members.push({ spv_id: 'u1', employee_id: 'k1' });
+    const d = await answer('dashboard_tim');
+    expect(d.kelompok_koordinator).toEqual([{ koordinator: 'Kiki Koordinator', anggota: ['Dedi Koordinasi'] }]);
+    expect(d.pegawai.find((p: { nama: string }) => p.nama === 'Dedi Koordinasi')).toMatchObject({ koordinator: 'Kiki Koordinator' });
+    expect(d.pegawai.find((p: { nama: string }) => p.nama === 'Kiki Koordinator')).toMatchObject({ adalah_koordinator: true });
+    expect((await answer('tugas_saya')).kpi_belum_diisi.diisi_koordinator).toEqual([{ nama: 'Dedi Koordinasi', koordinator: 'Kiki Koordinator' }]);
+    expect((await answer('persetujuan_laporan')).disetujui_koordinator).toEqual([{ nama: 'Dedi Koordinasi', koordinator: 'Kiki Koordinator' }]);
+    tables.coordinator_team_members = [];
+    expect((await answer('dashboard_tim')).kelompok_koordinator).toEqual([]);
   });
 
   it('tugas_saya menyertakan KPI yang belum diisi (bulan yang sudah berjalan saja)', async () => {

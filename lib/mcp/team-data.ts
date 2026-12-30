@@ -78,6 +78,34 @@ export function findPerson(list: Person[], text: string): Person {
   return hits[0];
 }
 
+/**
+ * Koordinator tiap anggota (sama dengan yang terlihat di website: anggota berkoordinator hanya lihat-saja bagi supervisor).
+ * Eval staging 2026-12-30: tanpa ini Claude tidak tahu ada koordinator dan menebak dari KPI yang "hilang".
+ */
+export async function coordinatorOf(db: Db, ids: string[]): Promise<Map<string, { id: string; name: string }>> {
+  const links = await fetchAllByIds<{ employee_id: string; coordinator_id: string }>(ids, (chunk, from, to) =>
+    db.from('coordinator_team_members').select('employee_id, coordinator_id').in('employee_id', chunk).order('employee_id').range(from, to));
+  const coordIds = [...new Set(links.map((l) => l.coordinator_id))];
+  const names = await fetchAllByIds<{ id: string; name: string }>(coordIds, (chunk, from, to) =>
+    db.from('employees').select('id, name').in('id', chunk).order('id').range(from, to));
+  const name = new Map(names.map((n) => [n.id, n.name]));
+  return new Map(links.map((l) => [l.employee_id, { id: l.coordinator_id, name: name.get(l.coordinator_id) ?? '—' }]));
+}
+
+/** Kelompok koordinator di dalam tim: siapa koordinatornya dan anggotanya. Kosong = tim tanpa koordinator. */
+export function coordinatorGroups(members: Person[], coord: Map<string, { id: string; name: string }>) {
+  const groups = new Map<string, { koordinator: string; anggota: string[] }>();
+  for (const m of members) {
+    const c = coord.get(m.id);
+    if (!c) continue;
+    const g = groups.get(c.id) ?? { koordinator: c.name, anggota: [] };
+    g.anggota.push(m.name);
+    groups.set(c.id, g);
+  }
+  return [...groups.values()].map((g) => ({ ...g, anggota: g.anggota.sort((a, b) => a.localeCompare(b, 'id')) }))
+    .sort((a, b) => a.koordinator.localeCompare(b.koordinator, 'id'));
+}
+
 /** Anggota tim di Monitor Kinerja: SPV = tim + dirinya; HRD posisi = divisinya + anak buah SPV yang keluar; koordinator = naungannya;
  *  manager = dirinya + semua pegawai di bawahnya; Direksi = yang ia tangani + yang ia lihat (Laporan Kinerja Tim Direksi). */
 export async function teamMembers(db: Db, actor: McpActor): Promise<Person[]> {
@@ -110,14 +138,16 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
   const p = pickPeriod(periods, text);
   if (!members.length) throw new McpUserError('Belum ada pegawai dalam tim Anda.');
   const ids = members.map((m) => m.id);
-  const [{ kpiBy, s360By, monthlyBy }, company, reports, aspects, orgAspects] = await Promise.all([
+  const [{ kpiBy, s360By, monthlyBy }, company, reports, aspects, orgAspects, coord] = await Promise.all([
     scoreMaps(p.id, ids), companyAverages(p.id),
     fetchAllByIds<{ employee_id: string; status: string; spv_acc: boolean; final_score: number | null }>(ids, (chunk, from, to) =>
       db.from('final_reports').select('employee_id, status, spv_acc, final_score').eq('period_id', p.id).in('employee_id', chunk).order('employee_id').range(from, to)),
     p.has_360 ? aspectScoresByEmployee(p.id, ids) : null,
     p.has_360 ? orgAspectAverages(p.id) : null,
+    coordinatorOf(db, ids),
   ]);
   const report = new Map(reports.map((r) => [r.employee_id, r]));
+  const leads = new Set([...coord.values()].map((c) => c.id));
   const rows = members.map((m) => {
     const kpi = kpiBy.get(m.id) ?? null, s360 = s360By.get(m.id) ?? null, rep = report.get(m.id);
     const months = monthlyBy.get(m.id) ?? [], trend = trendOf(months.slice(0, 3));
@@ -126,6 +156,7 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
       kpiAvg: kpi, s360, final, active: m.is_active,
       out: {
         nama: m.name, divisi: m.dept, ...(m.id === actor.id ? { diri_sendiri: true } : {}), ...(m.is_active ? {} : { nonaktif: true }),
+        ...(coord.has(m.id) ? { koordinator: coord.get(m.id)!.name } : {}), ...(leads.has(m.id) ? { adalah_koordinator: true } : {}),
         kpi: s(kpi), kpi_per_bulan: months.map(s), skor_360: s(s360), skor_akhir: s(final), kategori: final == null ? null : perfLabelOf(roundScore(final)),
         ...(isProvisional(p.has_360, kpi, s360, rep?.status) ? { catatan: PROVISIONAL } : {}),
         kelas_4_box: playerLabelOf(playerClassOf(kpi, p.has_360 ? s360 : null)), tren_kpi: trend === 'empty' ? null : TREND_META[trend].label,
@@ -140,6 +171,8 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
   const { items, info } = pageOf(rows.map((r) => r.out), page);
   return {
     periode: p.label, periode_aktif: p.status === 'active', jumlah_pegawai: rows.length,
+    kelompok_koordinator: coordinatorGroups(members, coord),
+    arti_koordinator: 'Anggota yang punya koordinator: KPI dan persetujuan laporannya oleh koordinator; atasan lain hanya melihat. Daftar kosong = tim ini tanpa koordinator.',
     ...(empty ? { catatan: noScores(p, periods) }
       : provisional ? { catatan: `${provisional} pegawai bertanda "${PROVISIONAL}": skor 360°-nya belum masuk, jadi Skor Akhirnya belum lengkap dan belum bisa dibandingkan dengan kuartal lain.` } : {}),
     rerata: { kpi_tim: s(team.kpi), kpi_perusahaan: s(company.kpi), skor_360_tim: s(team.s360), skor_360_perusahaan: s(company.s360) },

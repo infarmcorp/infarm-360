@@ -14,7 +14,7 @@ function from(table: string) {
   const res = () => (table === 'employees' ? employee : table === 'mcp_access' ? access : tables[table] ?? { data: [], error: null });
   const list = (r: Res) => (r.data && !Array.isArray(r.data) ? { ...r, data: [r.data] } : r);
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'order', 'limit', 'lt', 'gte', 'not', 'range']) b[m] = () => b;
+  for (const m of ['select', 'order', 'limit', 'lt', 'gte', 'not', 'range', 'or', 'neq']) b[m] = () => b;
   for (const m of ['eq', 'in']) b[m] = (c: string, v: unknown) => { q.filters.push([c, v]); return b; };
   for (const m of ['insert', 'upsert', 'update', 'delete']) b[m] = (payload?: unknown) => { q.op = m; q.payload = payload; return b; };
   b.maybeSingle = async () => { const r = res(); return Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r; };

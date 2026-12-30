@@ -59,7 +59,7 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
   if (actor.team) {
     server.registerTool('dashboard_tim', {
       title: 'Dashboard tim',
-      description: 'Kinerja tim di satu periode: rerata tim dibanding perusahaan, aspek 360° tim dibanding organisasi, dan tiap anggota (KPI, 360°, Skor Akhir, kategori, 4-Box, tren, status laporan).',
+      description: 'Kinerja tim di satu periode: rerata tim dibanding perusahaan, aspek 360° tim dibanding organisasi, tiap anggota (KPI, 360°, Skor Akhir, kategori, 4-Box, tren, status laporan, koordinatornya), dan kelompok_koordinator (siapa koordinator di tim dan anggotanya). Pakai ini untuk pertanyaan "apa aku punya koordinator?" atau kinerja per koordinator.',
       inputSchema: { kuartal, halaman }, annotations: READ_ONLY,
     }, (a) => answer('dashboard_tim', async () => {
       const r = await teamDashboard(db, actor, a.kuartal, origin, a.halaman);

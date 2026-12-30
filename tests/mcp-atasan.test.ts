@@ -129,7 +129,8 @@ describe('alat atasan hanya membaca', () => {
     const d = await answer('dashboard_tim');
     expect(d.kelompok_koordinator).toEqual([{ koordinator: 'Kiki Koordinator', anggota: ['Dedi Koordinasi'] }]);
     expect(d.pegawai.find((p: { nama: string }) => p.nama === 'Dedi Koordinasi')).toMatchObject({ koordinator: 'Kiki Koordinator' });
-    expect(d.pegawai.find((p: { nama: string }) => p.nama === 'Kiki Koordinator')).toMatchObject({ adalah_koordinator: true });
+    expect(d.pegawai.find((p: { nama: string }) => p.nama === 'Kiki Koordinator')).toMatchObject({ adalah_koordinator: true, peran: 'Pegawai + Koordinator' });
+    expect(d.pegawai.find((p: { nama: string }) => p.nama === 'Sari Supervisor')).toMatchObject({ peran: 'Supervisor' });
     expect((await answer('tugas_saya')).kpi_belum_diisi.diisi_koordinator).toEqual([{ nama: 'Dedi Koordinasi', koordinator: 'Kiki Koordinator' }]);
     expect((await answer('persetujuan_laporan')).disetujui_koordinator).toEqual([{ nama: 'Dedi Koordinasi', koordinator: 'Kiki Koordinator' }]);
     tables.coordinator_team_members = [];
@@ -157,7 +158,7 @@ describe('alat atasan hanya membaca', () => {
         { id: 'v1', period_id: 'p4', target_id: 'e2', category: 'Integritas', aspect_id: null, body: 'Isi laporan', note: null, incident_date: '2026-12-01', status: 'received', hrd_response: null, access: 'handle', reporter_ref: 'RAHASIA' },
         { id: 'v2', period_id: 'p4', target_id: 'e3', category: 'Integritas', aspect_id: null, body: 'Lain', note: null, incident_date: '2026-11-01', status: 'done', hrd_response: 'Sudah', access: 'view', reporter_ref: 'RAHASIA' },
       ],
-      people: new Map([['e2', { name: 'Budi Santoso', dept: 'Produksi' }], ['e3', { name: 'Cia Lestari', dept: 'Produksi' }]]),
+      people: new Map([['e2', { name: 'Budi Santoso', dept: 'Produksi', role: 'spv', is_coordinator: false }], ['e3', { name: 'Cia Lestari', dept: 'Produksi', role: 'employee', is_coordinator: true }]]),
     });
     const res = await runTool('laporan_pelanggaran');
     expect(res.content[0].text).not.toContain('RAHASIA');
@@ -166,6 +167,8 @@ describe('alat atasan hanya membaca', () => {
     expect(a.ringkasan).toEqual({ total: 2, belum_ditangani: 1, sedang_ditindaklanjuti: 0, selesai: 1, anda_tindaklanjuti_belum_selesai: 1 });
     expect(a.laporan.map((l: { peran_anda: string }) => l.peran_anda)).toEqual(['Anda yang menindaklanjuti', 'Hanya membaca (ditindaklanjuti atasan lain)']);
     expect((await answer('laporan_pelanggaran', { status: 'selesai' })).laporan).toHaveLength(1);
+    expect(a.per_peran_terlapor).toEqual({ Supervisor: 1, 'Pegawai + Koordinator': 1 });
+    expect(a.laporan[0].peran_terlapor).toBe('Supervisor');
   });
 });
 

@@ -18,7 +18,7 @@ import { McpUserError, type NoteSubject } from './answer';
 import { pageOf } from './paging';
 import { nameMasker } from './mask';
 import type { Db } from './data';
-import { allPeriods, findPerson, loadPeople, noScores, pickPeriod } from './team-data';
+import { allPeriods, findPerson, loadPeople, noScores, pickPeriod, roleName } from './team-data';
 
 export const KINDS = ['aspek', 'pertanyaan', 'kesimpulan'] as const;
 export type KindName = (typeof KINDS)[number];
@@ -60,8 +60,9 @@ export async function orgDashboard(db: Db, text: string | undefined, dept: strin
   const group = (rows: typeof d.rows) => ({
     pegawai_dinilai: rows.length, kpi: s(mean(rows.map((r) => r.kpiAvg))), skor_360: s(mean(rows.map((r) => r.s360))), skor_akhir: s(mean(rows.map((r) => r.final))),
   });
+  const roleOf = new Map(emps.map((e) => [e.id, e.role]));
   const list = opts.brief ? null : pageOf(d.rows.map((r) => ({
-    nama: r.name, divisi: r.dept, kpi: s(r.kpiAvg), skor_360: s(r.s360), skor_akhir: s(r.final), kelas_4_box: playerLabelOf(r.player),
+    nama: r.name, divisi: r.dept, peran: roleName(roleOf.get(r.id)), kpi: s(r.kpiAvg), skor_360: s(r.s360), skor_akhir: s(r.final), kelas_4_box: playerLabelOf(r.player),
   })), opts.page);
   return {
     periode: year ? `Tahun ${year} (rerata antar kuartal)` : picked[0].label, divisi: want ? emps[0].dept : 'Semua',

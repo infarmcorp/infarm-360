@@ -16,7 +16,7 @@ import { McpUserError } from './answer';
 import { pageOf } from './paging';
 import type { McpActor } from './access';
 import type { Db } from './data';
-import { allPeriods, coordinatorOf, loadPeople, pickPeriod, reportStatus, teamMembers, type Person } from './team-data';
+import { allPeriods, coordinatorOf, loadPeople, pickPeriod, reportStatus, roleName, teamMembers, type Person } from './team-data';
 
 type Report = { employee_id: string; status: string; spv_acc: boolean };
 const todayWib = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
@@ -218,7 +218,7 @@ export async function violationsFor(db: Db, actor: McpActor, opts: { kuartal?: s
   const { items, info } = pageOf(shown.map((r) => {
     const t = people.get(r.target_id);
     return {
-      periode: label.get(r.period_id) ?? '—', tanggal_kejadian: r.incident_date, terlapor: t?.name ?? '—', divisi: t?.dept ?? '—',
+      periode: label.get(r.period_id) ?? '—', tanggal_kejadian: r.incident_date, terlapor: t?.name ?? '—', divisi: t?.dept ?? '—', peran_terlapor: t ? roleName(t.role, !!t.is_coordinator) : '—',
       kategori: violationCategoryLabel(r, aspectName), isi: r.body, catatan_pelapor: r.note,
       status: VIOLATION_STATUS_LABEL[r.status], tanggapan_ke_pelapor: r.hrd_response,
       peran_anda: r.access === 'handle' ? 'Anda yang menindaklanjuti' : 'Hanya membaca (ditindaklanjuti atasan lain)',
@@ -231,6 +231,7 @@ export async function violationsFor(db: Db, actor: McpActor, opts: { kuartal?: s
       anda_tindaklanjuti_belum_selesai: inPeriod.filter((r) => r.access === 'handle' && r.status !== 'done').length,
     },
     per_kategori: countBy(inPeriod.map((r) => violationCategoryLabel(r, aspectName))),
+    per_peran_terlapor: countBy(inPeriod.map((r) => { const t = people.get(r.target_id); return t ? roleName(t.role, !!t.is_coordinator) : '—'; })),
     laporan: items, ...info,
     catatan: 'Pelapor tidak diketahui dan waktu kirim sengaja tidak disimpan, jadi pertanyaan "laporan hari ini" tidak bisa dijawab; tanggal yang ada = tanggal kejadian. Status dan tanggapan diubah sendiri di website, menu Laporan Pelanggaran.',
     link: `${origin}/admin/pelanggaran${period ? `?period=${period.id}` : ''}`,

@@ -29,6 +29,11 @@ export type Person = {
   id: string; emp_code: string; name: string; nickname: string | null; dept: string; role: string; is_active: boolean; is_external: boolean;
 };
 export type Period = Quarter & { status: string };
+
+const ROLE_NAME: Record<string, string> = { employee: 'Pegawai', spv: 'Supervisor', manager: 'Manager', hrd: 'HRD', direksi: 'Direksi' };
+/** Peran yang dibaca pengguna (istilah website: supervisor, bukan SPV). Uji staging 2026-12-30: "berapa supervisor yang dilaporkan?" */
+export const roleName = (role: string | null | undefined, isCoordinator = false) =>
+  [ROLE_NAME[role ?? ''] ?? role ?? '—', isCoordinator && role !== 'direksi' ? 'Koordinator' : null].filter(Boolean).join(' + ');
 const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau', finalized: 'Final' };
 export const reportStatus = (status: string | null | undefined) => (status ? STATUS_LABEL[status] ?? status : 'Belum ada laporan');
 const TREND_MAX = 8;
@@ -155,7 +160,7 @@ export async function teamDashboard(db: Db, actor: McpActor, text: string | unde
     return {
       kpiAvg: kpi, s360, final, active: m.is_active,
       out: {
-        nama: m.name, divisi: m.dept, ...(m.id === actor.id ? { diri_sendiri: true } : {}), ...(m.is_active ? {} : { nonaktif: true }),
+        nama: m.name, divisi: m.dept, peran: roleName(m.role, leads.has(m.id)), ...(m.id === actor.id ? { diri_sendiri: true } : {}), ...(m.is_active ? {} : { nonaktif: true }),
         ...(coord.has(m.id) ? { koordinator: coord.get(m.id)!.name } : {}), ...(leads.has(m.id) ? { adalah_koordinator: true } : {}),
         kpi: s(kpi), kpi_per_bulan: months.map(s), skor_360: s(s360), skor_akhir: s(final), kategori: final == null ? null : perfLabelOf(roundScore(final)),
         ...(isProvisional(p.has_360, kpi, s360, rep?.status) ? { catatan: PROVISIONAL } : {}),

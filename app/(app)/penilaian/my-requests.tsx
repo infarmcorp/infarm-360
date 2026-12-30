@@ -2,6 +2,7 @@ import { ArrowRight, ListChecks } from 'lucide-react';
 import type { RequestKind, CorrectionStatus, RelationKind } from '@/lib/database.types';
 import { CARD, CardTitle } from '@/components/infarm-ui';
 import { StatusChip } from '@/components/status-chip';
+import { positionPhrase, positionShort } from '@/lib/relation-label';
 
 export type MyRequest = {
   id: string;
@@ -14,14 +15,10 @@ export type MyRequest = {
   status: CorrectionStatus;
 };
 
-const REL_LABEL: Record<string, string> = {
-  Atasan: 'Atasan', Peer: 'Rekan (Peer)', Cross: 'Lintas Divisi (Cross)', Bawahan: 'Bawahan', Self: 'Diri Sendiri',
-};
-
 /** Judul per jenis permohonan — bahasa pengaju, bukan istilah tabel. */
 function titleOf(r: MyRequest): string {
   if (r.kind === 'remove') return `Hapus penilaian atas ${r.targetName}`;
-  if (r.kind === 'add') return `Menilai ${r.targetName} sebagai ${REL_LABEL[r.newRelation ?? ''] ?? r.newRelation}`;
+  if (r.kind === 'add') return `Menilai ${r.targetName} sebagai ${positionPhrase(r.newRelation)}`;
   return `Koreksi hubungan kerja dengan ${r.targetName}`;
 }
 
@@ -51,7 +48,7 @@ export function MyRequests({ requests }: { requests: MyRequest[] }) {
                 <p className="text-[13px] font-semibold text-ink">{titleOf(r)}</p>
                 {r.kind === 'relation' && (
                   <p className="flex items-center gap-1 text-xs text-ink-soft mt-0.5">
-                    {REL_LABEL[r.oldRelation ?? ''] ?? '—'} <ArrowRight className="w-3.5 h-3.5 shrink-0" /> {REL_LABEL[r.newRelation ?? ''] ?? '—'}
+                    {positionShort(r.oldRelation)} <ArrowRight className="w-3.5 h-3.5 shrink-0" /> {positionShort(r.newRelation)}
                   </p>
                 )}
                 <p className="text-xs text-ink-soft italic mt-1">Alasan Anda: “{r.reason}”</p>

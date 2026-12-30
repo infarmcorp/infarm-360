@@ -5,7 +5,7 @@ import type { McpActor } from './access';
 import { answerFor, READ_ONLY } from './answer';
 import type { Db } from './data';
 import { halaman, QUARTER_RULE, withQuarterNote } from './paging';
-import { KINDS, orgDashboard, pendingSummaries, progress360, proposeSummaries, summaryMaterial } from './hrd-data';
+import { compliance, KINDS, orgDashboard, structureCheck, pendingSummaries, progress360, proposeSummaries, summaryMaterial } from './hrd-data';
 
 const kode = z.string().trim().min(1).max(120).describe('Kode atau nama pegawai dari daftar_belum_diringkas.');
 const jenis = z.enum(KINDS).describe('aspek = per aspek budaya; pertanyaan = per pertanyaan esai; kesimpulan = isian PDF Pegawai, dikerjakan terakhir.');
@@ -38,6 +38,22 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
       description: 'Kelengkapan penilaian 360° wajib di periode aktif per divisi penilai, siapa yang belum lengkap, dan deadline.',
       inputSchema: {}, annotations: READ_ONLY,
     }, () => answer('progress_360', () => progress360(db, origin)));
+  }
+
+  if (actor.hrd.includes('kepatuhan')) {
+    server.registerTool('kepatuhan_penilaian', {
+      title: 'Flag Kepatuhan penilaian',
+      description: 'Penilai yang terlambat atau belum mengirim penilaian 360° wajib setelah deadline di periode aktif, potongan −3 Skor 360° yang berlaku, yang ditetapkan HRD, dan yang belum masuk Skor 360°. Hanya jumlah, tanpa siapa yang dinilai. Mengubah potongan hanya di website.',
+      inputSchema: { halaman }, annotations: READ_ONLY,
+    }, (a) => answer('kepatuhan_penilaian', () => compliance(db, origin, a.halaman)));
+  }
+
+  if (['pegawai', 'struktur', 'pemetaan'].some((p) => actor.hrd.includes(p as never))) {
+    server.registerTool('periksa_data_pegawai', {
+      title: 'Pemeriksaan data pegawai dan struktur',
+      description: 'Hal yang perlu dibereskan HRD: pegawai tanpa atasan, pemimpin tim tanpa manager, supervisor nonaktif yang masih punya anggota, anggota koordinator beda divisi, dan pegawai yang belum dinilai atau tidak punya tugas menilai di pemetaan periode aktif. Hanya pemeriksaan; perbaikan di website.',
+      inputSchema: {}, annotations: READ_ONLY,
+    }, () => answer('periksa_data_pegawai', () => structureCheck(db, origin)));
   }
 
   if (!actor.hrd.includes('laporan')) return;

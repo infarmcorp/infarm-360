@@ -199,7 +199,9 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   tanpa baris `mcp_access` = boleh, hanya baca; HRD penuh hanya bisa **memblokir** (`blocked_at`, 0076). Menyambungkan **wajib login ulang** sandi
   atau Google (`isFreshLogin`, ≤ 10 menit, halaman persetujuan + `decideConsent` tetap ditampilkan; pemilik 2026-12-22 & 2026-12-29) — jangan dilonggarkan.
   Rencana: semua pegawai menyambung lewat **website induk** (satu konektor MCP untuk semua aplikasi Infarm); sambungan langsung dari Claude Pro ditutup
-  setelah website induk siap. Alat untuk Mode Admin HRD belum diputuskan pemilik.
+  setelah website induk siap. HRD Admin (pemilik 2026-12-30): tetap satu konektor; alat muncul per bagian HRD yang dipegang (Laporan → juga
+  `status_laporan_perusahaan`; Kepatuhan → `kepatuhan_penilaian`, jumlah saja tanpa siapa yang dinilai; Pegawai/Struktur/Pemetaan → `periksa_data_pegawai`),
+  hanya baca. HRD jabatan mendapat dua kapasitas sekaligus (atasan + HRD Admin) — petunjuk mewajibkan Claude menyebut kapasitasnya dan bertanya bila dua arti.
   `mcp_usage` = siapa, alat, waktu, hasil, dan pegawai lain yang dibuka (`subject_id`, pemilik 2026-12-22); tanpa pertanyaan & isi jawaban,
   dibuang setelah 90 hari — jangan tambah isi. Sambung/putus/izin Tulis masuk Log Aktivitas (`lib/mcp/audit.ts`).
 - `?next=` login/callback lewat `safeNext` (cegah open redirect).
@@ -370,7 +372,7 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1506 tes / 90 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+  disentuh (±1519 tes / 90 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
 - `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),

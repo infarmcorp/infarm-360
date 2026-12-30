@@ -595,8 +595,13 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
     `loadReportForDireksiReview` + `withoutRaw`.
   - *Pemegang izin HRD* (`hrd-server.ts`, `hrd-data.ts`) per bagian: Dashboard → `dashboard_organisasi`; Progress → `progress_360`; Laporan →
     `laporan_pegawai` semua pegawai/kuartal/status, `daftar_belum_diringkas`, `bahan_ringkasan` (periode aktif & belum Final, prompt sama dengan Ringkas
-    otomatis); Rencana → `rencana_pegawai` semua pegawai.
-  - Belum ada alat: Mode Admin HRD di luar yang di atas (belum diputuskan pemilik), pemegang grant halaman, catatan sesi 1-on-1.
+    otomatis) dan `status_laporan_perusahaan` (link Review & Finalisasi); Rencana → `rencana_pegawai` semua pegawai; Kepatuhan → `kepatuhan_penilaian`
+    (`loadLateSummaries`, jumlah per penilai, tanpa target & tanpa alasan pengecualian, tidak menerapkan potongan tertunda); Pegawai/Struktur/Pemetaan →
+    `periksa_data_pegawai` (`loadTeamGraph`: tanpa atasan, pemimpin tim tanpa manager, `caretaker`, atasan nonaktif yang masih punya anggota, anggota
+    koordinator beda divisi, tanpa penilai / tanpa tugas menilai di periode aktif). Semua hanya baca (pemilik 2026-12-30).
+  - *Dua kapasitas*: HRD jabatan (dan SPV/Manager/koordinator ber-izin HRD) mendapat alat tim + alat HRD sekaligus. Petunjuk server mewajibkan
+    menyebut kapasitas ("Sebagai supervisor divisi …" / "Sebagai HRD Admin") dan bertanya "Tim Anda atau seluruh perusahaan?" bila dua arti.
+  - Belum ada alat: bagian HRD Periode, Pertanyaan, Bobot, Suksesi, Ekspor, Audit, Akses; pemegang grant halaman; catatan sesi 1-on-1.
 - **Komentar mentah lewat Claude hanya HRD bagian Laporan** (pemilik 2026-12-22): server tidak bisa membedakan akun Claude pribadi dari akun
   kantor, jadi aturannya per peran. SPV, koordinator, Manager, Direksi, dan HRD posisi tanpa bagian Laporan mendapat skor + ringkasan HRD + `rating_per_indikator`
   (`indicatorRatings`, rerata tanpa Self; `null` bila penilai < `MIN_RATERS_PER_INDICATOR` = 3 agar penilai tak mudah ditebak; pemilik 2026-12-29) saja (website

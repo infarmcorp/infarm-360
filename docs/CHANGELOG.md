@@ -30,7 +30,12 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - Claude tahu siapa koordinator di tim atasan (hasil uji staging 2026-12-30), dan memegang "peta waktu": kuartal yang sedang berjalan,
   laporan Final terbaru, dan rencana pengembangan yang bisa diisi beserta kuartal pelaksanaannya. Bila "kuartal ini" bisa berarti dua hal
   dengan jawaban berbeda, Claude bertanya dulu dengan pilihan; bila tidak, langsung menjawab dan menyebut nama kuartalnya.
-- Rencana berikutnya: menyambung lewat satu website induk untuk semua aplikasi Infarm. Alat untuk HRD Admin belum diputuskan.
+- **HRD Admin** (2026-12-30) tetap memakai konektor yang sama. Sesuai bagian yang dipegangnya, HRD kini bisa bertanya status laporan
+  seluruh perusahaan, siapa yang terlambat menilai beserta potongannya (jumlah saja, tanpa siapa yang dinilai), dan data pegawai yang perlu
+  dibereskan (pegawai tanpa atasan, atasan nonaktif yang masih punya anggota, pegawai yang belum punya penilai). Semuanya hanya dibaca;
+  perbaikannya tetap di website. HRD yang juga atasan mendapat keduanya, dan Claude diminta menyebut "sebagai supervisor" atau "sebagai
+  HRD Admin" di jawabannya, serta bertanya dulu bila pertanyaannya bisa berarti tim atau seluruh perusahaan.
+- Rencana berikutnya: menyambung lewat satu website induk untuk semua aplikasi Infarm.
 
 ### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (rilis 2026-12-28, tersambung di production)
 - Pegawai yang memakai Infarm Task Manager akan melihat pengingat **Dari Infarm 360** di halaman Tugas saya di sana, juga di kalendernya:

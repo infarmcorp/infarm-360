@@ -4,7 +4,7 @@ import { canCoordinate, canSection, type ActorRow } from '@/lib/auth/roles';
 import { canWriteRole } from './config';
 
 /** Bagian HRD yang punya alat di koneksi Claude. */
-const HRD_PARTS = ['laporan', 'progress', 'dashboard', 'pengembangan'] as const;
+const HRD_PARTS = ['laporan', 'progress', 'dashboard', 'pengembangan', 'kepatuhan', 'pegawai', 'struktur', 'pemetaan'] as const;
 export type HrdPart = (typeof HRD_PARTS)[number];
 /** Lingkup tim, sama dengan menu Supervisor: SPV = timnya, HRD posisi = divisinya (paritas), koordinator = naungannya,
  *  manager = SPV & tim di bawahnya, direksi = yang ia tangani menurut urutan atasan (lib/team-reach.ts) seperti Laporan

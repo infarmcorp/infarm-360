@@ -18,6 +18,9 @@ import { McpUserError, type NoteSubject } from './answer';
 import { pageOf } from './paging';
 import { nameMasker } from './mask';
 import type { Db } from './data';
+import { loadLateSummaries, loadPendingLatePenalties } from '@/lib/late-server';
+import { LATE_PENALTY_360 } from '@/lib/late';
+import { loadTeamGraph } from '@/lib/dev-plan-server';
 import { allPeriods, findPerson, loadPeople, noScores, pickPeriod, roleName } from './team-data';
 
 export const KINDS = ['aspek', 'pertanyaan', 'kesimpulan'] as const;
@@ -222,5 +225,108 @@ export async function proposeSummaries(
   return {
     pegawai: emp.name, kode: emp.emp_code, divisi: emp.dept, jenis: kindName, usulan_tersimpan: Object.keys(items), status: 'Usulan, belum masuk laporan',
     link: `${origin}/laporan/${emp.id}`, catatan: 'HRD perlu membuka link ini di Mode Admin, memeriksa isinya, lalu menekan Pakai.',
+  };
+}
+
+/**
+ * Flag Kepatuhan (bagian Kepatuhan, pemilik 2026-12-30): keterlambatan menilai per PENILAI di periode aktif, seperti halaman
+ * Kepatuhan. Hanya JUMLAH — siapa yang dinilai tidak ikut. Hanya baca: potongan yang belum masuk Skor 360° tidak diterapkan dari
+ * sini (diterapkan saat HRD membuka halaman Kepatuhan di website). Direksi ikut (keputusan pemilik 2026-11-09).
+ */
+export async function compliance(db: Db, origin: string, page = 1) {
+  const ap = await activePeriod(db);
+  const [people, { deadline, byAssessor }] = await Promise.all([loadPeople(db), loadLateSummaries(ap.id)]);
+  const pending = new Set((await loadPendingLatePenalties(ap.id, byAssessor)).map((p) => p.employeeId));
+  const who = new Map(people.map((p) => [p.id, p]));
+  const rows = [...byAssessor].flatMap(([id, s]) => {
+    const p = who.get(id);
+    if (!p || !p.is_active || p.is_external) return [];
+    return [{
+      nama: p.name, divisi: p.dept, peran: roleName(p.role),
+      terlambat_kirim: s.late.filter((l) => l.firstSubmittedAt).length,
+      belum_kirim_lewat_deadline: s.late.filter((l) => !l.firstSubmittedAt).length,
+      potongan_berlaku: s.penalty,
+      ...(s.override != null ? { potongan_otomatis: s.auto, ditetapkan_hrd: s.override === 0 ? 'dikecualikan' : `diubah menjadi ${s.override}` } : {}),
+      ...(pending.has(id) ? { belum_masuk_skor_360: true } : {}),
+    }];
+  }).sort((a, b) => b.potongan_berlaku - a.potongan_berlaku || a.nama.localeCompare(b.nama, 'id'));
+  const passed = !!deadline && new Date(deadline).getTime() < Date.now();
+  const { items, info } = pageOf(rows, page);
+  return {
+    periode: ap.label, deadline: deadline ? formatDateTimeWib(deadline) : null, deadline_sudah_lewat: passed,
+    ringkasan: {
+      penilai_kena_potongan: rows.filter((r) => r.potongan_berlaku > 0).length,
+      penilai_terlambat_kirim: rows.filter((r) => r.terlambat_kirim > 0).length,
+      penilai_belum_kirim_lewat_deadline: rows.filter((r) => r.belum_kirim_lewat_deadline > 0).length,
+      ditetapkan_hrd: rows.filter((r) => 'ditetapkan_hrd' in r).length,
+      potongan_belum_masuk_skor_360: rows.filter((r) => 'belum_masuk_skor_360' in r).length,
+    },
+    penilai: items, ...info,
+    catatan: `${deadline ? (passed ? '' : 'Deadline belum lewat, jadi belum ada yang terlambat. ') : 'Deadline 360° belum diatur di Kelola Periode, jadi keterlambatan belum dihitung. '}Potongan = −${LATE_PENALTY_360} pada Skor 360° penilai yang terlambat atau belum mengirim penilaian wajib (juga AJUAN). Potongan yang belum masuk Skor 360° diterapkan saat HRD membuka halaman Flag Kepatuhan; mengubah atau mengecualikan potongan juga di halaman itu, bukan lewat Claude. Siapa yang dinilai tidak dibuka di sini.`,
+    link: `${origin}/admin/kepatuhan`,
+  };
+}
+
+const LIST_MAX = 40;
+const capped = <T>(xs: T[]) => ({ jumlah: xs.length, daftar: xs.slice(0, LIST_MAX), ...(xs.length > LIST_MAX ? { catatan: `Baru ${LIST_MAX} dari ${xs.length}; sisanya lihat di website.` } : {}) });
+const byNama = (a: { nama: string }, b: { nama: string }) => a.nama.localeCompare(b.nama, 'id');
+
+/**
+ * Pemeriksaan data pegawai & struktur (bagian Pegawai/Struktur/Pemetaan, pemilik 2026-12-30): hal yang perlu dibereskan HRD,
+ * diturunkan dari urutan atasan yang sama dengan website (loadTeamGraph). Hanya baca; perbaikannya di website.
+ */
+export async function structureCheck(db: Db, origin: string) {
+  const [people, graph, spvRows, coordRows, ap] = await Promise.all([
+    loadPeople(db), loadTeamGraph(db as unknown as Parameters<typeof loadTeamGraph>[0]),
+    fetchAllPaged<{ spv_id: string; employee_id: string }>((from, to) =>
+      db.from('spv_team_members').select('spv_id, employee_id').order('spv_id').order('employee_id').range(from, to)),
+    fetchAllPaged<{ coordinator_id: string; employee_id: string }>((from, to) =>
+      db.from('coordinator_team_members').select('coordinator_id, employee_id').order('coordinator_id').order('employee_id').range(from, to)),
+    db.from('periods').select('id, label, has_360').eq('status', 'active').limit(1).maybeSingle().then((r) => { if (r.error) throw new Error(r.error.message); return r.data; }),
+  ]);
+  const who = new Map(people.map((p) => [p.id, p]));
+  const live = people.filter((p) => p.is_active && !p.is_external);
+  const row = (p: { name: string; dept: string; role: string }) => ({ nama: p.name, divisi: p.dept, peran: roleName(p.role) });
+  const leader = (p: { id: string; role: string }) => p.role === 'spv' || graph.leads.has(p.id);
+  const kind = (p: (typeof live)[number]) => graph.resolve(p).kind;
+
+  const noBoss = live.filter((p) => p.role !== 'direksi' && p.role !== 'manager' && !leader(p) && kind(p) === 'direksi').map(row).sort(byNama);
+  const leadNoManager = live.filter((p) => p.role !== 'direksi' && p.role !== 'manager' && leader(p) && kind(p) === 'direksi').map(row).sort(byNama);
+  const caretaker = live.filter((p) => kind(p) === 'caretaker').map(row).sort(byNama);
+  const offBoss = new Map<string, number>();
+  for (const r of spvRows) {
+    const b = who.get(r.spv_id), m = who.get(r.employee_id);
+    if (b && !b.is_active && m?.is_active && r.spv_id !== r.employee_id) offBoss.set(r.spv_id, (offBoss.get(r.spv_id) ?? 0) + 1);
+  }
+  const inactiveBosses = [...offBoss].map(([id, n]) => ({ ...row(who.get(id)!), anggota_aktif: n })).sort(byNama);
+  const crossDept = coordRows.flatMap((r) => {
+    const c = who.get(r.coordinator_id), m = who.get(r.employee_id);
+    return c?.is_active && m?.is_active && c.dept !== m.dept ? [{ nama: m.name, divisi: m.dept, koordinator: c.name, divisi_koordinator: c.dept }] : [];
+  }).sort(byNama);
+
+  let mapping: Record<string, unknown> = { catatan: 'Tidak ada periode aktif dengan umpan balik 360°, jadi pemetaan tidak diperiksa.' };
+  if (ap?.has_360) {
+    const maps = await fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
+      db.from('mappings').select('assessor_id, target_id').eq('period_id', ap.id).eq('is_active', true).order('assessor_id').order('target_id').range(from, to));
+    const rated = new Set(maps.filter((m) => m.assessor_id !== m.target_id).map((m) => m.target_id));
+    const rates = new Set(maps.map((m) => m.assessor_id));
+    const subjects = live.filter((p) => p.role !== 'direksi');
+    mapping = {
+      periode: ap.label,
+      tanpa_penilai: capped(subjects.filter((p) => !rated.has(p.id)).map(row).sort(byNama)),
+      tanpa_tugas_menilai: capped(subjects.filter((p) => !rates.has(p.id)).map(row).sort(byNama)),
+      catatan: 'tanpa_penilai = tidak dinilai siapa pun selain dirinya, jadi skor 360°-nya kosong. Direksi tidak diperiksa. Atur di Pemetaan Penilai.',
+    };
+  }
+  return {
+    pegawai_aktif: live.length,
+    tanpa_atasan: { ...capped(noBoss), arti: 'Tidak punya koordinator, supervisor, atau manager: KPI, persetujuan laporan, dan rencananya ditangani Direksi.' },
+    pemimpin_tim_tanpa_manager: { ...capped(leadNoManager), arti: 'Supervisor atau pemimpin tim tanpa manager: laporannya disetujui Direksi. Bisa memang disengaja.' },
+    supervisor_nonaktif_tanpa_manager: { ...capped(caretaker), arti: 'Supervisornya sudah nonaktif dan tidak ada manager: diurus HRD (Mode Supervisor) dan Direksi.' },
+    atasan_nonaktif_masih_punya_anggota: { ...capped(inactiveBosses), arti: 'Atasan sudah nonaktif tetapi masih tercatat punya anggota aktif. Anggotanya otomatis diurus tingkat berikutnya; pindahkan ke atasan baru di Struktur Organisasi bila perlu.' },
+    anggota_koordinator_beda_divisi: { ...capped(crossDept), arti: 'Anggota koordinator seharusnya sedivisi dengan koordinatornya.' },
+    pemetaan_periode_aktif: mapping,
+    catatan: 'Hanya pemeriksaan. Memperbaiki data dilakukan di website (Kelola Pegawai, Struktur Organisasi, Pemetaan Penilai), bukan lewat Claude.',
+    link: { pegawai: `${origin}/admin/pegawai`, struktur: `${origin}/admin/struktur`, pemetaan: `${origin}/admin/pemetaan` },
   };
 }

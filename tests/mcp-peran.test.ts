@@ -99,10 +99,12 @@ describe('satu konektor, alat mengikuti hak akses website', () => {
       ['direksi', { role: 'direksi', is_hrd_admin: false }, [...LEAD, 'status_laporan_perusahaan', ...TEAM, 'dashboard_organisasi']],
       ['spv', SPV, [...LEAD, ...TEAM]],
       ['koordinator', { role: 'employee', is_hrd_admin: false, is_coordinator: true }, [...LEAD, ...TEAM]],
-      ['hrd penuh', {}, [...LEAD, ...TEAM, 'dashboard_organisasi', 'progress_360', ...SUMMARY]],
+      ['hrd penuh', {}, [...LEAD, 'status_laporan_perusahaan', ...TEAM, 'dashboard_organisasi', 'progress_360', 'kepatuhan_penilaian', 'periksa_data_pegawai', ...SUMMARY]],
       ['hrd terbatas', { hrd_sections: ['progress'] }, [...LEAD, ...TEAM, 'progress_360']],
-      ['pegawai berizin HRD', { role: 'employee', hrd_sections: ['laporan'] }, ['laporan_pegawai', ...SUMMARY]],
-      ['pegawai berizin HRD tanpa bagian yang ada alatnya', { role: 'employee', hrd_sections: ['pegawai'] }, []],
+      ['pegawai berizin HRD', { role: 'employee', hrd_sections: ['laporan'] }, ['status_laporan_perusahaan', 'laporan_pegawai', ...SUMMARY]],
+      ['pegawai berizin HRD bagian Pegawai', { role: 'employee', hrd_sections: ['pegawai'] }, ['periksa_data_pegawai']],
+      ['pegawai berizin HRD bagian Kepatuhan', { role: 'employee', hrd_sections: ['kepatuhan'] }, ['kepatuhan_penilaian']],
+      ['pegawai berizin HRD tanpa bagian yang ada alatnya', { role: 'employee', hrd_sections: ['ekspor'] }, []],
     ];
     for (const [name, o, extra] of cases) {
       as(o);

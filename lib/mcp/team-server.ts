@@ -47,13 +47,14 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
     }, (a) => answer('laporan_pelanggaran', () => violationsFor(db, actor, { kuartal: a.kuartal, status: a.status, terlapor: a.terlapor, tanggunganSaja: a.tanggungan_saja, page: a.halaman }, origin), { untrusted: true }));
   }
 
-  if (actor.team === 'direksi') {
+  // Direksi (Tinjauan Hasil Akhir) dan HRD bagian Laporan (Review & Finalisasi, pemilik 2026-12-30).
+  if (actor.team === 'direksi' || actor.hrd.includes('laporan')) {
     server.registerTool('status_laporan_perusahaan', {
       title: 'Status laporan semua pegawai',
-      description: 'Jumlah laporan semua pegawai per status (belum ada, Draf, Ditinjau, Final) dan per divisi di satu periode, seperti Tinjauan Hasil Akhir.',
+      description: 'Jumlah laporan semua pegawai per status (belum ada, Draf, Ditinjau, Final) dan per divisi di satu periode, juga berapa yang sudah disetujui atasan.',
       inputSchema: { kuartal }, annotations: READ_ONLY,
     }, (a) => answer('status_laporan_perusahaan', async () => {
-      const r = await reportStatusSummary(db, a.kuartal, origin);
+      const r = await reportStatusSummary(db, a.kuartal, origin, actor.hrd.includes('laporan') ? '/admin/laporan' : '/review-hasil');
       return withQuarterNote(r, a.kuartal, QUARTER_RULE.team(r.periode));
     }));
   }

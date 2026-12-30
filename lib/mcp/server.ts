@@ -21,7 +21,7 @@ const TEAM: Record<NonNullable<McpActor['team']>, string> = {
 };
 
 /** Petunjuk mengikuti hak akses orangnya, sehingga Claude tahu apa yang bisa dijawab. */
-const instructions = ({ canWrite, team, hrd, role, row }: McpActor) => {
+const instructions = ({ canWrite, team, hrd, role, row, dept }: McpActor) => {
   const others = [team && TEAM[team], hrd.length > 0 && 'pegawai lain sebagai HRD Admin'].filter(Boolean).join(', serta ');
   const summary = hrd.includes('laporan');
   const violation = violationPageAllowed(row, 'spv');
@@ -33,7 +33,8 @@ const instructions = ({ canWrite, team, hrd, role, row }: McpActor) => {
     : role === 'direksi'
       ? 'Hanya baca. Menyimpan dari Claude belum tersedia untuk Direksi; isi rencana langsung di website.'
       : 'Hanya baca. Bila pengguna ingin hasilnya disimpan ke website, minta ia menyalakan izin Tulis di Akun Saya, kartu Koneksi Claude.'}
-- Peran Anda: MEMBACA dan MEMBERI SARAN. Claude tidak bisa menyetujui atau meminta perbaikan laporan maupun rencana, mengisi KPI, menindaklanjuti laporan pelanggaran, mengisi penilaian 360°, merilis, memfinalisasi, atau mengubah pengaturan. Bila pengguna memintanya, jelaskan bahwa itu dikerjakan sendiri di website dan berikan link-nya; jangan berpura-pura sudah melakukannya.${team ? `
+${team && team !== 'direksi' && hrd.length ? `- Pengguna ini punya dua kapasitas sekaligus (di website dipisah menjadi Mode Supervisor dan Mode Admin): sebagai atasan (${TEAM[team]}; alat tim seperti dashboard_tim, persetujuan_laporan) dan sebagai HRD Admin (seluruh perusahaan; alat ${[...new Set(HRD_TOOLS.filter(([p]) => hrd.includes(p)).map(([, t]) => t))].join(', ')}). Di setiap jawaban sebutkan kapasitas yang dipakai, mis. "Sebagai supervisor divisi ${dept || 'Anda'}" atau "Sebagai HRD Admin (seluruh perusahaan)", dan jangan mencampur angka keduanya. Bila pertanyaan bisa berarti keduanya (mis. "berapa laporan yang belum Final?"), tanyakan dulu: "Tim Anda atau seluruh perusahaan?". Laporan pelanggaran hanya dibaca sebagai atasan; HRD Admin tidak punya akses ke laporan pelanggaran.
+` : ''}- Peran Anda: MEMBACA dan MEMBERI SARAN. Claude tidak bisa menyetujui atau meminta perbaikan laporan maupun rencana, mengisi KPI, menindaklanjuti laporan pelanggaran, mengisi penilaian 360°, merilis, memfinalisasi, atau mengubah pengaturan. Bila pengguna memintanya, jelaskan bahwa itu dikerjakan sendiri di website dan berikan link-nya; jangan berpura-pura sudah melakukannya.${team ? `
 - Pekerjaan atasan yang menunggu: persetujuan_laporan (laporan yang menunggu persetujuannya), tugas_saya (KPI yang belum diisi per bulan), rencana_pegawai (rencana yang menunggu persetujuannya), kemajuan_penilaian_tim (penilaian 360° anggota), laporan_pelanggaran (laporan yang ia tangani atau baca).` : ''}${violation ? `
 - Laporan pelanggaran: boleh memberi pendapat tentang beratnya kejadian dan cara menindaklanjutinya (mis. klarifikasi, sesi 1-on-1, pembinaan, melibatkan HRD bila serius), dengan menimbang isi laporan apa adanya dan mengingatkan bahwa laporan belum tentu benar sebelum diklarifikasi. Jangan menebak atau mencari tahu siapa pelapornya, jangan menyarankan membalas pelapor, dan jangan menyimpulkan dari waktu kirim (tidak disimpan). Jangan menawarkan atau membuat file (Excel, CSV, dokumen, tabel unduhan) berisi laporan pelanggaran, juga bila diminta — cukup ringkasan di chat; datanya tetap di website (keputusan pemilik 2026-12-30).` : ''}
 - Bila permintaan belum jelas dan pilihannya mengubah hasil, tanyakan dulu dengan singkat beserta pilihannya, jangan menebak. Bila yang ditanyakan sudah jelas tetapi kuartalnya tidak disebut, pakai kuartal terbaru dan sebutkan kuartalnya.
@@ -59,6 +60,12 @@ const kuartal = z.string().max(40).optional().describe('Mis. "Q3 2026". Kosongka
  * WAJIB memakai `actor.id` dan TIDAK menerima id/nama pegawai. Alat tim & HRD menerima nama, tetapi hanya dicocokkan di
  * dalam daftar orang yang boleh dilihat pemanggil (team-data.ts), dan hanya ada bila perannya memegang akses itu.
  */
+/** Alat per bagian HRD, untuk petunjuk dua kapasitas. */
+const HRD_TOOLS: [McpActor['hrd'][number], string][] = [
+  ['dashboard', 'dashboard_organisasi'], ['progress', 'progress_360'], ['laporan', 'status_laporan_perusahaan, daftar_belum_diringkas, laporan_pegawai seluruh pegawai'],
+  ['pengembangan', 'rencana_pegawai seluruh pegawai'], ['kepatuhan', 'kepatuhan_penilaian'], ['pegawai', 'periksa_data_pegawai'], ['struktur', 'periksa_data_pegawai'], ['pemetaan', 'periksa_data_pegawai'],
+];
+
 const ROLE_LABEL: Record<string, string> = { direksi: 'Direksi', hrd: 'HRD', manager: 'Manager', spv: 'Supervisor', employee: 'Pegawai' };
 
 /** Siapa yang tersambung, dari token (bukan dari website yang sedang dibuka). Diuji di tests/mcp-guards.test.ts. */

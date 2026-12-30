@@ -37,6 +37,9 @@ vi.mock('@/lib/team-reach', async (orig) => ({ ...(await orig<object>()), direks
 vi.mock('@/lib/orphan-team', async (orig) => ({ ...(await orig<object>()), loadManagedOrphans: async () => [], loadOrphanIds: async () => [] }));
 const visible = vi.fn();
 vi.mock('@/lib/violation-access', async (orig) => ({ ...(await orig<object>()), loadVisibleViolations: (...a: unknown[]) => visible(...a) }));
+const late = vi.fn();
+let pendingLate: { employeeId: string }[] = [];
+vi.mock('@/lib/late-server', () => ({ loadLateSummaries: (...a: unknown[]) => late(...a), loadPendingLatePenalties: async () => pendingLate }));
 vi.mock('@/lib/todos/compute', () => ({ getTodos: async () => [] }));
 vi.mock('@/lib/audit/log', () => ({ logAuditAsService: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: () => {} }));
@@ -98,6 +101,8 @@ beforeEach(() => {
     culture_aspects: [{ id: 'a1', name: 'Integritas' }],
   };
   reach.mockResolvedValue({ handle: [], view: [] });
+  late.mockResolvedValue({ deadline: null, byAssessor: new Map() });
+  pendingLate = [];
   visible.mockResolvedValue({ reports: [], people: new Map() });
 });
 afterEach(() => vi.unstubAllEnvs());
@@ -242,6 +247,68 @@ describe('Direksi', () => {
     expect(a.semua.sudah_disetujui_atasan).toBe(1);
     expect(a.per_divisi.map((d: { divisi: string }) => d.divisi)).toEqual(['BOD', 'Gudang', 'Produksi']);
     expect(a.link).toBe('https://app.test/review-hasil?period=p4');
+  });
+});
+
+describe('HRD Admin (satu konektor, pemilik 2026-12-30)', () => {
+  const HRD = { role: 'hrd', dept: 'HRD-GA', is_hrd_admin: true };
+  const instructionsOf = async () => (await (await call('initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 't', version: '1' } })).json()).result.instructions as string;
+
+  it('HRD jabatan mendapat alat tim + alat HRD Admin; petunjuk meminta menyebut kapasitas dan bertanya bila dua arti', async () => {
+    as(HRD);
+    expect(await toolNames()).toEqual(expect.arrayContaining(['persetujuan_laporan', 'dashboard_tim', 'status_laporan_perusahaan', 'kepatuhan_penilaian', 'periksa_data_pegawai']));
+    const ins = await instructionsOf();
+    expect(ins).toContain('dua kapasitas');
+    expect(ins).toContain('Sebagai supervisor divisi HRD-GA');
+    expect(ins).toContain('Tim Anda atau seluruh perusahaan?');
+    expect(ins).toContain('HRD Admin tidak punya akses ke laporan pelanggaran');
+    as({});
+    expect(await instructionsOf()).not.toContain('dua kapasitas');
+    as({ hrd_sections: ['laporan'], is_hrd_admin: true, role: 'employee' });
+    expect(await instructionsOf()).not.toContain('dua kapasitas');
+  });
+
+  it('status laporan perusahaan untuk HRD bagian Laporan menautkan Review & Finalisasi', async () => {
+    as({ role: 'employee', is_hrd_admin: true, hrd_sections: ['laporan'] });
+    expect((await answer('status_laporan_perusahaan')).link).toBe('https://app.test/admin/laporan?period=p4');
+  });
+
+  it('kepatuhan: jumlah per penilai tanpa siapa yang dinilai; potongan, ketetapan HRD, dan yang belum masuk Skor 360°', async () => {
+    as(HRD);
+    late.mockResolvedValue({ deadline: '2026-01-01T00:00:00Z', byAssessor: new Map([
+      ['e2', { late: [{ targetId: 'e3', firstSubmittedAt: '2026-01-02T00:00:00Z', kind: 'wajib' }, { targetId: 'e5', firstSubmittedAt: null, kind: 'ajuan' }], waived: false, waiveReason: null, override: null, auto: 3, penalty: 3 }],
+      ['e3', { late: [{ targetId: 'e2', firstSubmittedAt: null, kind: 'wajib' }], waived: true, waiveReason: 'sakit', override: 0, auto: 3, penalty: 0 }],
+    ]) });
+    pendingLate = [{ employeeId: 'e2' }];
+    const a = await answer('kepatuhan_penilaian');
+    expect(a.deadline_sudah_lewat).toBe(true);
+    expect(a.ringkasan).toEqual({ penilai_kena_potongan: 1, penilai_terlambat_kirim: 1, penilai_belum_kirim_lewat_deadline: 2, ditetapkan_hrd: 1, potongan_belum_masuk_skor_360: 1 });
+    expect(a.penilai[0]).toEqual({ nama: 'Budi Santoso', divisi: 'Produksi', peran: 'Pegawai', terlambat_kirim: 1, belum_kirim_lewat_deadline: 1, potongan_berlaku: 3, belum_masuk_skor_360: true });
+    expect(a.penilai[1]).toMatchObject({ nama: 'Cia Lestari', potongan_berlaku: 0, ditetapkan_hrd: 'dikecualikan' });
+    const text = JSON.stringify(a);
+    expect(text).not.toContain('sakit');
+    expect(text).not.toContain('Eko Luar');
+    expect(queries.filter((q) => q.op !== 'select' && q.table !== 'mcp_usage')).toEqual([]);
+  });
+
+  it('pemeriksaan data: tanpa atasan, pemimpin tanpa manager, atasan nonaktif, koordinator beda divisi, tanpa penilai', async () => {
+    as(HRD);
+    tables.employees.push({ ...base, id: 'k1', emp_code: 'K-1', name: 'Kiki Koordinator', dept: 'Gudang', is_coordinator: true },
+      { ...base, id: 'x9', emp_code: 'X-9', name: 'Xena Keluar', role: 'spv', is_active: false });
+    tables.spv_team_members.push({ spv_id: 'x9', employee_id: 'k1' });
+    const a = await answer('periksa_data_pegawai');
+    expect(a.tanpa_atasan.daftar.map((p: { nama: string }) => p.nama)).toEqual(['Eko Luar']);
+    expect(a.pemimpin_tim_tanpa_manager.daftar.map((p: { nama: string }) => p.nama)).toEqual(['Sari Supervisor']);
+    expect(a.supervisor_nonaktif_tanpa_manager.daftar.map((p: { nama: string }) => p.nama)).toEqual(['Kiki Koordinator']);
+    expect(a.atasan_nonaktif_masih_punya_anggota.daftar).toEqual([{ nama: 'Xena Keluar', divisi: 'Produksi', peran: 'Supervisor', anggota_aktif: 1 }]);
+    expect(a.anggota_koordinator_beda_divisi.daftar).toEqual([{ nama: 'Dedi Koordinasi', divisi: 'Produksi', koordinator: 'Kiki Koordinator', divisi_koordinator: 'Gudang' }]);
+    expect(a.pemetaan_periode_aktif.tanpa_penilai.daftar.map((p: { nama: string }) => p.nama)).toEqual(['Dedi Koordinasi', 'Kiki Koordinator']);
+    expect(queries.filter((q) => q.op !== 'select' && q.table !== 'mcp_usage')).toEqual([]);
+  });
+
+  it('SPV tanpa izin HRD tidak mendapat alat HRD Admin', async () => {
+    const names = await toolNames();
+    for (const t of ['kepatuhan_penilaian', 'periksa_data_pegawai', 'status_laporan_perusahaan']) expect(names).not.toContain(t);
   });
 });
 

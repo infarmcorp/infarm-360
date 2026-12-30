@@ -273,7 +273,7 @@ Dipindah ke §2 bila diputuskan dikerjakan.
   berlaku untuk menyambung, dan Claude hanya membaca + memberi saran untuk semua atasan (supervisor, koordinator, Manager, Direksi):
   persetujuan yang menunggu, KPI yang belum diisi, kemajuan penilaian tim, laporan pelanggaran, dan untuk Direksi status laporan seluruh
   perusahaan. Menyetujui, mengisi KPI, dan menindaklanjuti tetap di website. Perubahan database 0076 sudah di staging (2026-12-29).
-  🔑 Pemilik mencobanya lewat Claude. 🔑 Belum diputuskan: alat untuk HRD Admin. Berikutnya: menyambung lewat website induk (satu konektor untuk
+  🔑 Pemilik mencobanya lewat Claude. HRD Admin kini juga bisa bertanya status laporan seluruh perusahaan, kepatuhan penilaian, dan data pegawai yang perlu dibereskan (2026-12-30). Berikutnya: menyambung lewat website induk (satu konektor untuk
   semua aplikasi Infarm), lalu sambungan langsung dari Claude Pro ditutup; catatan sesi 1-on-1 untuk atasan.
   Sebelum rilis: 🔑 persetujuan HRD/Direksi soal data di akun Claude pribadi, 🔑 uji coba 5–10 orang, dan
   perubahan database 0067 sampai 0072 serta 0076 di production. Alternatif dari API berbayar yang ditolak karena biaya. Rincian di Notion: Catatan

@@ -11,6 +11,7 @@ export const claudeReach = (a: Pick<McpActor, 'team' | 'hrd' | 'role'>): ClaudeR
 
 const HRD_ITEMS: Record<HrdPart, string> = {
   dashboard: 'Dashboard organisasi', laporan: 'Laporan semua pegawai + komentar anonim', progress: 'Progress 360°', pengembangan: 'Rencana pengembangan semua pegawai',
+  kepatuhan: 'Kepatuhan penilaian', pegawai: 'Pemeriksaan data pegawai', struktur: 'Pemeriksaan data pegawai', pemetaan: 'Pemeriksaan data pegawai',
 };
 
 type Group = { who: string; items: string[] };
@@ -28,7 +29,7 @@ function readGroups({ team, direksi, hrd }: ClaudeReach): Group[] {
       ],
     }] : []),
     ...(direksi ? [{ who: 'Perusahaan', items: ['Dashboard Organisasi', 'Status laporan semua pegawai', 'Laporan semua pegawai (tanpa komentar asli)', 'Semua laporan pelanggaran'] }] : []),
-    ...(hrd.length ? [{ who: 'HRD Admin', items: hrd.map((h) => HRD_ITEMS[h]) }] : []),
+    ...(hrd.length ? [{ who: 'HRD Admin', items: [...new Set([...hrd.map((h) => HRD_ITEMS[h]), ...(hrd.includes('laporan') ? ['Status laporan semua pegawai'] : [])])] }] : []),
   ];
 }
 function writeGroups({ hrd }: ClaudeReach): Group[] {

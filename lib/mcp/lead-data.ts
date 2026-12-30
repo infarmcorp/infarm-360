@@ -258,7 +258,7 @@ export async function violationsFor(
 }
 
 /** Status laporan semua pegawai satu periode (Tinjauan Hasil Akhir Direksi): jumlah per status, per divisi. */
-export async function reportStatusSummary(db: Db, text: string | undefined, origin: string) {
+export async function reportStatusSummary(db: Db, text: string | undefined, origin: string, page = '/review-hasil') {
   const [periods, people] = await Promise.all([allPeriods(db), loadPeople(db)]);
   const p = pickPeriod(periods, text);
   const reports = await fetchAllPaged<Report>((from, to) =>
@@ -271,6 +271,6 @@ export async function reportStatusSummary(db: Db, text: string | undefined, orig
     semua: { ...tally(rows), sudah_disetujui_atasan: rows.filter((x) => x.r?.spv_acc).length },
     per_divisi: [...new Set(rows.map((x) => x.e.dept))].sort().map((d) => ({ divisi: d, ...tally(rows.filter((x) => x.e.dept === d)) })),
     arti_status: 'Draf = disusun HRD; Ditinjau = dirilis HRD ke atasan untuk disetujui; Final = difinalisasi dan bisa dibuka pegawai.',
-    link: `${origin}/review-hasil?period=${p.id}`,
+    link: `${origin}${page}?period=${p.id}`,
   };
 }

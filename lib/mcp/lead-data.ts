@@ -233,7 +233,7 @@ export async function violationsFor(db: Db, actor: McpActor, opts: { kuartal?: s
     per_kategori: countBy(inPeriod.map((r) => violationCategoryLabel(r, aspectName))),
     per_peran_terlapor: countBy(inPeriod.map((r) => { const t = people.get(r.target_id); return t ? roleName(t.role, !!t.is_coordinator) : '—'; })),
     laporan: items, ...info,
-    catatan: 'Pelapor tidak diketahui dan waktu kirim sengaja tidak disimpan, jadi pertanyaan "laporan hari ini" tidak bisa dijawab; tanggal yang ada = tanggal kejadian. Status dan tanggapan diubah sendiri di website, menu Laporan Pelanggaran.',
+    catatan: 'Pelapor tidak diketahui dan waktu kirim sengaja tidak disimpan, jadi pertanyaan "laporan hari ini" tidak bisa dijawab; tanggal yang ada = tanggal kejadian. Status dan tanggapan diubah sendiri di website, menu Laporan Pelanggaran. Jangan membuat atau menawarkan file (Excel, CSV, dokumen) berisi laporan ini; cukup ringkasan di chat.',
     link: `${origin}/admin/pelanggaran${period ? `?period=${period.id}` : ''}`,
   };
 }

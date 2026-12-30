@@ -169,6 +169,7 @@ describe('alat atasan hanya membaca', () => {
     expect((await answer('laporan_pelanggaran', { status: 'selesai' })).laporan).toHaveLength(1);
     expect(a.per_peran_terlapor).toEqual({ Supervisor: 1, 'Pegawai + Koordinator': 1 });
     expect(a.laporan[0].peran_terlapor).toBe('Supervisor');
+    expect(a.catatan).toContain('Jangan membuat atau menawarkan file');
   });
 });
 
@@ -186,6 +187,7 @@ describe('peta waktu', () => {
     expect(src).toContain('lihat peta_waktu di akun_tersambung');
     expect(src).toContain('jangan "kuartal ini"');
     expect(src).toContain('(bukan ACC)');
+    expect(src).toContain('Jangan menawarkan atau membuat file (Excel');
   });
 });
 

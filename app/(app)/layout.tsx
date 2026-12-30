@@ -5,6 +5,7 @@ import { canAdmin } from '@/lib/auth/roles';
 import { getTodos } from '@/lib/todos/compute';
 import { direksiReach, kpiHandled } from '@/lib/team-reach';
 import { AppShell, type Role } from './app-shell';
+import { aiSummaryEnabled } from '@/lib/ai/gemini';
 
 /**
  * Shell aplikasi (route group `(app)`): sidebar persisten + konten yang berganti,
@@ -55,6 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       isCoordinator={isCoordinator}
       hrdSections={emp?.hrd_sections ?? null}
       pageGrants={grantRows ?? []}
+      aiSettings={aiSummaryEnabled()}
       isExternal={!!emp?.is_external}
       direksiKpi={direksiKpi}
       hrdMode={hrdMode}

@@ -28,7 +28,7 @@ export function CorrectionButton({
 
   function submit() {
     setErr(null);
-    if (!newRel) { setErr('Pilih posisi Anda yang semestinya.'); return; }
+    if (!newRel) { setErr('Pilih relasi yang semestinya.'); return; }
     start(async () => {
       const res = await requestCorrection(mappingId, targetId, currentRelation, newRel, reason);
       if (res.ok) { setOpen(false); setReason(''); setNewRel(''); }
@@ -45,19 +45,19 @@ export function CorrectionButton({
       <Modal open={open} title="Koreksi Relasi Kerja" busy={busy} onClose={close}>
         <p className="text-[13px] text-ink-soft leading-relaxed">Ajukan penyesuaian garis hubungan penilaian dengan <strong>{targetName}</strong>. HRD akan memeriksa pengajuan ini.</p>
         <div>
-          <label className={FIELD_LABEL}>Posisi Anda Saat Ini</label>
+          <label className={FIELD_LABEL}>Garis Hubungan Saat Ini</label>
           <div className="flex items-center min-h-9 text-[13px] font-semibold text-ink bg-neutral-tint px-3 rounded-control border border-line">{positionShort(currentRelation)}</div>
         </div>
         <div>
-          <label className={FIELD_LABEL}>Posisi Anda yang Semestinya</label>
+          <label className={FIELD_LABEL}>Relasi yang Semestinya</label>
           <select value={newRel} onChange={(e) => setNewRel(e.target.value)} disabled={busy}
             className={`${FIELD} w-full`}>
-            <option value="">— Pilih Posisi Anda —</option>
-            {REQUEST_RELATIONS.filter((r) => r !== currentRelation).map((r) => <option key={r} value={r}>{POSITION_OPTION[r]}</option>)}
+            <option value="">— Pilih Hubungan —</option>
+            {REQUEST_RELATIONS.filter((r) => r !== currentRelation).map((r) => <option key={r} value={r}>{r === 'Peer' ? positionShort(r) : POSITION_OPTION[r]}</option>)}
           </select>
           <p className="text-xs text-ink-soft mt-1">
             {newRel && <>Anda akan menilai <strong className="text-ink">{targetName}</strong> sebagai <strong className="text-ink">{positionPhrase(newRel)}</strong>. </>}
-            Posisi ini menentukan bobot penilaian Anda.
+            Hubungan ini menentukan bobot penilaian Anda.
           </p>
         </div>
         <div>

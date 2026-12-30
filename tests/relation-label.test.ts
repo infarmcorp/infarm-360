@@ -12,6 +12,8 @@ describe('arah garis hubungan = posisi penilai terhadap yang dinilai', () => {
   it('pilihan form dibaca dari sudut penilai', () => {
     expect(POSITION_OPTION.Atasan).toBe('Saya atasannya');
     expect(POSITION_OPTION.Bawahan).toBe('Saya bawahannya');
+    expect(POSITION_OPTION.Peer).toBe('Rekan sejawat (Peer)'); // sesuai video panduan
+    expect(POSITION_OPTION.Cross).toBe('Lintas Divisi (Cross)');
     expect([...REQUEST_RELATIONS].sort()).toEqual(['Atasan', 'Bawahan', 'Cross', 'Peer']);
   });
 
@@ -37,7 +39,7 @@ describe('arah garis hubungan = posisi penilai terhadap yang dinilai', () => {
   it('form Ajukan Penilaian & Minta Koreksi memakai pilihan yang sama, tanpa pilihan awal', () => {
     for (const f of ['request-assessment-form.tsx', 'correction-button.tsx']) {
       const src = readFileSync(join('app/(app)/penilaian', f), 'utf8');
-      expect(src).toContain('POSITION_OPTION[r]');
+      expect(src).toContain('POSITION_OPTION[r]}</option>');
       expect(src).toContain('<option value="">');
       expect(src).not.toMatch(/(atasan|bawahan) saya/i);
     }

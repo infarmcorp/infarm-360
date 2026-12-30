@@ -11,7 +11,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 ### 2026-12-30 — Arah hubungan di pengajuan penilaian diperbaiki
 - Form **Ajukan Penilaian** dulu menawarkan "Atasan saya" / "Bawahan saya", padahal yang disimpan dan dipakai untuk bobot adalah
   posisi **penilai**. Akibatnya bawahan yang menilai atasannya tercatat sebagai atasan (terjadi pada satu penilaian di Q3 2026).
-- Kini form menanyakan **posisi Anda** ("Saya atasannya", "Saya bawahannya", dst.), wajib dipilih, dan menampilkan kalimat penegas.
+- Pilihannya kini "Saya atasannya" / "Saya bawahannya", wajib dipilih, dan diikuti kalimat penegas. Teks Rekan sejawat (Peer) dan
+  Lintas Divisi (Cross) tetap, supaya video panduan tidak perlu diubah (keputusan pemilik).
   Minta Koreksi, daftar penilaian, Permohonan Saya, dan layar persetujuan HRD memakai arah yang sama.
 - Rumus skor dan data lama tidak berubah. Koreksi skor Q3 menunggu keputusan HRD.
 

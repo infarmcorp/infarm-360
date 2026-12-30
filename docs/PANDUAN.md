@@ -157,8 +157,8 @@ atau form sedang ditutup HRD.
 Fitur "Hak Penilaian Ad-Hoc Mandiri" (menambah rekan langsung) **sudah tidak ada**. Penggantinya:
 1. Klik **Ajukan Penilaian**.
 2. Pilih rekan (pegawai aktif, bukan Direksi, bukan penilai eksternal, belum ada di daftar Anda).
-3. Pilih **posisi Anda** terhadap rekan itu: **Saya atasannya / Saya bawahannya / Saya rekannya (Peer) / Saya dari divisi
-   lain (Cross)**. Contoh: untuk menilai atasan Anda, pilih **Saya bawahannya**.
+3. Pilih hubungan Anda dengan rekan itu: **Saya atasannya / Rekan sejawat (Peer) / Lintas Divisi (Cross) / Saya
+   bawahannya**. Contoh: untuk menilai atasan Anda, pilih **Saya bawahannya**.
 4. Pilih alasan. Pilihan "Lainnya" wajib keterangan minimal 5 karakter.
 5. Kirim. Permohonan menunggu keputusan HRD.
 

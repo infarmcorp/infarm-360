@@ -5,15 +5,18 @@
  * Jangan menulis "Atasan saya" / "Bawahan saya": artinya terbalik ("dia atasan saya"). Karena label itu, di Q3 2026
  * seorang bawahan tercatat sebagai atasan orang yang dinilainya. Dikunci tests/relation-label.test.ts.
  */
-export const REQUEST_RELATIONS = ['Atasan', 'Bawahan', 'Peer', 'Cross'] as const;
+export const REQUEST_RELATIONS = ['Atasan', 'Peer', 'Cross', 'Bawahan'] as const;
 export type RequestRelation = (typeof REQUEST_RELATIONS)[number];
 
-/** Pilihan di form pegawai, dibaca dari sudut penilai. */
+/**
+ * Pilihan di form pegawai, dibaca dari sudut penilai. Teks Peer & Cross sengaja tetap seperti semula
+ * (video panduan sudah dibuat, pemilik 2026-12-30); yang membingungkan hanya Atasan/Bawahan.
+ */
 export const POSITION_OPTION: Record<RequestRelation, string> = {
   Atasan: 'Saya atasannya',
   Bawahan: 'Saya bawahannya',
-  Peer: 'Saya rekannya (Peer)',
-  Cross: 'Saya dari divisi lain (Cross)',
+  Peer: 'Rekan sejawat (Peer)',
+  Cross: 'Lintas Divisi (Cross)',
 };
 
 const POSITION_SHORT: Record<string, string> = {
@@ -21,7 +24,7 @@ const POSITION_SHORT: Record<string, string> = {
 };
 
 const POSITION_PHRASE: Record<string, string> = {
-  Atasan: 'atasannya', Bawahan: 'bawahannya', Peer: 'rekannya (Peer)', Cross: 'rekan lintas divisi (Cross)', Self: 'dirinya sendiri',
+  Atasan: 'atasannya', Bawahan: 'bawahannya', Peer: 'rekan sejawat (Peer)', Cross: 'rekan lintas divisi (Cross)', Self: 'dirinya sendiri',
 };
 
 /** Label ringkas untuk daftar milik penilai sendiri. */

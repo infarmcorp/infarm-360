@@ -48,7 +48,7 @@ export function RequestAssessmentButton({ candidates }: { candidates: Candidate[
   function submit() {
     setErr(null);
     if (!targetId) { setErr('Pilih rekan yang ingin Anda nilai.'); return; }
-    if (!relation) { setErr('Pilih posisi Anda terhadap rekan yang dinilai.'); return; }
+    if (!relation) { setErr('Pilih hubungan Anda dengan rekan yang dinilai.'); return; }
     if (isOther && reasonOther.trim().length < 5) { setErr('Isi keterangan alasan (minimal 5 karakter) untuk pilihan "Lainnya".'); return; }
     start(async () => {
       const res = await requestNewAssessment(targetId, relation, finalReason);
@@ -86,17 +86,17 @@ export function RequestAssessmentButton({ candidates }: { candidates: Candidate[
             />
           </div>
           <div>
-            <label className={FIELD_LABEL}>Posisi Anda terhadap {targetName ?? 'Rekan yang Dinilai'}</label>
+            <label className={FIELD_LABEL}>Hubungan dengan Rekan yang Dinilai</label>
             <select value={relation} onChange={(e) => setRelation(e.target.value)} disabled={busy}
               className={`${FIELD} w-full`}>
-              <option value="">— Pilih Posisi Anda —</option>
+              <option value="">— Pilih Hubungan —</option>
               {REQUEST_RELATIONS.map((r) => <option key={r} value={r}>{POSITION_OPTION[r]}</option>)}
             </select>
           </div>
         </div>
         <p className="text-xs text-ink-soft">
           {targetName && relation && <>Anda akan menilai <strong className="text-ink">{targetName}</strong> sebagai <strong className="text-ink">{positionPhrase(relation)}</strong>. </>}
-          Posisi ini menentukan bobot penilaian Anda.
+          Hubungan ini menentukan bobot penilaian Anda.
         </p>
 
         <div>

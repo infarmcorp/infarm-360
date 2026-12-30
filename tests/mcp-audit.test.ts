@@ -134,6 +134,14 @@ describe('temuan 10: orang di luar lingkup ditolak di setiap alat tim/HRD', () =
     expect(list.pegawai.map((p: { nama: string }) => p.nama)).toEqual(['Budi Santoso']);
   });
 
+  it('rencana_pegawai tanpa kuartal memilih kuartal Final terbaru DI LINGKUP pemanggil, bukan se-perusahaan', async () => {
+    tables.final_reports.push({ employee_id: 'e3', period_id: 'p4', status: 'finalized', final_score: 80 });
+    tables.development_plans = [{ id: 'dp2', employee_id: 'e2', source_period_id: 'p3', status: 'waiting_supervisor' }];
+    const list = await answer('rencana_pegawai', {});
+    expect(list.dari_laporan).toBe('Q3 2026');
+    expect(list.menunggu_persetujuan_anda).toBe(1);
+  });
+
   it('dashboard_tim & tren_tim — koordinator hanya melihat naungannya', async () => {
     as({ role: 'employee', is_coordinator: true });
     tables.coordinator_team_members = [{ coordinator_id: 'u1', employee_id: 'e4' }];

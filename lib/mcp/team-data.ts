@@ -323,7 +323,12 @@ export async function teamPlans(db: Db, actor: McpActor, who: string | undefined
   if (!periods.length) throw new McpUserError('Belum ada laporan yang Final.');
   const me = { id: actor.id, ...actor.row }, hrd = actor.hrd.includes('pengembangan');
   const seen = people.filter((e) => e.id !== actor.id && (hrd || canViewPlan(resolve(e), me, e.id, 'spv')));
-  const p = text?.trim() ? matchQuarter(periods, text) : periods[0];
+  // Tanpa kuartal: kuartal terbaru yang punya laporan Final DI LINGKUP pemanggil, bukan terbaru se-perusahaan (uji Manager
+  // Sales 2026-12-30: data contoh divisi lain membuat Q4 terpilih, padahal rencana timnya berasal dari laporan Q3).
+  const seenFinal = text?.trim() ? [] : await fetchAllByIds<{ period_id: string }>(seen.map((e) => e.id), (chunk, from, to) =>
+    db.from('final_reports').select('period_id').eq('status', 'finalized').in('employee_id', chunk).order('period_id').order('employee_id').range(from, to));
+  const mineFinal = new Set(seenFinal.map((f) => f.period_id));
+  const p = text?.trim() ? matchQuarter(periods, text) : periods.find((x) => mineFinal.has(x.id)) ?? periods[0];
   if (!p) throw new McpUserError(`Belum ada laporan Final di periode itu. Yang tersedia: ${periods.map((x) => x.label).join(', ')}.`);
   const base = { dari_laporan: p.label, dijalankan_di: nextQuarterLabel(p.label), ...planDeadline(p.dev_plan_due), ditutup_hrd: !!p.dev_plan_closed_at };
 

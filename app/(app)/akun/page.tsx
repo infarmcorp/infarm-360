@@ -1,10 +1,16 @@
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { BookOpen, CirclePlay, ExternalLink, KeyRound, UserRound, type LucideIcon } from 'lucide-react';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDE_VIDEO } from '@/lib/panduan';
+import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
+import { mcpEligibility, type McpActor } from '@/lib/mcp/access';
+import { claudeReach } from '@/components/claude-permissions';
 import { AkunForm } from './akun-form';
+import { ClaudeCard, type ClaudeConnection } from './claude-card';
+import { usedSince } from '@/lib/mcp/used-since';
 
 const ROLE_LABEL: Record<string, string> = {
   employee: 'Pegawai Operasional', spv: 'Supervisor', hrd: 'HRD Admin', direksi: 'Direktur',
@@ -17,6 +23,9 @@ export default async function AkunPage() {
   if (!user) redirect('/login');
   const { data: me } = await supabase.from('employees')
     .select('name, dept, role, emp_code').eq('id', user.id).maybeSingle();
+
+  const access = mcpEnabled() ? await mcpEligibility(user.id) : null;
+  const claude = access?.ok ? await claudeConnection(supabase, access.actor) : null;
 
   return (
     // Lebar PENUH (tanpa max-w/mx-auto) + tata letak 2 kolom di layar lebar: identitas di kiri,
@@ -55,6 +64,7 @@ export default async function AkunPage() {
               <ExternalLink className="w-3.5 h-3.5 mt-1 shrink-0 text-ink-soft" aria-hidden />
             </a>
           </Section>
+          {claude && <ClaudeCard {...claude} />}
         </div>
 
         {/* Kolom kanan — ganti sandi */}
@@ -69,6 +79,24 @@ export default async function AkunPage() {
       </div>
     </main>
   );
+}
+
+/** Data kartu Koneksi Claude; alamatnya mengikuti alamat website yang sedang dibuka (staging/production). */
+async function claudeConnection(supabase: Awaited<ReturnType<typeof createClient>>, actor: McpActor): Promise<ClaudeConnection> {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? '';
+  const proto = h.get('x-forwarded-proto') ?? 'https';
+  const ids = mcpClientIds();
+  const [{ data: grants }, { data: used }] = await Promise.all([
+    supabase.auth.oauth.listGrants(),
+    // Pemakaian terakhir oleh akun INI (mcp_usage hanya service_role). Gagal baca = tak diketahui, kartu tetap tampil.
+    createAdminClient().from('mcp_usage').select('created_at').eq('employee_id', actor.id).order('created_at', { ascending: false }).limit(1),
+  ]);
+  const grant = (grants ?? []).filter((g) => ids.includes(g.client.id)).sort((a, b) => b.granted_at.localeCompare(a.granted_at))[0];
+  return {
+    reach: claudeReach(actor), url: `${proto}://${host}${MCP_PATH}`, clientId: ids[0],
+    connected: !!grant, canWrite: actor.canWrite, lastUsed: usedSince(used?.[0]?.created_at, grant?.granted_at),
+  };
 }
 
 /** Kartu section: hanya untuk kelompok isi yang berdiri sendiri (identitas, sandi). */

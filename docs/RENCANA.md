@@ -47,28 +47,28 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
-- 🔑⬜ **Istilah "supervisor"** (2026-12-26): saat rilis, ganti "SPV" di panduan Notion 2A–2G dan ambil ulang gambar
-  layar yang memuat "Mode SPV" atau "Rilis ke SPV". Sengaja belum diubah karena aplikasi yang dipakai pegawai masih menulis "SPV".
-- 🔑⬜ **Peran Manager** (2026-12-24):
-  - perubahan database **0075** sudah di staging dan production (2026-12-26). 🔑 setelah tayang: pasangkan manager di Kelola Pegawai;
-  - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web saat rilis;
-  - ⬜ saat rilis, tambahkan manager ke panduan Notion 2A–2F dan ambil ulang gambar layarnya.
-- 🔑⬜ **Laporan pelanggaran ke atasan** (2026-12-24, di `dev`):
-  - perubahan database **0074** sudah di staging dan production (2026-12-26);
-  - 🔑 uji di Preview `dev` sebagai koordinator, SPV, Direksi, dan HRD (HRD di Mode Admin harus ditolak);
-  - 🔑 sebelum rilis: beri tahu HRD bahwa akses bacanya berakhir, dan HRD/Direksi menyelesaikan serah terima laporan lama yang belum selesai;
-  - saat rilis: perbarui halaman Notion per peran (2A–2F) dan catat di Daily Report. Sengaja belum diubah karena halaman itu
-    dibaca pegawai, sedangkan aplikasi yang mereka pakai masih alur lama. Gambar layar yang usang: pop-up Laporkan Pelanggaran,
-    Laporan Saya, halaman Laporan Pelanggaran, dan menu samping SPV/Koordinator/HRD.
-- 🔑🔄 **Masuk dengan Google** (2026-12-24): sudah diuji di staging. Urutan di production ([TEKNIS.md](TEKNIS.md) §3.6):
-  - 🔑 backup, lalu jalankan perubahan database **0073**;
-  - 🔑 setelah kodenya tayang: isi alamat Kebijakan Privasi di Google Cloud Console, publikasikan, baru nyalakan Google di Supabase;
+- 🔑⬜ **Setelah rilis 2026-12-26** (istilah "supervisor", peran Manager, Direksi bisa dilaporkan; perubahan database 0074 & 0075 sudah di production):
+  - 🔑 pasangkan manager di Kelola Pegawai, dan periksa pegawai yang kolom Atasannya kosong (kini langsung ke Direksi);
+  - ✅ panduan Notion 2A–2G sudah disesuaikan (2026-12-28) dan dicatat di Daily Report;
+  - ⬜ Notion: Peta Aplikasi, Bab 1, dan Bab 2 masih memakai istilah lama ("SPV");
+  - 🔑 terbitkan halaman Notion **Panduan Manager** (2G) ke web;
+  - ⬜ ambil ulang gambar layar yang usang: pop-up Laporkan Pelanggaran, Laporan Saya, Laporan Pelanggaran, menu samping, "Mode SPV", "Rilis ke SPV";
+  - 🔑 beri tahu HRD bahwa akses baca laporan pelanggaran sudah berakhir; laporan lama dilanjutkan Direksi.
+- 🔑🔄 **Masuk dengan Google** (2026-12-24, kodenya sudah di production). Langkah di [TEKNIS.md](TEKNIS.md) §3.6:
+  - 🔑 backup, lalu jalankan perubahan database **0073** di production bila belum;
+  - 🔑 isi alamat Kebijakan Privasi di Google Cloud Console, publikasikan, baru nyalakan Google di Supabase;
   - 🔑 pastikan email tiap pegawai di Kelola Pegawai sama dengan Gmail yang dipakainya;
-  - perbarui halaman Notion per peran (bagian cara masuk, ambil ulang gambar halaman login), lalu umumkan ke pegawai;
-  - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login.
-- 🔑⬜ **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): jalankan perubahan database **0065** di staging
-  lalu production. Tanpa itu Manajemen Akses tetap jalan, hanya isian Bidang yang "belum aktif". Setelah aktif, HRD
-  boleh mengisi bidang tiap koordinator (keterangan saja).
+  - perbarui PANDUAN dan halaman Notion per peran (bagian cara masuk, ambil ulang gambar halaman login), lalu umumkan ke pegawai;
+  - nanti, setelah hampir semua pegawai masuk lewat Google: tutup login sandi dan hapus daftar nama di halaman login. Yang harus
+    diputuskan saat itu: pegawai tanpa akun Google (menyambungkan Claude sudah bisa lewat Google sejak 2026-12-29).
+- 🔑🔄 **Tugas penilaian 360° di Infarm Task Manager** (dirilis 2026-12-28, sambungan production sudah diuji). Langkah pasang di [TEKNIS.md](TEKNIS.md) §3.7.
+  Tampil di bagian "Dari Infarm 360" yang hanya dilihat pemiliknya: kemajuan dan deadline, tanpa nama. Hilang saat form ditutup. Sisa:
+  - 🔑 samakan email 3 pengguna di kedua website asli;
+  - 🔑 saat form Q4 dibuka: pastikan pengingatnya muncul dengan angka yang benar.
+- 🔑🔄 **Pengetatan keamanan** (kodenya dirilis 2026-12-26; perubahan database **0066** sudah di production sejak 2026-12-21).
+  Sisa: buka halaman utama tiap peran di production.
+- 🔑🔄 **Bidang Koordinator** (2026-11-19, di `dev`, belum dirilis): perubahan database **0065** sudah terpasang di staging
+  dan production (2026-12-21). Setelah kodenya dirilis, HRD boleh mengisi bidang tiap koordinator (keterangan saja).
 - 🔑⬜ **PDF Pegawai** (2026-11-17, di `dev`, belum dirilis): jalankan perubahan database **0063** di staging lalu
   production (tanpa itu PDF tetap jalan dengan jadwal bawaan, hanya simpan pengaturan yang "belum aktif"). Uji di
   Preview: cetak satu laporan Final ke PDF dan bandingkan dengan templat HRD (pemotongan halaman, warna, nomor halaman).
@@ -267,6 +267,23 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 
 Dipindah ke §2 bila diputuskan dikerjakan.
 
+- **Koneksi Claude (MCP), kode di `dev`, hanya hidup di staging (2026-12-21).** Satu konektor untuk semua peran: yang bisa ditanyakan
+  mengikuti akses orangnya di website. Tahap pegawai sudah dicoba pemilik lewat Claude. Tahap SPV/koordinator dan HRD sudah lulus uji
+  teknis di staging. Sejak 2026-12-29: semua pegawai aktif otomatis boleh menyambung (HRD hanya bisa memblokir), login Google juga
+  berlaku untuk menyambung, dan Claude hanya membaca + memberi saran untuk semua atasan (supervisor, koordinator, Manager, Direksi):
+  persetujuan yang menunggu, KPI yang belum diisi, kemajuan penilaian tim, laporan pelanggaran, dan untuk Direksi status laporan seluruh
+  perusahaan. Menyetujui, mengisi KPI, dan menindaklanjuti tetap di website. Perubahan database 0076 sudah di staging (2026-12-29).
+  🔑 Pemilik mencobanya lewat Claude. HRD Admin kini juga bisa bertanya status laporan seluruh perusahaan, kepatuhan penilaian, dan data pegawai yang perlu dibereskan (2026-12-30). Berikutnya: menyambung lewat website induk (satu konektor untuk
+  semua aplikasi Infarm), lalu sambungan langsung dari Claude Pro ditutup; catatan sesi 1-on-1 untuk atasan.
+  Uji coba di website live disiapkan (2026-12-30), dibatasi lewat blokir: sebelum konektor dinyalakan, semua pegawai diblokir kecuali peserta,
+  lalu peserta berikutnya dibuka dari Manajemen Akses. Langkahnya: perubahan database 0067 sampai 0072 serta 0076 di production, rilis kode,
+  nyalakan login untuk Claude di Supabase, pemeriksaan keamanan token, blokir semua kecuali peserta, baru konektor dinyalakan. Sebelum dibuka
+  untuk semua: 🔑 persetujuan HRD/Direksi soal data di akun Claude pribadi dan 🔑 uji coba 5–10 orang. Alternatif dari API berbayar yang ditolak karena biaya. Rincian di Notion: Catatan
+  Teknis (internal) → Rencana Koneksi Claude (MCP).
+- **Ringkas otomatis bisa memakai Claude (2026-11-17, dev saja).** Selain Gemini, Pengaturan AI kini menawarkan tiga model
+  Claude: Haiku 5.5 (paling cepat dan murah), Sonnet 5.5 (menengah), dan Opus 5.5 (paling teliti). Daftar sengaja dibatasi
+  ke tiga model ini; daftar Gemini juga dibatasi ke empat model (3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, 3.1 Pro pratinjau). Model dibandingkan **bergantian**: pilih satu model, ringkas laporan, catat hasil dan biayanya, lalu
+  ganti model dan ulangi pada laporan yang sama. 🔑 Pasang kunci API Claude di lingkungan dev/staging (tidak di production).
 - **Ringkas otomatis mengikuti Prompt Laporan PA v2.0 (2026-11-17, dev saja).** Perintah AI dipecah menjadi aturan umum
   (sumber data, angka, anonimitas, penghalusan komentar tajam, gaya bahasa) + tiga perintah: aspek budaya (kalimat
   pembuka + poin, "Catatan:"), Kekuatan Utama / Perlu Dikembangkan, serta Kesimpulan & Masukan Lain (satu kali ringkas).

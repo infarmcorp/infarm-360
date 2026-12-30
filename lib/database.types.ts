@@ -132,6 +132,40 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['employee_report_folders']['Insert']>;
         Relationships: [];
       };
+      mcp_access: {
+        // hrd_access & hrd_can_write: TIDAK DIPAKAI sejak konektor disatukan (0072). Jangan dibaca/ditulis.
+        // Sejak 0076 baris = pilihan orangnya (izin Tulis) + blokir HRD; tanpa baris = boleh, hanya baca.
+        Row: { employee_id: string; granted_by: string | null; granted_at: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean; blocked_at?: string | null; blocked_by?: string | null };
+        Insert: { employee_id: string; granted_by?: string | null; granted_at?: string; can_write?: boolean; hrd_access?: boolean; hrd_can_write?: boolean; blocked_at?: string | null; blocked_by?: string | null };
+        Update: Partial<Database['public']['Tables']['mcp_access']['Insert']>;
+        Relationships: [];
+      };
+      mcp_settings: {
+        // Saklar darurat koneksi Claude (0071), satu baris id = 1.
+        Row: { id: number; enabled: boolean; updated_by: string | null; updated_at: string };
+        Insert: { id?: number; enabled?: boolean; updated_by?: string | null; updated_at?: string };
+        Update: Partial<Database['public']['Tables']['mcp_settings']['Insert']>;
+        Relationships: [];
+      };
+      plan_proposals: {
+        // Usulan rencana pengembangan dari Claude (0071); masuk draf setelah pemiliknya menekan Pakai.
+        Row: { employee_id: string; period_id: string; items: unknown; created_at: string };
+        Insert: { employee_id: string; period_id: string; items: unknown; created_at?: string };
+        Update: Partial<Database['public']['Tables']['plan_proposals']['Insert']>;
+        Relationships: [];
+      };
+      summary_proposals: {
+        Row: { employee_id: string; period_id: string; kind: 'aspect' | 'qual' | 'notes'; items: Record<string, string>; created_by: string | null; updated_at: string };
+        Insert: { employee_id: string; period_id: string; kind: 'aspect' | 'qual' | 'notes'; items: Record<string, string>; created_by?: string | null; updated_at?: string };
+        Update: Partial<Database['public']['Tables']['summary_proposals']['Insert']>;
+        Relationships: [];
+      };
+      mcp_usage: {
+        Row: { id: number; employee_id: string; tool: string; ok: boolean; created_at: string; subject_id?: string | null };
+        Insert: { employee_id: string; tool: string; ok: boolean; subject_id?: string | null };
+        Update: Partial<Database['public']['Tables']['mcp_usage']['Insert']>;
+        Relationships: [];
+      };
       release_email_schedules: {
         Row: {
           id: string; period_id: string; send_at: string; content: Record<string, unknown>; recipient_ids: string[];

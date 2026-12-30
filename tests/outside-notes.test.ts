@@ -271,12 +271,17 @@ describe('tabel laporan terisolasi dari skor, progress, kepatuhan, potongan tela
       .sort();
     expect(files).toEqual(['app/(app)/lapor-pelanggaran/actions.ts', 'lib/outside-notes.ts']);
   });
-  it('reporterRef hanya dipanggil saat kirim laporan & halaman Laporan Saya pelapor', () => {
+  // + Laporan Saya lewat Claude (pemilik 2026-12-29): lib/mcp/data.ts, hanya untuk id dari token pelapor sendiri, di dalam tugas_saya.
+  it('reporterRef hanya dipanggil saat kirim laporan & Laporan Saya pelapor (halaman dan koneksi Claude)', () => {
     const callers = src()
       .filter((p) => !p.endsWith('violation-ref.ts') && readFileSync(p, 'utf8').includes('reporterRef('))
       .map((p) => relative(ROOT, p).replace(/\\/g, '/'))
       .sort();
-    expect(callers).toEqual(['app/(app)/lapor-pelanggaran/actions.ts', 'app/(app)/lapor-pelanggaran/page.tsx']);
+    expect(callers).toEqual(['app/(app)/lapor-pelanggaran/actions.ts', 'app/(app)/lapor-pelanggaran/page.tsx', 'lib/mcp/data.ts']);
+    // Di Claude penanda hanya dibuat dari id pemanggil sendiri dan tak pernah ikut di jawaban.
+    const mcp = readFileSync(join(ROOT, 'lib/mcp/data.ts'), 'utf8');
+    expect(mcp.match(/reporterRef\(([^)]*)\)/g)).toEqual(['reporterRef(employeeId)']);
+    expect(mcp).not.toMatch(/reporter_ref/);
   });
 });
 

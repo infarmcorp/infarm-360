@@ -8,6 +8,21 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-30 — Koneksi Claude bisa diuji di website live (di `dev`, belum dirilis)
+- Koneksi Claude kini boleh dinyalakan di website live. Uji cobanya dibatasi lewat **blokir**: sebelum konektor dinyalakan, semua pegawai
+  diblokir kecuali peserta, lalu peserta berikutnya dibuka dari Manajemen Akses → Koneksi Claude. Pegawai yang ditambahkan setelah itu
+  tidak otomatis diblokir.
+- Di Manajemen Akses → Koneksi Claude ada tombol **Pilih semua hasil filter**, supaya blokir atau buka blokir banyak orang tidak perlu
+  dipilih per halaman.
+- Sebelum dinyalakan ada pemeriksaan keamanan: login untuk Claude tidak bisa dipakai membaca atau mengubah database secara langsung, orang
+  yang diblokir ditolak, dan sambungan yang diputus langsung tidak berlaku. Pemeriksaan memakai akun uji sementara yang dihapus sendiri.
+
+### 2026-12-30 — Ringkas otomatis (AI) dipisah dari versi uji
+- Tombol **Ringkas otomatis** dan halaman **Pengaturan AI** dikeluarkan dari branch `dev` ke branch sendiri, `fitur/ringkas-ai`,
+  supaya bisa diuji langsung di tampilan tanpa ikut terbawa rilis (permintaan pemilik).
+- **Koneksi Claude** tidak berubah, termasuk usulan ringkasan dari Claude yang ditinjau HRD di halaman laporan.
+- Pengguna di production tidak merasakan perubahan: fitur ini memang belum pernah aktif di sana.
+
 ### 2026-12-30 — Arah hubungan di pengajuan penilaian diperbaiki
 - Form **Ajukan Penilaian** dulu menawarkan "Atasan saya" / "Bawahan saya", padahal yang disimpan dan dipakai untuk bobot adalah
   posisi **penilai**. Akibatnya bawahan yang menilai atasannya tercatat sebagai atasan (terjadi pada satu penilaian di Q3 2026).
@@ -21,7 +36,31 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   (permintaan pemilik). Sementara: bisa dibagi per peran lagi bila videonya sudah ada.
 - Halaman panduan di Notion tidak dihapus, hanya tidak lagi ditautkan dari aplikasi.
 
-### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (aktif setelah kodenya dipasang)
+### 2026-12-29 — Koneksi Claude untuk semua pegawai dan atasan (di `dev`, belum dirilis)
+- **Semua pegawai aktif otomatis boleh menyambungkan Claude**, tanpa diberi akses satu per satu (keputusan pemilik: memberi akses
+  per orang menambah pekerjaan HRD). HRD penuh tetap bisa memblokir orang tertentu di Manajemen Akses, dan saklar darurat tetap ada.
+- **Login Google juga berlaku** untuk menyambungkan Claude. Halaman persetujuan tetap ditampilkan.
+- **Claude hanya membaca dan memberi saran.** Supervisor, koordinator, Manager, dan Direksi kini bisa bertanya laporan mana yang menunggu
+  persetujuannya, KPI anggota yang belum diisi, kemajuan penilaian 360° tim, dan laporan pelanggaran yang mereka tangani (jumlah per
+  status, saran tindak lanjut). Menyetujui, meminta perbaikan, mengisi KPI, dan menindaklanjuti laporan tetap dilakukan di website.
+  Pertanyaan "berapa laporan hari ini" tidak bisa dijawab, karena waktu kirim sengaja tidak disimpan.
+- **Direksi** kini bisa bertanya laporan pegawai mana pun (seperti Tinjauan Hasil Akhir), Dashboard Organisasi, dan status laporan
+  seluruh perusahaan. Atasan dan Direksi mendapat skor dan ringkasan HRD, tanpa komentar asli.
+- Agar atasan tetap bisa bertanya "kenapa ringkasan HRD-nya begini?", Claude kini menerima rerata rating per indikator (angka saja,
+  tanpa penilaian diri). Indikator yang dinilai kurang dari 3 orang tidak diberi angka agar penilainya tidak mudah ditebak. Komentar
+  aslinya tetap hanya bisa dibaca di website.
+- Semua pegawai bisa bertanya status laporannya di periode aktif (tanpa angka) dan status laporan pelanggaran yang pernah dikirimnya.
+- Claude tahu siapa koordinator di tim atasan (hasil uji staging 2026-12-30), dan memegang "peta waktu": kuartal yang sedang berjalan,
+  laporan Final terbaru, dan rencana pengembangan yang bisa diisi beserta kuartal pelaksanaannya. Bila "kuartal ini" bisa berarti dua hal
+  dengan jawaban berbeda, Claude bertanya dulu dengan pilihan; bila tidak, langsung menjawab dan menyebut nama kuartalnya.
+- **HRD Admin** (2026-12-30) tetap memakai konektor yang sama. Sesuai bagian yang dipegangnya, HRD kini bisa bertanya status laporan
+  seluruh perusahaan, siapa yang terlambat menilai beserta potongannya (jumlah saja, tanpa siapa yang dinilai), dan data pegawai yang perlu
+  dibereskan (pegawai tanpa atasan, atasan nonaktif yang masih punya anggota, pegawai yang belum punya penilai). Semuanya hanya dibaca;
+  perbaikannya tetap di website. HRD yang juga atasan mendapat keduanya, dan Claude diminta menyebut "sebagai supervisor" atau "sebagai
+  HRD Admin" di jawabannya, serta bertanya dulu bila pertanyaannya bisa berarti tim atau seluruh perusahaan.
+- Rencana berikutnya: menyambung lewat satu website induk untuk semua aplikasi Infarm.
+
+### 2026-12-28 — Pengingat penilaian di Infarm Task Manager (rilis 2026-12-28, tersambung di production)
 - Pegawai yang memakai Infarm Task Manager akan melihat pengingat **Dari Infarm 360** di halaman Tugas saya di sana, juga di kalendernya:
   kemajuan (mis. 1 dari 7 selesai) dan deadline-nya. Angkanya berubah dalam hitungan detik setiap ada penilaian terkirim dan setiap HRD
   mengubah periode, form, deadline, pemetaan, atau data pegawai. Pengiriman otomatis tiap 1 jam menjadi cadangan bila ada yang gagal.
@@ -43,7 +82,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   simpanan ditolak dan tim lama tidak berubah.
 - Data yang sudah terlanjur ganda tidak diubah otomatis: HRD melepasnya dari salah satu tim.
 
-### 2026-12-26 — Perbaikan keamanan dan kenyamanan
+### 2026-12-26 — Perbaikan keamanan dan kenyamanan (rilis 2026-12-26)
 - Kerangka website (Next.js) dinaikkan ke versi terbaru karena ada celah keamanan yang sudah diumumkan.
 - **Komentar anonim** di laporan tidak lagi mengikuti urutan penilai (rating sama → menurut abjad; jawaban esai menurut abjad), supaya penilainya
   tidak mudah ditebak.
@@ -55,14 +94,14 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - **Monitoring & Audit KPI:** filter Divisi pindah ke kanan atas kartu, dan pindah halaman tidak menggulir layar ke atas.
 - Perubahan database 0066 sudah terpasang di staging dan production sejak 2026-12-21.
 
-### 2026-12-26 — Istilah "SPV" menjadi "supervisor"
+### 2026-12-26 — Istilah "SPV" menjadi "supervisor" (rilis 2026-12-26)
 - Semua teks yang dibaca pengguna kini menulis **supervisor**, sama dengan video panduan pegawai. Termasuk nama peran di halaman login,
   tombol **Mode Supervisor** dan **Rilis ke Supervisor**, pesan, email, serta PANDUAN.
 - Hak akses, alur persetujuan, dan angka tidak berubah. Berkas impor lama yang berisi "SPV" tetap diterima.
 - Hasil ekspor: status laporan "Ditinjau SPV" kini tertulis "Ditinjau Supervisor".
 - Catatan lama di Log Aktivitas dan di dokumen ini tetap memakai "SPV".
 
-### 2026-12-24 — Peran Manager
+### 2026-12-24 — Peran Manager (rilis 2026-12-26)
 - Keputusan pemilik: ada tingkat Manager di antara SPV dan Direksi. Urutannya Pegawai → Koordinator → SPV → Manager → Direksi, dan
   tingkat yang tidak ada dilewati.
 - Laporan dan Rencana Pengembangan SPV yang punya manager disetujui manager saja. Direksi melihat statusnya tanpa menyetujui lagi.
@@ -74,11 +113,11 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - HRD memasangkan manager di Kelola Pegawai lewat kolom Atasan/SPV. Berlaku sejak dipasangkan, termasuk untuk laporan yang belum disetujui.
 - Rumus dan bobot nilai tidak berubah.
 
-### 2026-12-24 — Direksi bisa dilaporkan
+### 2026-12-24 — Direksi bisa dilaporkan (rilis 2026-12-26)
 - Keputusan pemilik: Direksi bisa dipilih di Laporkan Pelanggaran, dan laporannya dibaca serta ditindaklanjuti Direksi sendiri.
 - Saat pelapor memilih Direksi, teks kerahasiaan di formulir memberi tahu hal itu sebelum laporan dikirim.
 
-### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD
+### 2026-12-24 — Laporan pelanggaran ditangani atasan, bukan HRD (rilis 2026-12-24)
 - Keputusan pemilik: laporan masuk ke atasan langsung pegawai yang dilaporkan. Pegawai berkoordinator → koordinatornya, pegawai tanpa
   koordinator → SPV-nya, koordinator → SPV-nya, SPV → Direksi. SPV ikut membaca laporan pegawai berkoordinator tanpa bisa mengubah.
 - Atasan mendapat menu **Laporan Pelanggaran Tim** untuk mengisi status dan tanggapan. Direksi melihat semua laporan beserta
@@ -89,16 +128,132 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   tentang pegawai yang tidak punya atasan aktif juga masuk ke Direksi.
 - Teks kerahasiaan di formulir diganti: menyebut siapa pembacanya dan mengingatkan agar tidak menulis hal yang menunjukkan pelapor.
 
-### 2026-12-24 — Masuk dengan Google
+### 2026-12-24 — Masuk dengan Google (rilis 2026-12-24)
 - Halaman login mendapat pilihan **Masuk dengan Google** di atas cara masuk yang sekarang (keputusan pemilik: masa transisi, dua-duanya
   bisa dipakai). Keduanya membuka akun yang sama, jadi data dan hak akses tidak berubah.
 - Alasannya: sandi awal dan sandi reset diisi HRD, sedangkan lewat Google tidak ada sandi yang diketahui orang lain.
 - Tidak ada saklar terpisah (permintaan pemilik). Tombolnya muncul sendiri setelah Google diaktifkan di pengaturan Supabase.
 - Hanya Gmail yang sama dengan email pegawai aktif yang bisa masuk. Yang lain ditolak dengan pesan untuk menghubungi HRD.
 - Bila HRD mengganti email pegawai, Gmail lama langsung dilepas dan pegawai itu keluar dari semua perangkat.
+- Menyambungkan Claude tetap wajib login dengan sandi, karena lewat Google cukup memilih akun tanpa mengetik sandi.
 - Halaman baru **Kebijakan Privasi**, bisa dibuka tanpa login. Google memintanya sebelum login Google boleh dipakai semua pegawai.
 
-### 2026-12-07 — SPV keluar: anak buahnya menjadi tanggung jawab SPV HRD dan Direksi (di `dev`, belum dirilis)
+### 2026-12-22 — Koneksi Claude: jelas akun mana yang tersambung (di `dev`, belum dirilis)
+- Saat menguji, website login sebagai satu akun sementara Claude masih memakai koneksi akun lain. Putuskan akses hanya memutus
+  akun yang sedang login di website, jadi koneksi akun lain tetap hidup dan membingungkan.
+- Claude kini bisa menjawab "tersambung sebagai siapa" beserta nama, peran, dan aksesnya.
+- Kartu Koneksi Claude di Akun Saya menampilkan kapan terakhir dipakai Claude. Bila belum pernah dipakai sejak tersambung, muncul
+  peringatan bahwa Claude mungkin memakai akun lain dan cara memutusnya.
+- Halaman persetujuan punya "Bukan Anda? Ganti akun" untuk keluar lalu login dengan akun lain tanpa membuka website terpisah.
+- **Menyambungkan Claude kini selalu meminta login ulang** (keputusan pemilik), baik sesudah Putuskan akses, konektor dihapus di
+  Claude, maupun sambungan baru. Sesi browser yang masih hidup tidak lagi cukup, jadi Claude pasti tersambung ke akun yang baru login.
+- Teks penjelas di halaman persetujuan disesuaikan: komentar asli hanya untuk HRD bagian Review & Finalisasi, nama orang disamarkan.
+
+### 2026-12-22 — Koneksi Claude: jawaban panjang dan kuartal (di branch kerja, belum dirilis)
+- Daftar pegawai yang panjang (dashboard tim, dashboard organisasi, laporan yang belum diringkas) kini dikirim per halaman berisi 40
+  orang, dengan jumlah seluruhnya. Dengan begitu Claude tidak diam-diam melewatkan sebagian. Dashboard organisasi juga punya versi ringkas.
+- Bila kuartal tidak disebut, jawaban kini menyebut kuartal yang dipakai: hasil pribadi memakai kuartal Final terbaru, sedangkan
+  tim dan HRD memakai periode aktif, sama dengan website.
+- Pesan "isian salah" dari Claude kini berbahasa Indonesia.
+- Dua kolom lama dari rancangan konektor HRD terpisah diberi keterangan "tidak dipakai" di database.
+
+### 2026-12-22 — Koneksi Claude: pengaman sebelum production (di branch kerja, belum dirilis)
+Keputusan pemilik hari ini:
+- **Komentar asli lewat Claude hanya untuk HRD Admin** (yang memegang bagian Review & Finalisasi), tetap anonim. Website tidak bisa
+  membedakan akun Claude pribadi dari akun kantor, jadi aturannya per peran: SPV dan koordinator mendapat skor dan ringkasan HRD saja
+  lewat Claude. Di website tidak ada yang berubah.
+- **Catatan pemakaian kini mencatat pegawai mana yang dibuka** lewat Claude, tetap tanpa pertanyaan dan isi jawaban. HRD melihatnya di
+  Manajemen Akses, tab Koneksi Claude.
+- **Rencana dari Claude selalu berupa usulan.** Usulan tampil di Rencana Saya; rencananya baru berubah setelah pemiliknya menekan
+  Pakai Usulan, dan bisa dibuang. Izin Tulis lewat Claude belum tersedia untuk Direksi, karena rencana Direksi tidak punya tahap persetujuan.
+
+Pengaman lain:
+- **Saklar darurat** di Manajemen Akses: HRD penuh bisa mematikan koneksi Claude untuk semua orang seketika, tanpa menunggu developer.
+  Setiap perubahan tercatat di Log aktivitas.
+- Batas 30 pertanyaan per orang per menit, satu permintaan per kiriman, dan batas waktu per pertanyaan, supaya website tidak melambat.
+- Menyambungkan, memutus, dan menyalakan atau mematikan izin Tulis kini tercatat di Log aktivitas.
+- Usulan ringkasan hanya disimpan dengan kode pegawai yang persis, balasannya menyebut nama pegawai, dan usulan HRD lain untuk bagian
+  yang sama tidak diganti tanpa persetujuan.
+
+### 2026-12-22 — Koneksi Claude: pengamanan tambahan dan jawaban yang lebih tepat (di branch kerja, belum dirilis)
+- Kerangka website (Next.js) dinaikkan ke versi terbaru karena ada celah keamanan yang sudah diumumkan.
+- Jawaban Claude yang berisi tulisan orang lain kini diawali peringatan bahwa isinya data, bukan perintah.
+- Nama siapa pun yang dikenal di dalam komentar penilai disamarkan sebelum sampai ke Claude, bukan hanya nama pegawai yang dinilai.
+- Komentar anonim di laporan kini diurutkan dari rating tertinggi lalu abjad, bukan menurut urutan penilai. Ini juga berlaku di website.
+- Bila data gagal dibaca, Claude kini menerima pesan "gagal membaca", bukan jawaban kosong yang tampak benar.
+- Dari uji 90 percakapan: tanggal rencana disebut "batas rencana disepakati" beserta artinya, kuartal yang formulirnya sudah ditutup tidak
+  ditawarkan, tenggat rencana ikut di daftar tugas, skor kuartal yang baru berisi KPI ditandai sementara, dan Claude tidak lagi mengatakan
+  sistem tidak menyimpan nama penilai.
+
+### 2026-12-21 — Koneksi Claude: satu konektor untuk semua peran (di `dev`, belum dirilis)
+- Keputusan pemilik: tidak ada lagi konektor Pegawai dan konektor HRD yang terpisah. Akun Claude gratis hanya bisa memasang satu
+  konektor, sehingga HRD terpaksa memilih antara data dirinya dan data HRD.
+- **Yang bisa ditanyakan mengikuti akses orangnya di website.** Pegawai: dirinya sendiri. SPV, HRD sebagai SPV, dan koordinator: juga
+  timnya (dashboard, tren antar kuartal, laporan yang sudah dirilis beserta komentar anonim, rencana pengembangan). HRD Admin: juga
+  dashboard organisasi, progress 360°, laporan semua pegawai di semua kuartal, dan usulan ringkasan, sesuai bagian yang dipegangnya.
+- **Hak akses diperiksa pada setiap pertanyaan.** Bila seseorang dinonaktifkan atau izinnya dicabut, Claude langsung ikut tertutup.
+- Berubah dari tahap HRD di bawah: pegawai kini disebut dengan nama, dan HRD bisa membaca kuartal lama. Nama penilai tetap tidak pernah dikirim.
+- Izin **Tulis** kini satu tombol. Isinya tetap hanya draf rencana milik sendiri dan, untuk HRD, usulan ringkasan.
+- Bila daftar laporan atau dashboard kosong, sebabnya disebutkan supaya Claude tidak menebak.
+- Direksi baru bisa bertanya tentang dirinya sendiri. Laporan Pelanggaran tetap tidak bisa dibuka lewat Claude.
+
+### 2026-12-21 — Koneksi Claude untuk HRD Admin (di `dev`, belum dirilis; konektornya sudah disatukan, lihat di atas)
+- HRD bisa meminta Claude menunjukkan **progress 360° per divisi**, laporan yang **belum diringkas**, dan membuat **usulan ringkasan**
+  dari komentar anonim periode aktif.
+- **Usulan tidak langsung masuk laporan.** Usulan muncul di detail laporan pada Review & Finalisasi, lalu HRD memilih **Pakai** atau
+  **Buang**. Skor, rilis, dan finalisasi tetap hanya di website.
+- **Nama penilai tidak dikirim.** Pegawai disebut dengan kode, dan namanya disamarkan di dalam komentar. Nama orang lain yang ditulis
+  penilai di komentar belum tersaring, jadi konektor ini untuk akun Claude kantor.
+- Konektornya terpisah dari konektor pegawai, dan aksesnya dibuka per orang di Manajemen Akses khusus untuk pemegang izin HRD. Begitu
+  izin HRD dicabut, Claude langsung ditolak.
+- Kartu di Akun Saya dirapikan menjadi satu kartu **Koneksi Claude**: kedua konektor berdampingan dengan status dan izinnya. Langkah
+  menyambungkan disembunyikan setelah terhubung.
+- Penyamaran nama kini hanya mengenai kata utuh. Dulu nama pendek seperti "Adi" ikut mengubah kata "menjadi".
+- Butuh perubahan database 0070.
+
+### 2026-12-21 — Koneksi Claude: izin Baca/Tulis dan akses banyak orang (di `dev`, belum dirilis)
+- Saat menyambungkan Claude, pegawai melihat izin **Baca** (selalu aktif) dan **Tulis** (pilihan, awalnya mati) beserta
+  penjelasannya. Pilihan ini bisa diubah di Akun Saya.
+- Izin Tulis hanya untuk mengisi **draf rencana pengembangan** milik sendiri. Mengirim ke atasan tetap di website. Aturannya sama
+  dengan formulir: rencana yang sudah dikirim, disepakati, atau ditutup HRD tidak bisa diubah. Isi lama tidak diganti tanpa persetujuan.
+- Sebelum menyusun rencana, Claude diarahkan **bertanya dulu** dari laporan kuartal mana, siapa pendampingnya, dan tenggatnya bila
+  kuartal pelaksanaannya sudah lewat. Dulu ia langsung memakai kuartal terbaru.
+- Draf dengan **tenggat yang sudah lewat ditolak**, dan isi yang tersimpan ditampilkan kembali untuk dicocokkan. Saat uji coba, Claude
+  pernah menyimpan tenggat yang berbeda dari yang ditunjukkan di chat.
+- Keputusan pemilik: penilaian 360° tidak ditulis lewat Claude, supaya nilainya tetap pendapat orangnya.
+- HRD bisa memberi atau mencabut akses **banyak orang sekaligus**, dengan saringan nama dan divisi.
+- Butuh perubahan database 0069.
+
+### 2026-12-21 — Koneksi Claude untuk pegawai (di `dev`, belum dirilis)
+- Pegawai bisa bertanya di akun Claude miliknya tentang **laporannya sendiri yang sudah Final**: hasil satu kuartal,
+  perbandingan antar kuartal, rencana pengembangan, link PDF, dan tugas yang belum selesai. Hanya baca.
+- **Komentar asli dan nama penilai tidak pernah dikirim**; yang ada hanya skor dan ringkasan HRD, sama dengan laporan pegawai.
+- **Bawaannya tertutup.** HRD Admin dengan akses penuh memberi akses per orang di Manajemen Akses. Pegawai yang diberi akses
+  melihat kartu Hubungkan ke Claude di Akun Saya dan bisa memutusnya kapan saja.
+- **Tombol Keluar kini hanya mengakhiri sesi di browser itu.** Dulu semua perangkat ikut keluar, dan sambungan Claude ikut putus.
+- HRD melihat siapa yang memakai dan kapan, tanpa pertanyaan atau jawabannya. Catatan dibuang setelah 90 hari.
+- Akun Claude gratis sudah dicoba dan bisa dipakai. Butuh perubahan database 0068.
+
+### 2026-12-21 — Uji teknis koneksi Claude (di `dev`, belum dirilis)
+- Dasar untuk menghubungkan akun Claude ke aplikasi: halaman persetujuan dan satu alat percobaan (daftar kuartal yang sudah
+  Final). **Hanya hidup di staging**, mati sendiri di production.
+- **Izin untuk Claude tidak bisa dipakai membuka database langsung** (butuh perubahan database 0067) atau masuk ke aplikasi
+  sebagai pengguna.
+- **Tujuan setelah login kini lengkap.** Dulu bagian belakang alamat hilang, sehingga link PDF kuartal tertentu kehilangan
+  pilihan kuartalnya bila pengguna belum login.
+
+### 2026-12-07 — Pemeriksaan keamanan: aturan di layar ditegakkan juga di server (di `dev`, belum dirilis)
+- **Data dasar tidak lagi terbaca tanpa login.** Daftar pegawai (nama, divisi, jabatan, status), periode, dan soal penilaian
+  bisa diambil langsung dari database tanpa masuk ke aplikasi. Nilai, komentar, dan laporan tidak ikut terbuka.
+- **Akun yang dinonaktifkan langsung kehilangan akses**, tidak menunggu sesinya habis, dan akun dikunci lebih dulu sebelum
+  langkah lain yang bisa gagal.
+- **Skor 360° sendiri** baru bisa dibaca setelah laporan Final, juga lewat jalur teknis.
+- **Pegawai berkoordinator:** KPI-nya kini ditolak server bila diisi HRD (dulu hanya disembunyikan dari daftar). Persetujuan
+  SPV/HRD juga tidak lagi lolos bila pegawai itu punya dua koordinator.
+- **Usulan Promosi & Suksesi** yang sudah diputuskan Direksi benar-benar terkunci.
+- Butuh perubahan database 0066.
+
+### 2026-12-07 — SPV keluar: anak buahnya menjadi tanggung jawab SPV HRD dan Direksi (rilis 2026-12-07)
 - Sebelumnya, bila SPV dinonaktifkan tanpa pengganti, tidak ada yang bisa mengisi KPI atau menyetujui laporan anak buahnya.
 - Keputusan pemilik: koordinator keluar → anggotanya kembali ke SPV (sudah berlaku); **SPV keluar → anak buahnya,
   termasuk koordinator, diurus SPV HRD dan Direksi**. Keduanya setara; salah satu cukup. Anggota berkoordinator tetap diurus
@@ -150,6 +305,18 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - Jenis baru **Isian PDF Pegawai** dengan dua baris per pegawai (Kesimpulan, Masukan Lain dari Penilai). Aturan sama
   dengan jenis lain: menimpa per pegawai, sel kosong mempertahankan isi lama, laporan Final tidak diubah.
 - Lembar **Ringkasan Naratif** di Ekspor ikut memuat kedua isian ini agar berkas ekspor tetap bisa diunggah kembali.
+
+### 2026-11-17 — Ringkas otomatis bisa memakai Claude (di `dev`, hanya dev/staging)
+- Permintaan pemilik: mencoba Claude untuk Ringkas otomatis. Claude ditambahkan sebagai penyedia kedua, bukan pengganti
+  Gemini, supaya hasilnya bisa dibandingkan pada laporan yang sama.
+- Pilihan model Claude dibatasi ke tiga model (keputusan pemilik): Haiku 5.5, Sonnet 5.5, Opus 5.5. Model lain dan model
+  lama tidak ditampilkan agar pilihan HRD tetap rapi. Daftar Gemini ikut dibatasi ke empat model yang harganya
+  dikenal aplikasi: 3.8 Flash, 3.6 Flash, 3.5 Flash-Lite, dan 3.1 Pro (pratinjau); model Gemini lain (Gemma, eksperimen,
+  seri lama) tidak ditampilkan.
+- Perbandingan dilakukan bergantian lewat Pengaturan AI (satu model untuk semua ringkasan tetap berlaku); tombol
+  "bandingkan berdampingan" ditawarkan tetapi tidak dipilih.
+- Pengaman tetap sama: tidak pernah aktif di production, dan yang dikirim hanya komentar tanpa nama penilai/pegawai.
+  Untuk Sonnet dan Opus, bila model menolak bahan, permintaan otomatis diulang di model Claude lain.
 
 ### 2026-11-17 — PDF Pegawai format Laporan Performance Appraisal (di `dev`, belum dirilis)
 - Permintaan pengguna: PDF laporan untuk pegawai dibuat dari aplikasi dengan susunan paket templat PDF HRD Q3 2026

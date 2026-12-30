@@ -26,8 +26,8 @@ export default async function LoginPage({
 
   // Roster dropdown login ala legacy — TANPA email & sandi (halaman publik; email dicari di server).
   const users = await loadLoginRoster();
-  // Menyambungkan Claude wajib login SANDI (lib/mcp/fresh-login.ts) → tombol Google tak ditawarkan di alur itu.
-  const showGoogle = !next.startsWith('/oauth/') && (await googleLoginReady());
+  // Menyambungkan Claude menerima login sandi maupun Google (lib/mcp/fresh-login.ts, pemilik 2026-12-29).
+  const showGoogle = await googleLoginReady();
 
   return (
     // TANPA SCROLL DI HP: tinggi dikunci ke `100dvh` (dvh = tinggi viewport nyata setelah bilah

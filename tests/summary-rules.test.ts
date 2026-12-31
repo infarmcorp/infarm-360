@@ -115,9 +115,17 @@ describe('Word ↔ teks', () => {
       '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Kekuatan lebih dulu</w:t></w:r></w:p>',
       '<w:p><w:r><w:t>Satu</w:t></w:r><w:del><w:r><w:delText>HAPUS</w:delText></w:r></w:del><w:r><w:br/><w:t>Dua &amp; tiga</w:t></w:r></w:p>',
       '<w:p/>',
+      // Bentuk paragraf kosong dari Word sungguhan (beratribut) — dulu menelan paragraf berikutnya.
+      '<w:p w14:paraId="1A2B" w:rsidR="00C1"/>',
+      '<w:p w14:paraId="3C4D"><w:r><w:t>Sesudah kosong</w:t></w:r></w:p>',
       '<w:p><w:r><w:t>Akhir</w:t></w:r></w:p>',
     ].join('');
-    expect(docxToText(wordFile(body))).toBe('# Aturan\n## aspek\n- Kekuatan lebih dulu\nSatu\nDua & tiga\n\nAkhir');
+    expect(docxToText(wordFile(body))).toBe('# Aturan\n## aspek\n- Kekuatan lebih dulu\nSatu\nDua & tiga\n\nSesudah kosong\nAkhir');
+  });
+  it('baris kosong dari Word sungguhan (paragraf kosong beratribut) tidak hilang', () => {
+    const p = (t: string) => `<w:p w14:paraId="9" w:rsidR="1"><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const empty = '<w:p w14:paraId="1A2B" w:rsidR="00C1" w:rsidRDefault="00C1"/>';
+    expect(docxToText(wordFile(p('Satu') + empty + p('Dua') + empty + p('Tiga')))).toBe('Satu\n\nDua\n\nTiga');
   });
   it('unggah .md/.txt apa adanya (BOM & CRLF dibuang); Word lewat pembaca Word; jenis lain ditolak', () => {
     const md = '# Aturan\r\n\r\n## aspek\r\n- 70–79,99 **Perlu Peningkatan** → "Anda"\r\n';

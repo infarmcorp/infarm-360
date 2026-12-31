@@ -35,7 +35,9 @@ export function docxToText(bytes: Uint8Array): string {
   const xml = strFromU8(doc);
   const body = /<w:body[^>]*>([\s\S]*)<\/w:body>/.exec(xml)?.[1] ?? '';
   const lines: string[] = [];
-  for (const [, p] of body.matchAll(/<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>|<w:p(?:\s[^>]*)?\/>/g)) {
+  // Paragraf kosong dari Word ditulis singkat (<w:p w14:paraId="…"/>): cocokkan bentuk itu LEBIH DULU, supaya tidak
+  // terbaca sebagai pembuka lalu tergabung dengan paragraf berikutnya (baris kosong hilang — temuan uji staging 2026-12-31).
+  for (const [, p] of body.matchAll(/<w:p(?:\s[^>]*)?\/>|<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g)) {
     const para = p ?? '';
     const style = /<w:pStyle\s+w:val="([^"]+)"/.exec(para)?.[1];
     const level = headingLevel(style);

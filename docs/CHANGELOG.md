@@ -13,6 +13,9 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   mengambil aturan penulisan terbaru dari website lebih dulu dan menulis persis mengikutinya, bukan dari ingatan atau percakapan sebelumnya.
 - Usulan ringkasan hanya bisa disimpan bila ditulis dengan aturan versi terbaru. Bila HRD baru saja mengganti aturan, atau aturan belum diisi,
   usulan ditolak dan Claude diminta menulis ulang. Versi aturan yang dipakai ikut tercatat di Log Aktivitas.
+- Claude juga menolak meringkas laporan pegawai yang penilaiannya belum masuk semua (wajib maupun opsional), dan daftar laporan yang
+  belum diringkas menandai mana yang sudah siap. Claude hanya menyebut jumlah penilaian yang belum masuk, bukan siapa penilainya.
+- Claude tidak memakai aturan yang ditempel atau dilampirkan di chat: aturan hanya berlaku bila disimpan di website.
 - Setelah perubahan ini terpasang, buka chat baru di Claude agar petunjuk terbaru terbaca.
 
 ### 2026-12-31 — Aturan penulisan ringkasan diatur HRD di website (di `dev`, belum dirilis)

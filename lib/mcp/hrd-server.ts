@@ -59,13 +59,13 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
   if (!actor.hrd.includes('laporan')) return;
   server.registerTool('daftar_belum_diringkas', {
     title: 'Laporan yang belum diringkas',
-    description: 'Laporan periode aktif yang belum Final dan ringkasannya belum lengkap: pegawai, jumlah penilaian masuk, bagian yang kosong, dan usulan yang menunggu ditinjau.',
+    description: 'Laporan periode aktif yang belum Final dan ringkasannya belum lengkap: pegawai, jumlah penilaian masuk, bagian yang kosong, usulan yang menunggu ditinjau, dan siap_diringkas (false = penilaian untuknya belum masuk semua, belum boleh diringkas).',
     inputSchema: { halaman }, annotations: READ_ONLY,
   }, (a) => answer('daftar_belum_diringkas', () => pendingSummaries(db, origin, a.halaman)));
 
   server.registerTool('bahan_ringkasan', {
     title: 'Bahan ringkasan anonim',
-    description: 'WAJIB dipanggil setiap kali menulis ringkasan laporan 360° (periode aktif), sebelum menulis apa pun: skor dan komentar anonim satu laporan beserta aturan_penulisan yang ditetapkan HRD di website. Tulis persis mengikuti aturan itu (aturan umum + bagian jenisnya), bukan aturan dari ingatan. Kerjakan satu laporan dulu dan minta tanggapan sebelum lanjut. Untuk sekadar membaca laporan, pakai laporan_pegawai.',
+    description: 'WAJIB dipanggil setiap kali menulis ringkasan laporan 360° (periode aktif), sebelum menulis apa pun: skor dan komentar anonim satu laporan beserta aturan_penulisan yang ditetapkan HRD di website. Menolak bila penilaian untuk pegawai itu (wajib maupun opsional) belum masuk semua. Tulis persis mengikuti aturan itu (aturan umum + bagian jenisnya), bukan aturan dari ingatan. Kerjakan satu laporan dulu dan minta tanggapan sebelum lanjut. Untuk sekadar membaca laporan, pakai laporan_pegawai.',
     inputSchema: { kode, jenis }, annotations: READ_ONLY,
   }, (a) => answer('bahan_ringkasan', (note) => summaryMaterial(db, a.kode, a.jenis, origin, note), { untrusted: true }));
 

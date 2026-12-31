@@ -87,15 +87,30 @@ export async function orgDashboard(db: Db, text: string | undefined, dept: strin
 const assessments = (db: Db, periodId: string) => fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) =>
   db.from('assessments').select('assessor_id, target_id, status').eq('period_id', periodId).order('assessor_id').order('target_id').range(from, to));
 
+/** Penilaian yang belum terkirim per pegawai yang dinilai: semua pemetaan aktif (Wajib, Opsional, Ad-Hoc; pemilik 2026-12-31), bukan diri sendiri, tidak dibatalkan. */
+function unfinishedByTarget(maps: { assessor_id: string; target_id: string }[], asmts: { assessor_id: string; target_id: string; status: string }[]) {
+  const status = new Map(asmts.map((a) => [`${a.assessor_id}|${a.target_id}`, a.status]));
+  const left = new Map<string, number>();
+  for (const m of maps) {
+    if (m.assessor_id === m.target_id) continue;
+    const s = status.get(`${m.assessor_id}|${m.target_id}`);
+    if (s === 'submitted' || s === 'invalidated') continue;
+    left.set(m.target_id, (left.get(m.target_id) ?? 0) + 1);
+  }
+  return left;
+}
+const activeMaps = (db: Db, periodId: string) => fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
+  db.from('mappings').select('assessor_id, target_id').eq('period_id', periodId).eq('is_active', true)
+    .order('assessor_id').order('target_id').range(from, to));
+const mandatoryMaps = (db: Db, periodId: string) => fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
+  db.from('mappings').select('assessor_id, target_id').eq('period_id', periodId).eq('is_active', true).eq('is_adhoc', false).eq('mandatory', true)
+    .order('assessor_id').order('target_id').range(from, to));
+
 /** Kelengkapan penilaian WAJIB per divisi penilai — aturan hitung sama dengan halaman Progress 360 Feedback. Siapa menilai siapa tidak ikut. */
 export async function progress360(db: Db, origin: string) {
   const ap = await activePeriod(db);
   const [emps, maps, asmts] = await Promise.all([
-    loadPeople(db),
-    fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
-      db.from('mappings').select('assessor_id, target_id').eq('period_id', ap.id).eq('is_active', true).eq('is_adhoc', false).eq('mandatory', true)
-        .order('assessor_id').order('target_id').range(from, to)),
-    assessments(db, ap.id),
+    loadPeople(db), mandatoryMaps(db, ap.id), assessments(db, ap.id),
   ]);
   const who = new Map(emps.map((e) => [e.id, e]));
   const status = new Map(asmts.map((a) => [`${a.assessor_id}|${a.target_id}`, a.status]));
@@ -124,7 +139,7 @@ export async function progress360(db: Db, origin: string) {
 /** Laporan periode aktif yang sudah punya penilaian masuk, belum Final, dan ringkasannya belum lengkap. */
 export async function pendingSummaries(db: Db, origin: string, page = 1) {
   const ap = await activePeriod(db);
-  const [emps, asmts, reports, aspects, questions, proposals] = await Promise.all([
+  const [emps, asmts, reports, aspects, questions, proposals, maps] = await Promise.all([
     loadPeople(db), assessments(db, ap.id),
     fetchAllPaged<{ employee_id: string; status: string; content: unknown }>((from, to) =>
       db.from('final_reports').select('employee_id, status, content').eq('period_id', ap.id).order('employee_id').range(from, to)),
@@ -132,7 +147,9 @@ export async function pendingSummaries(db: Db, origin: string, page = 1) {
     db.from('qualitative_questions').select('text').eq('period_id', ap.id).then(must),
     fetchAllPaged<{ employee_id: string; kind: SummaryKind }>((from, to) =>
       db.from('summary_proposals').select('employee_id, kind').eq('period_id', ap.id).order('employee_id').order('kind').range(from, to)),
+    activeMaps(db, ap.id),
   ]);
+  const left = unfinishedByTarget(maps, asmts);
   const incoming = new Map<string, number>();
   for (const a of asmts) if (a.status === 'submitted' && a.assessor_id !== a.target_id) incoming.set(a.target_id, (incoming.get(a.target_id) ?? 0) + 1);
   const report = new Map(reports.map((r) => [r.employee_id, r]));
@@ -141,6 +158,8 @@ export async function pendingSummaries(db: Db, origin: string, page = 1) {
     const c = (report.get(e.id)?.content ?? {}) as Record<string, unknown>;
     return {
       kode: e.emp_code, nama: e.name, divisi: e.dept, penilaian_masuk: incoming.get(e.id)!,
+      // Belum boleh diringkas lewat Claude selama penilaian untuknya (wajib & opsional) belum masuk semua (pemilik 2026-12-31).
+      siap_diringkas: !left.get(e.id), penilaian_belum_masuk: left.get(e.id) ?? 0,
       belum_diisi: {
         aspek: missing(c.aspectSummaries, aspects.map((a) => a.name)),
         pertanyaan: missing(c.qualSummaries, questions.map((q) => q.text)),
@@ -155,7 +174,12 @@ export async function pendingSummaries(db: Db, origin: string, page = 1) {
   const kosong = !incoming.size ? `Belum ada penilaian 360° yang terkirim di ${ap.label}, jadi belum ada yang bisa diringkas.`
     : 'Semua laporan yang sudah punya penilaian sudah Final atau ringkasannya lengkap.';
   const { items, info } = pageOf(rows, page);
-  return { periode: ap.label, jumlah: rows.length, ...(rows.length ? {} : { catatan: kosong }), laporan: items, ...info };
+  const ready = rows.filter((r) => r.siap_diringkas).length;
+  return {
+    periode: ap.label, jumlah: rows.length, siap_diringkas: ready, ...(rows.length ? {} : { catatan: kosong }),
+    ...(rows.length > ready ? { catatan_belum_siap: 'Laporan dengan siap_diringkas = false belum boleh diringkas: penilaian untuk pegawai itu (wajib maupun opsional) belum masuk semua. Jangan tawarkan meringkasnya; tunggu penilaiannya lengkap (pantau di Progress 360 Feedback).' } : {}),
+    laporan: items, ...info,
+  };
 }
 
 /** `exact` = hanya kode pegawai persis (untuk menyimpan, audit MCP temuan 16): sebagian nama tidak cukup. */
@@ -168,6 +192,17 @@ async function openReport(db: Db, who: string, exact = false) {
   const { data: fr, error: e2 } = await db.from('final_reports').select('status').eq('employee_id', emp.id).eq('period_id', ap.id).maybeSingle();
   if (e2) throw new Error(e2.message);
   if (fr?.status === 'finalized') throw new McpUserError('Laporan ini sudah Final, jadi ringkasannya terkunci.');
+  // Ringkasan hanya setelah semua penilaian untuk pegawai ini (wajib, opsional, Ad-Hoc) masuk (pemilik 2026-12-31) — berlaku untuk bahan & simpan.
+  // Hanya jumlah: siapa yang belum menilai tidak dibuka lewat Claude.
+  const [maps, asmts] = await Promise.all([
+    fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
+      db.from('mappings').select('assessor_id, target_id').eq('period_id', ap.id).eq('target_id', emp.id).eq('is_active', true)
+        .order('assessor_id').range(from, to)),
+    fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) =>
+      db.from('assessments').select('assessor_id, target_id, status').eq('period_id', ap.id).eq('target_id', emp.id).order('assessor_id').range(from, to)),
+  ]);
+  const left = unfinishedByTarget(maps, asmts).get(emp.id) ?? 0;
+  if (left) throw new McpUserError(`Belum bisa diringkas: masih ada ${left} penilaian (wajib atau opsional) untuk ${emp.name} (${emp.emp_code}) yang belum masuk di ${ap.label}. Ringkasan baru dibuat setelah semua penilaiannya selesai; kemajuannya bisa dipantau di Progress 360 Feedback. Jangan meringkas dari laporan_pegawai sebagai gantinya.`);
   const loaded = await loadReport(db, emp.id, ap);
   if (!loaded) throw new Error('laporan kosong');
   return { ap, emp, people, data: withoutNamedFeedback(loaded) };

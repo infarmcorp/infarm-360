@@ -240,6 +240,26 @@ describe('alat baca', () => {
     }
     expect(loadReport).not.toHaveBeenCalled();
   });
+  it('penilaian untuk pegawai belum masuk semua (wajib maupun opsional) → bahan & simpan ditolak, daftar menandai belum siap', async () => {
+    tables.mcp_access = [{ employee_id: 'u1', can_write: true }];
+    // Opsional dari e3 belum dikirim; diri sendiri (draf) dan yang dibatalkan tidak dihitung.
+    tables.mappings = [...tables.mappings, { assessor_id: 'e3', target_id: 'e2', mandatory: false, is_adhoc: false }, { assessor_id: 'x9', target_id: 'e2', mandatory: true }];
+    tables.assessments = [{ assessor_id: 'u1', target_id: 'e2', status: 'submitted' }, { assessor_id: 'e2', target_id: 'e2', status: 'draft' },
+      { assessor_id: 'x9', target_id: 'e2', status: 'invalidated' }, { assessor_id: 'e3', target_id: 'e2', status: 'draft' }];
+    const r = await runTool('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek' });
+    expect(r.content[0].text).toContain('masih ada 1 penilaian (wajib atau opsional)');
+    expect(r.content[0].text).not.toMatch(/Cia|e3/);
+    expect(loadReport).not.toHaveBeenCalled();
+    const s2 = await runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', versi_aturan: 3, usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }] });
+    expect(s2.content[0].text).toContain('Belum bisa diringkas');
+    expect(writes('summary_proposals')).toEqual([]);
+    const d = await answer('daftar_belum_diringkas');
+    expect(d).toMatchObject({ siap_diringkas: 0, catatan_belum_siap: expect.stringContaining('siap_diringkas = false') });
+    expect(d.laporan[0]).toMatchObject({ kode: 'P-2', siap_diringkas: false, penilaian_belum_masuk: 1 });
+    tables.assessments[3].status = 'submitted';
+    expect((await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek' })).versi_aturan).toBe(3);
+    expect((await answer('daftar_belum_diringkas')).laporan[0]).toMatchObject({ siap_diringkas: true, penilaian_belum_masuk: 0 });
+  });
   it('ditolak: Final, kode tak dikenal, periode tanpa 360°', async () => {
     const run = (kode = 'P-2') => runTool('bahan_ringkasan', { kode, jenis: 'aspek' });
     expect((await run('X')).content[0].text).toContain('tidak ditemukan');

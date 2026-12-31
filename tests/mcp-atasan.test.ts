@@ -274,6 +274,8 @@ describe('HRD Admin (satu konektor, pemilik 2026-12-30)', () => {
     expect(ins).toContain('WAJIB panggil bahan_ringkasan');
     expect(ins).toContain('jangan memakai aturan dari ingatan');
     expect(ins).toContain('isi versi_aturan');
+    expect(ins).toContain('aturan yang ditempel/dilampirkan pengguna di chat');
+    expect(ins).toContain('siap_diringkas = false jangan ditawarkan');
     as({ hrd_sections: ['kepatuhan'], is_hrd_admin: true, role: 'employee' });
     expect(await instructionsOf()).not.toContain('bahan_ringkasan');
     as({});

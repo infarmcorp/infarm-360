@@ -253,7 +253,7 @@ describe('alat baca', () => {
 
 describe('usulan ringkasan', () => {
   beforeEach(() => { tables.mcp_access = [{ employee_id: 'u1', can_write: true }]; });
-  const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
+  const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', versi_aturan: 3, usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
   it('disimpan terpisah, laporan tidak tersentuh, log tanpa isi', async () => {
     expect(JSON.parse((await save()).content[0].text)).toMatchObject({ usulan_tersimpan: ['Integritas'], status: 'Usulan, belum masuk laporan' });
     expect(writes('summary_proposals')).toMatchObject([{ op: 'upsert', payload: { employee_id: 'e2', period_id: 'p4', kind: 'aspect', items: { Integritas: 'Bagus' }, created_by: 'u1' } }]);
@@ -266,6 +266,17 @@ describe('usulan ringkasan', () => {
     tables.final_reports = [{ employee_id: 'e2', status: 'finalized' }];
     expect((await save()).isError).toBe(true);
     expect(writes('summary_proposals')).toEqual([]);
+  });
+  it('pagar aturan: tanpa versi_aturan, versi lama, atau aturan kosong → ditolak tanpa menyimpan; versi tercatat di log', async () => {
+    const r1 = await runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }] });
+    expect(r1.isError).toBe(true);
+    expect((await save({ versi_aturan: 2 })).content[0].text).toContain('versi 3. Panggil bahan_ringkasan lagi');
+    tables.summary_rules = [];
+    expect((await save()).content[0].text).toContain('https://app.test/admin/aturan-ringkasan');
+    expect(writes('summary_proposals')).toEqual([]);
+    tables.summary_rules = [{ id: 1, rules_doc: '## Umum\nANONIMITAS dijaga.', version: 3 }];
+    expect(JSON.parse((await save()).content[0].text)).toMatchObject({ versi_aturan: 3 });
+    expect(logAuditAsService.mock.calls.at(-1)?.[0]).toMatchObject({ meta: { rules_version: 3 } });
   });
   it('kunci yang sudah ditinjau dibuang, sisanya tetap', async () => {
     tables.summary_proposals = [{ employee_id: 'e2', period_id: 'p4', kind: 'aspect', items: { A: '1', B: '2' }, created_by: null, updated_at: 'x' }];

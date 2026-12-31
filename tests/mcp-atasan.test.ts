@@ -268,6 +268,18 @@ describe('HRD Admin (satu konektor, pemilik 2026-12-30)', () => {
     expect(await instructionsOf()).not.toContain('dua kapasitas');
   });
 
+  it('petunjuk ringkasan: hanya HRD bagian Laporan diwajibkan memanggil bahan_ringkasan dan mengikuti aturan HRD', async () => {
+    as({ hrd_sections: ['laporan'], is_hrd_admin: true, role: 'employee' });
+    const ins = await instructionsOf();
+    expect(ins).toContain('WAJIB panggil bahan_ringkasan');
+    expect(ins).toContain('jangan memakai aturan dari ingatan');
+    expect(ins).toContain('isi versi_aturan');
+    as({ hrd_sections: ['kepatuhan'], is_hrd_admin: true, role: 'employee' });
+    expect(await instructionsOf()).not.toContain('bahan_ringkasan');
+    as({});
+    expect(await instructionsOf()).not.toContain('bahan_ringkasan');
+  });
+
   it('status laporan perusahaan untuk HRD bagian Laporan menautkan Review & Finalisasi', async () => {
     as({ role: 'employee', is_hrd_admin: true, hrd_sections: ['laporan'] });
     expect((await answer('status_laporan_perusahaan')).link).toBe('https://app.test/admin/laporan?period=p4');

@@ -109,6 +109,7 @@ beforeEach(() => {
     mcp_access: [{ employee_id: 'u1', can_write: true }],
     mcp_settings: [{ id: 1, enabled: true }],
     mcp_usage: [],
+    summary_rules: [{ id: 1, rules_doc: '## Umum\nAturan HRD.', version: 3, updated_by_name: null, updated_at: null }],
     periods: [{ id: 'p4', label: 'Q4 2026', has_360: true, status: 'active', start_date: '2026-10-01', assessment_deadline: null }],
     spv_team_members: [{ spv_id: 'u1', employee_id: 'e2' }],
     final_reports: [], summary_proposals: [], plan_proposals: [],
@@ -234,7 +235,7 @@ describe('komentar mentah lewat Claude hanya untuk HRD bagian Laporan (keputusan
 });
 
 describe('usulan ringkasan: kode persis, nama di balasan, usulan HRD lain tidak tertimpa (temuan 16)', () => {
-  const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
+  const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', versi_aturan: 3, usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
   beforeEach(() => as(HRD));
   it('sebagian nama ditolak; kode persis disimpan dan balasannya menyebut nama pegawai', async () => {
     for (const kode of ['Budi', 'budi santoso', 'P-']) expect((await save({ kode })).content[0].text, kode).toContain('kode pegawai persis');

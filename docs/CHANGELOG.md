@@ -8,6 +8,13 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-31 — Claude selalu memakai aturan penulisan ringkasan dari HRD (di `dev`, belum dirilis)
+- Saat HRD meminta Claude membuat ringkasan laporan (juga bila hanya berkata "ringkas" atau "buatkan narasi"), Claude kini diwajibkan
+  mengambil aturan penulisan terbaru dari website lebih dulu dan menulis persis mengikutinya, bukan dari ingatan atau percakapan sebelumnya.
+- Usulan ringkasan hanya bisa disimpan bila ditulis dengan aturan versi terbaru. Bila HRD baru saja mengganti aturan, atau aturan belum diisi,
+  usulan ditolak dan Claude diminta menulis ulang. Versi aturan yang dipakai ikut tercatat di Log Aktivitas.
+- Setelah perubahan ini terpasang, buka chat baru di Claude agar petunjuk terbaru terbaca.
+
 ### 2026-12-31 — Aturan penulisan ringkasan diatur HRD di website (di `dev`, belum dirilis)
 - Aturan yang dipakai Claude saat menyusun usulan ringkasan laporan kini diatur HRD sendiri di menu baru **Aturan Penulisan
   Ringkasan** (kelompok Administrasi, hanya HRD Admin dengan akses penuh agar tidak semua pemegang izin HRD bisa menggantinya), bukan lagi tertulis di aplikasi. Alasannya: bila cara penulisan berubah, HRD bisa menyesuaikannya tanpa menunggu

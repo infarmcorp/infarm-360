@@ -206,8 +206,15 @@ export async function summaryMaterial(db: Db, code: string, kindName: KindName, 
  */
 export async function proposeSummaries(
   db: Db, actor: { id: string; name: string }, code: string, kindName: KindName, list: { kunci: string; ringkasan: string }[], origin: string,
-  replaceOthers = false, note: NoteSubject = () => {},
+  replaceOthers = false, note: NoteSubject = () => {}, rulesVersion?: number,
 ) {
+  // Pagar: usulan harus ditulis dari aturan HRD yang BERLAKU (versi dari bahan_ringkasan). Aturan kosong, versi tidak
+  // dikirim, atau aturan sudah diubah HRD sesudahnya → tolak, supaya tidak ada usulan yang ditulis dengan aturan lama/karangan.
+  const rules = await loadSummaryRules(db);
+  if (rules.state !== 'ok') throw new McpUserError(`Belum disimpan: aturan penulisan ringkasan belum diisi HRD. Isi dulu di website Infarm 360: ${origin}${SUMMARY_RULES_PATH}`);
+  if (rulesVersion !== rules.rules.version) {
+    throw new McpUserError(`Belum disimpan: ringkasan harus ditulis mengikuti aturan penulisan HRD versi ${rules.rules.version}. Panggil bahan_ringkasan lagi, tulis ulang sesuai aturan_penulisan di sana, tunjukkan ke pengguna, lalu simpan dengan versi_aturan = ${rules.rules.version}.`);
+  }
   const { ap, emp, people, data } = await openReport(db, code, true);
   note(emp.id);
   const kind = KIND[kindName], keys = keysOf(kind, data);
@@ -224,10 +231,10 @@ export async function proposeSummaries(
   await mergeProposal(db, { employeeId: emp.id, periodId: ap.id, kind }, items, actor.id);
   await logAuditAsService({
     action: 'report.claude_proposal', category: 'laporan', summary: `Menyimpan usulan ringkasan (${kindName}) dari Claude untuk ${emp.name}`,
-    targetType: 'employee', targetId: emp.id, targetLabel: emp.name, meta: { items: Object.keys(items).length },
+    targetType: 'employee', targetId: emp.id, targetLabel: emp.name, meta: { items: Object.keys(items).length, rules_version: rulesVersion },
   }, actor);
   return {
-    pegawai: emp.name, kode: emp.emp_code, divisi: emp.dept, jenis: kindName, usulan_tersimpan: Object.keys(items), status: 'Usulan, belum masuk laporan',
+    pegawai: emp.name, kode: emp.emp_code, divisi: emp.dept, jenis: kindName, usulan_tersimpan: Object.keys(items), versi_aturan: rulesVersion, status: 'Usulan, belum masuk laporan',
     link: `${origin}/laporan/${emp.id}`, catatan: 'HRD perlu membuka link ini di Mode Admin, memeriksa isinya, lalu menekan Pakai.',
   };
 }

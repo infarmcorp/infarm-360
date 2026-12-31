@@ -4,12 +4,12 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { canSection } from '@/lib/auth/roles';
+import { isFullHrd } from '@/lib/auth/roles';
 import { logHrdAction } from '@/lib/audit/log';
 import { RULES_MAX_LEN, RULES_MIN_LEN, SUMMARY_RULES_PATH, loadSummaryRules, tableMissing } from '@/lib/summary-rules';
 
 /**
- * Simpan Aturan Penulisan Ringkasan (migrasi 0077). Hanya HRD Mode Admin berbagian Review & Finalisasi.
+ * Simpan Aturan Penulisan Ringkasan (migrasi 0077). Hanya HRD PENUH (isFullHrd) di Mode Admin (pemilik 2026-12-31).
  * `version` = versi yang dibuka di layar: bila HRD lain sudah menyimpan sesudahnya, simpan ditolak (tidak menimpa diam-diam).
  * Versi naik hanya bila isi berubah. Tulis via service_role (tabel tanpa policy).
  */
@@ -34,8 +34,8 @@ export async function saveSummaryRules(raw: unknown): Promise<Result> {
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
   const { data: me } = await supabase.from('employees').select('role, is_hrd_admin, hrd_sections, name, is_active').eq('id', user.id).maybeSingle();
   const hrdMode = (await cookies()).get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
-  if (!me?.is_active || !(canSection(me, 'laporan') && hrdMode === 'admin')) {
-    return { ok: false, error: 'Hanya HRD (Mode Admin) dengan akses Review & Finalisasi yang dapat mengubah aturan ini.' };
+  if (!me?.is_active || !(isFullHrd(me) && hrdMode === 'admin')) {
+    return { ok: false, error: 'Hanya HRD Admin dengan akses penuh (Mode Admin) yang dapat mengubah aturan ini.' };
   }
 
   const admin = createAdminClient() as unknown as Loose;

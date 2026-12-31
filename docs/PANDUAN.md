@@ -960,7 +960,8 @@ di riwayat, artinya persetujuan itu memang tidak pernah tersimpan. Di tabel Revi
 **✔ Disetujui** untuk melihat siapa yang menyetujui dan kapan.
 
 ### 5.9a Aturan Penulisan Ringkasan
-Menu **Aturan Penulisan Ringkasan** (Mode Admin, untuk HRD yang memegang Review & Finalisasi) berisi **satu dokumen** aturan
+Menu **Aturan Penulisan Ringkasan** (kelompok Administrasi, Mode Admin; hanya HRD Admin dengan akses penuh, sama seperti
+Manajemen Akses — HRD yang aksesnya dibatasi tidak melihat menu ini) berisi **satu dokumen** aturan
 yang dipakai Claude saat HRD meminta usulan ringkasan laporan lewat Koneksi Claude.
 - Pertama kali halaman ini kosong: unggah file aturan dari HRD (Word atau .md), periksa isinya, lalu simpan.
 - Cara mengubah: tekan **Unduh Word**, ubah filenya di Word, lalu **Unggah Word / .md**. Isinya tampil di kotak teks untuk

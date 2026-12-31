@@ -55,8 +55,8 @@ describe('saveSummaryRules', () => {
     expect(w.filters).toEqual(expect.arrayContaining([['eq', 'id', 1], ['eq', 'version', 2]]));
     expect(vi.mocked(logHrdAction)).toHaveBeenCalledWith(expect.objectContaining({ action: 'summary_rules.save', category: 'laporan' }));
   });
-  it('ditolak: Mode Supervisor, tanpa bagian Laporan, bukan HRD', async () => {
-    for (const [me, m] of [[HRD.data, 'spv'], [{ ...HRD.data, is_hrd_admin: true, role: 'employee', hrd_sections: ['pegawai'] }, 'admin'], [{ ...HRD.data, role: 'spv' }, 'admin']] as const) {
+  it('ditolak: Mode Supervisor, HRD terbatas (walau memegang Laporan), bukan HRD', async () => {
+    for (const [me, m] of [[HRD.data, 'spv'], [{ ...HRD.data, is_hrd_admin: true, role: 'employee', hrd_sections: ['laporan'] }, 'admin'], [{ ...HRD.data, role: 'spv' }, 'admin']] as const) {
       mode.value = m;
       setUser(makeClient({ user: { id: 'u1' }, tables: { employees: [{ data: me }] } }));
       const admin = setAdmin(makeClient({ tables: {} }));

@@ -112,7 +112,6 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
 
     const hasil = filterAdmin([
       { href: '/admin/laporan', label: 'Review & Finalisasi', icon: ClipboardCheck, section: 'laporan' },
-      { href: '/admin/aturan-ringkasan', label: 'Aturan Penulisan Ringkasan', icon: PenLine, section: 'laporan' },
       { href: '/admin/pengembangan', label: 'Pantauan Rencana Pengembangan', icon: Sprout, section: 'pengembangan' },
       { href: '/suksesi', label: 'Promosi & Suksesi', icon: Award, section: 'suksesi' },
     ]);
@@ -135,6 +134,8 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
     ]);
     const isFullHrd = !hrdSections || hrdSections.length === 0;
     if (isFullHrd) pengaturan.push({ href: '/admin/akses', label: 'Manajemen Akses', icon: KeyRound });
+    // Aturan untuk Claude menyusun ringkasan: HRD penuh saja (pemilik 2026-12-31), bukan semua pemegang bagian Laporan.
+    if (isFullHrd) pengaturan.push({ href: '/admin/aturan-ringkasan', label: 'Aturan Penulisan Ringkasan', icon: PenLine });
     if (pengaturan.length) sections.push({ title: 'Administrasi', items: pengaturan });
   }
 

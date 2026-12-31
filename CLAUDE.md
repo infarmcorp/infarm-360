@@ -193,7 +193,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   dibaca seperti Mode SPV) — jawabannya menautkan halaman website; menyetujui, meminta perbaikan, mengisi KPI, dan menindaklanjuti tetap di website.
   Tulis hanya USULAN (pemilik 2026-12-22): `simpan_usulan_rencana` (`plan_proposals`, 0071; masuk draf setelah pemiliknya menekan Pakai Usulan di website)
   dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan, kode pegawai persis; masuk laporan setelah HRD menekan Pakai; **aturan penulisannya
-  diatur HRD** di halaman Aturan Penulisan Ringkasan, satu dokumen unggah Word/.md + unduh Word, tabel kosong `summary_rules` 0077 — pemilik 2026-12-30: **jangan** tanam aturan/cadangan di kode), keduanya di
+  diatur HRD penuh** (`isFullHrd`, menu Administrasi) di halaman Aturan Penulisan Ringkasan, satu dokumen unggah Word/.md + unduh Word, tabel kosong `summary_rules` 0077 — pemilik 2026-12-30: **jangan** tanam aturan/cadangan di kode), keduanya di
   balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati, **Direksi tidak pernah** — `canWriteRole`). Claude **jangan** menulis
   langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (HRD penuh, Log
   Akses), batas per menit, tanpa kiriman bertumpuk, batas ukuran & waktu — gagal baca = ditolak. **Tidak pernah** lewat

@@ -10,7 +10,7 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ### 2026-12-31 — Aturan penulisan ringkasan diatur HRD di website (di `dev`, belum dirilis)
 - Aturan yang dipakai Claude saat menyusun usulan ringkasan laporan kini diatur HRD sendiri di menu baru **Aturan Penulisan
-  Ringkasan**, bukan lagi tertulis di aplikasi. Alasannya: bila cara penulisan berubah, HRD bisa menyesuaikannya tanpa menunggu
+  Ringkasan** (kelompok Administrasi, hanya HRD Admin dengan akses penuh agar tidak semua pemegang izin HRD bisa menggantinya), bukan lagi tertulis di aplikasi. Alasannya: bila cara penulisan berubah, HRD bisa menyesuaikannya tanpa menunggu
   perubahan aplikasi.
 - Aturannya satu dokumen yang HRD **unggah sebagai file Word atau .md, dan unduh sebagai Word**, jadi tidak perlu dipisah-pisah per bagian; judul di
   dalam dokumen cukup menandai aturan umum dan aturan tiap jenis ringkasan. PDF sengaja tidak dipakai karena teksnya sering

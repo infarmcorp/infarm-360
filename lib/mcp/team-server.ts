@@ -80,7 +80,7 @@ export function registerTeamTools(server: McpServer, actor: McpActor, db: Db, or
     server.registerTool('laporan_pegawai', {
       title: 'Laporan satu pegawai',
       description: actor.hrd.includes('laporan')
-        ? 'Laporan lengkap satu pegawai: skor, KPI per bulan, aspek 360°, ringkasan HRD, serta komentar dan jawaban esai anonim. Semua pegawai dan semua kuartal.'
+        ? 'Laporan lengkap satu pegawai: skor, KPI per bulan, aspek 360°, ringkasan HRD, serta komentar dan jawaban esai anonim. Semua pegawai dan semua kuartal. Untuk MEMBACA saja; untuk menulis ringkasan laporan pakai bahan_ringkasan (memuat aturan penulisan HRD).'
         : actor.team === 'direksi'
           ? 'Laporan satu pegawai mana pun: skor, KPI per bulan, aspek 360°, rerata rating per indikator, dan ringkasan HRD (tanpa komentar asli), semua status termasuk Draf, seperti Tinjauan Hasil Akhir.'
           : 'Laporan satu pegawai: skor, KPI per bulan, aspek 360°, rerata rating per indikator, dan ringkasan HRD (tanpa komentar asli). Hanya pegawai dalam lingkup pengguna, setelah laporannya dirilis HRD.',

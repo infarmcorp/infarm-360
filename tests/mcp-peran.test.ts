@@ -240,6 +240,44 @@ describe('alat baca', () => {
     }
     expect(loadReport).not.toHaveBeenCalled();
   });
+  it('wajib belum masuk → ditolak; hanya opsional belum masuk → perlu konfirmasi (lanjut_tanpa_opsional) untuk bahan & simpan', async () => {
+    tables.mcp_access = [{ employee_id: 'u1', can_write: true }];
+    // Opsional dari e3 dan wajib dari x9 belum dikirim; diri sendiri (draf) dan yang dibatalkan (y9) tidak dihitung.
+    tables.mappings = [...tables.mappings, { assessor_id: 'e3', target_id: 'e2', mandatory: false, is_adhoc: false },
+      { assessor_id: 'x9', target_id: 'e2', mandatory: true, is_adhoc: false }, { assessor_id: 'y9', target_id: 'e2', mandatory: true, is_adhoc: false }];
+    tables.assessments = [{ assessor_id: 'u1', target_id: 'e2', status: 'submitted' }, { assessor_id: 'e2', target_id: 'e2', status: 'draft' },
+      { assessor_id: 'y9', target_id: 'e2', status: 'invalidated' }, { assessor_id: 'e3', target_id: 'e2', status: 'draft' }];
+    const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', versi_aturan: 3, usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
+    const bahan = (o: object = {}) => runTool('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek', ...o });
+
+    // Wajib belum masuk: ditolak walau pengguna setuju lanjut.
+    const r = await bahan({ lanjut_tanpa_opsional: true });
+    expect(r.content[0].text).toContain('masih ada 1 penilaian wajib');
+    expect(r.content[0].text).not.toMatch(/Cia|e3|x9/);
+    expect((await save({ lanjut_tanpa_opsional: true })).content[0].text).toContain('Belum bisa diringkas');
+    expect(loadReport).not.toHaveBeenCalled();
+    expect((await answer('daftar_belum_diringkas')).laporan[0]).toMatchObject({ siap_diringkas: false, penilaian_wajib_belum_masuk: 1, penilaian_opsional_belum_masuk: 1 });
+
+    // Wajib lengkap, opsional belum: minta konfirmasi dulu.
+    tables.assessments.push({ assessor_id: 'x9', target_id: 'e2', status: 'submitted' });
+    expect((await bahan()).content[0].text).toContain('Perlu konfirmasi');
+    expect(loadReport).not.toHaveBeenCalled();
+    expect((await save()).content[0].text).toContain('lanjut_tanpa_opsional = true');
+    expect(writes('summary_proposals')).toEqual([]);
+    const d = await answer('daftar_belum_diringkas');
+    expect(d).toMatchObject({ siap_diringkas: 1, catatan_opsional: expect.any(String) });
+    expect(d.laporan[0]).toMatchObject({ siap_diringkas: true, penilaian_wajib_belum_masuk: 0, penilaian_opsional_belum_masuk: 1 });
+
+    // Setelah pengguna setuju.
+    expect(JSON.parse((await bahan({ lanjut_tanpa_opsional: true })).content[0].text)).toMatchObject({ versi_aturan: 3, penilaian_opsional_belum_masuk: 1 });
+    expect(JSON.parse((await save({ lanjut_tanpa_opsional: true })).content[0].text)).toMatchObject({ versi_aturan: 3 });
+    expect(writes('summary_proposals')).not.toEqual([]);
+    expect(logAuditAsService.mock.calls.at(-1)?.[0]).toMatchObject({ meta: { optional_pending: 1 } });
+
+    // Semua masuk: tanpa konfirmasi.
+    tables.assessments[3].status = 'submitted';
+    expect(JSON.parse((await bahan()).content[0].text)).not.toHaveProperty('penilaian_opsional_belum_masuk');
+  });
   it('ditolak: Final, kode tak dikenal, periode tanpa 360°', async () => {
     const run = (kode = 'P-2') => runTool('bahan_ringkasan', { kode, jenis: 'aspek' });
     expect((await run('X')).content[0].text).toContain('tidak ditemukan');
@@ -253,7 +291,7 @@ describe('alat baca', () => {
 
 describe('usulan ringkasan', () => {
   beforeEach(() => { tables.mcp_access = [{ employee_id: 'u1', can_write: true }]; });
-  const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
+  const save = (o: object = {}) => runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', versi_aturan: 3, usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }], ...o });
   it('disimpan terpisah, laporan tidak tersentuh, log tanpa isi', async () => {
     expect(JSON.parse((await save()).content[0].text)).toMatchObject({ usulan_tersimpan: ['Integritas'], status: 'Usulan, belum masuk laporan' });
     expect(writes('summary_proposals')).toMatchObject([{ op: 'upsert', payload: { employee_id: 'e2', period_id: 'p4', kind: 'aspect', items: { Integritas: 'Bagus' }, created_by: 'u1' } }]);
@@ -266,6 +304,17 @@ describe('usulan ringkasan', () => {
     tables.final_reports = [{ employee_id: 'e2', status: 'finalized' }];
     expect((await save()).isError).toBe(true);
     expect(writes('summary_proposals')).toEqual([]);
+  });
+  it('pagar aturan: tanpa versi_aturan, versi lama, atau aturan kosong → ditolak tanpa menyimpan; versi tercatat di log', async () => {
+    const r1 = await runTool('simpan_usulan_ringkasan', { kode: 'P-2', jenis: 'aspek', usulan: [{ kunci: 'Integritas', ringkasan: 'Bagus' }] });
+    expect(r1.isError).toBe(true);
+    expect((await save({ versi_aturan: 2 })).content[0].text).toContain('versi 3. Panggil bahan_ringkasan lagi');
+    tables.summary_rules = [];
+    expect((await save()).content[0].text).toContain('https://app.test/admin/aturan-ringkasan');
+    expect(writes('summary_proposals')).toEqual([]);
+    tables.summary_rules = [{ id: 1, rules_doc: '## Umum\nANONIMITAS dijaga.', version: 3 }];
+    expect(JSON.parse((await save()).content[0].text)).toMatchObject({ versi_aturan: 3 });
+    expect(logAuditAsService.mock.calls.at(-1)?.[0]).toMatchObject({ meta: { rules_version: 3 } });
   });
   it('kunci yang sudah ditinjau dibuang, sisanya tetap', async () => {
     tables.summary_proposals = [{ employee_id: 'e2', period_id: 'p4', kind: 'aspect', items: { A: '1', B: '2' }, created_by: null, updated_at: 'x' }];

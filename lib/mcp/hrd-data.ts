@@ -87,15 +87,39 @@ export async function orgDashboard(db: Db, text: string | undefined, dept: strin
 const assessments = (db: Db, periodId: string) => fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) =>
   db.from('assessments').select('assessor_id, target_id, status').eq('period_id', periodId).order('assessor_id').order('target_id').range(from, to));
 
+type MapRow = { assessor_id: string; target_id: string; mandatory: boolean | null; is_adhoc: boolean | null };
+type Left = { wajib: number; opsional: number };
+/**
+ * Penilaian yang belum terkirim per pegawai yang dinilai (pemilik 2026-12-31): semua pemetaan aktif, bukan diri sendiri, tidak
+ * dibatalkan. Wajib (non-Ad-Hoc) belum masuk = ringkasan lewat Claude terkunci; Opsional/Ad-Hoc belum masuk = boleh setelah
+ * pengguna mengonfirmasi, supaya HRD tidak terkunci oleh penilai opsional yang tidak mengirim.
+ */
+function unfinishedByTarget(maps: MapRow[], asmts: { assessor_id: string; target_id: string; status: string }[]) {
+  const status = new Map(asmts.map((a) => [`${a.assessor_id}|${a.target_id}`, a.status]));
+  const left = new Map<string, Left>();
+  for (const m of maps) {
+    if (m.assessor_id === m.target_id) continue;
+    const s = status.get(`${m.assessor_id}|${m.target_id}`);
+    if (s === 'submitted' || s === 'invalidated') continue;
+    const row = left.get(m.target_id) ?? { wajib: 0, opsional: 0 };
+    if (m.mandatory && !m.is_adhoc) row.wajib++; else row.opsional++;
+    left.set(m.target_id, row);
+  }
+  return left;
+}
+const NONE: Left = { wajib: 0, opsional: 0 };
+const activeMaps = (db: Db, periodId: string) => fetchAllPaged<MapRow>((from, to) =>
+  db.from('mappings').select('assessor_id, target_id, mandatory, is_adhoc').eq('period_id', periodId).eq('is_active', true)
+    .order('assessor_id').order('target_id').range(from, to));
+const mandatoryMaps = (db: Db, periodId: string) => fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
+  db.from('mappings').select('assessor_id, target_id').eq('period_id', periodId).eq('is_active', true).eq('is_adhoc', false).eq('mandatory', true)
+    .order('assessor_id').order('target_id').range(from, to));
+
 /** Kelengkapan penilaian WAJIB per divisi penilai — aturan hitung sama dengan halaman Progress 360 Feedback. Siapa menilai siapa tidak ikut. */
 export async function progress360(db: Db, origin: string) {
   const ap = await activePeriod(db);
   const [emps, maps, asmts] = await Promise.all([
-    loadPeople(db),
-    fetchAllPaged<{ assessor_id: string; target_id: string }>((from, to) =>
-      db.from('mappings').select('assessor_id, target_id').eq('period_id', ap.id).eq('is_active', true).eq('is_adhoc', false).eq('mandatory', true)
-        .order('assessor_id').order('target_id').range(from, to)),
-    assessments(db, ap.id),
+    loadPeople(db), mandatoryMaps(db, ap.id), assessments(db, ap.id),
   ]);
   const who = new Map(emps.map((e) => [e.id, e]));
   const status = new Map(asmts.map((a) => [`${a.assessor_id}|${a.target_id}`, a.status]));
@@ -124,7 +148,7 @@ export async function progress360(db: Db, origin: string) {
 /** Laporan periode aktif yang sudah punya penilaian masuk, belum Final, dan ringkasannya belum lengkap. */
 export async function pendingSummaries(db: Db, origin: string, page = 1) {
   const ap = await activePeriod(db);
-  const [emps, asmts, reports, aspects, questions, proposals] = await Promise.all([
+  const [emps, asmts, reports, aspects, questions, proposals, maps] = await Promise.all([
     loadPeople(db), assessments(db, ap.id),
     fetchAllPaged<{ employee_id: string; status: string; content: unknown }>((from, to) =>
       db.from('final_reports').select('employee_id, status, content').eq('period_id', ap.id).order('employee_id').range(from, to)),
@@ -132,7 +156,9 @@ export async function pendingSummaries(db: Db, origin: string, page = 1) {
     db.from('qualitative_questions').select('text').eq('period_id', ap.id).then(must),
     fetchAllPaged<{ employee_id: string; kind: SummaryKind }>((from, to) =>
       db.from('summary_proposals').select('employee_id, kind').eq('period_id', ap.id).order('employee_id').order('kind').range(from, to)),
+    activeMaps(db, ap.id),
   ]);
+  const left = unfinishedByTarget(maps, asmts);
   const incoming = new Map<string, number>();
   for (const a of asmts) if (a.status === 'submitted' && a.assessor_id !== a.target_id) incoming.set(a.target_id, (incoming.get(a.target_id) ?? 0) + 1);
   const report = new Map(reports.map((r) => [r.employee_id, r]));
@@ -141,6 +167,9 @@ export async function pendingSummaries(db: Db, origin: string, page = 1) {
     const c = (report.get(e.id)?.content ?? {}) as Record<string, unknown>;
     return {
       kode: e.emp_code, nama: e.name, divisi: e.dept, penilaian_masuk: incoming.get(e.id)!,
+      // Wajib belum masuk = belum boleh diringkas; opsional belum masuk = boleh setelah pengguna setuju (pemilik 2026-12-31).
+      siap_diringkas: !(left.get(e.id) ?? NONE).wajib,
+      penilaian_wajib_belum_masuk: (left.get(e.id) ?? NONE).wajib, penilaian_opsional_belum_masuk: (left.get(e.id) ?? NONE).opsional,
       belum_diisi: {
         aspek: missing(c.aspectSummaries, aspects.map((a) => a.name)),
         pertanyaan: missing(c.qualSummaries, questions.map((q) => q.text)),
@@ -155,11 +184,17 @@ export async function pendingSummaries(db: Db, origin: string, page = 1) {
   const kosong = !incoming.size ? `Belum ada penilaian 360° yang terkirim di ${ap.label}, jadi belum ada yang bisa diringkas.`
     : 'Semua laporan yang sudah punya penilaian sudah Final atau ringkasannya lengkap.';
   const { items, info } = pageOf(rows, page);
-  return { periode: ap.label, jumlah: rows.length, ...(rows.length ? {} : { catatan: kosong }), laporan: items, ...info };
+  const ready = rows.filter((r) => r.siap_diringkas).length;
+  return {
+    periode: ap.label, jumlah: rows.length, siap_diringkas: ready, ...(rows.length ? {} : { catatan: kosong }),
+    ...(rows.length > ready ? { catatan_belum_siap: 'Laporan dengan siap_diringkas = false belum boleh diringkas: penilaian wajib untuk pegawai itu belum masuk semua. Jangan tawarkan meringkasnya; tunggu penilaiannya lengkap (pantau di Progress 360 Feedback).' } : {}),
+    ...(rows.some((r) => r.siap_diringkas && r.penilaian_opsional_belum_masuk) ? { catatan_opsional: 'Laporan yang siap tetapi penilaian_opsional_belum_masuk > 0 hanya boleh diringkas setelah pengguna menyetujui meringkas tanpa menunggu penilaian opsional itu.' } : {}),
+    laporan: items, ...info,
+  };
 }
 
 /** `exact` = hanya kode pegawai persis (untuk menyimpan, audit MCP temuan 16): sebagian nama tidak cukup. */
-async function openReport(db: Db, who: string, exact = false) {
+async function openReport(db: Db, who: string, exact = false, skipOptional = false) {
   const ap = await activePeriod(db);
   const people = await loadPeople(db);
   const open = people.filter((e) => e.is_active && !e.is_external);
@@ -168,20 +203,32 @@ async function openReport(db: Db, who: string, exact = false) {
   const { data: fr, error: e2 } = await db.from('final_reports').select('status').eq('employee_id', emp.id).eq('period_id', ap.id).maybeSingle();
   if (e2) throw new Error(e2.message);
   if (fr?.status === 'finalized') throw new McpUserError('Laporan ini sudah Final, jadi ringkasannya terkunci.');
+  // Kelengkapan penilaian untuk pegawai ini (pemilik 2026-12-31), berlaku untuk bahan & simpan: wajib belum masuk = tolak;
+  // opsional/Ad-Hoc belum masuk = tolak sampai pengguna menyetujui lanjut. Hanya jumlah: siapa yang belum menilai tidak dibuka.
+  const [maps, asmts] = await Promise.all([
+    fetchAllPaged<MapRow>((from, to) =>
+      db.from('mappings').select('assessor_id, target_id, mandatory, is_adhoc').eq('period_id', ap.id).eq('target_id', emp.id).eq('is_active', true)
+        .order('assessor_id').range(from, to)),
+    fetchAllPaged<{ assessor_id: string; target_id: string; status: string }>((from, to) =>
+      db.from('assessments').select('assessor_id, target_id, status').eq('period_id', ap.id).eq('target_id', emp.id).order('assessor_id').range(from, to)),
+  ]);
+  const left = unfinishedByTarget(maps, asmts).get(emp.id) ?? NONE;
+  if (left.wajib) throw new McpUserError(`Belum bisa diringkas: masih ada ${left.wajib} penilaian wajib untuk ${emp.name} (${emp.emp_code}) yang belum masuk di ${ap.label}. Ringkasan baru dibuat setelah semua penilaian wajibnya selesai; kemajuannya bisa dipantau di Progress 360 Feedback. Jangan meringkas dari laporan_pegawai sebagai gantinya.`);
+  if (left.opsional && !skipOptional) throw new McpUserError(`Perlu konfirmasi: penilaian wajib untuk ${emp.name} (${emp.emp_code}) sudah lengkap, tetapi masih ada ${left.opsional} penilaian opsional yang belum masuk di ${ap.label}; bila diringkas sekarang, isinya tidak ikut. Tanyakan pengguna apakah tetap meringkas sekarang. Hanya bila ia setuju, panggil lagi dengan lanjut_tanpa_opsional = true.`);
   const loaded = await loadReport(db, emp.id, ap);
   if (!loaded) throw new Error('laporan kosong');
-  return { ap, emp, people, data: withoutNamedFeedback(loaded) };
+  return { ap, emp, people, data: withoutNamedFeedback(loaded), optionalPending: left.opsional };
 }
 const keysOf = (kind: SummaryKind, data: Awaited<ReturnType<typeof openReport>>['data']): string[] =>
   (kind === 'aspect' ? data.aspects.map((a) => a.name) : kind === 'qual' ? data.qualQuestions : [...PDF_NOTE_KEYS]);
 
 /** Bahan & aturan penulisan satu laporan (aturan dari halaman Aturan Penulisan Ringkasan). */
-export async function summaryMaterial(db: Db, code: string, kindName: KindName, origin: string, note: NoteSubject = () => {}) {
+export async function summaryMaterial(db: Db, code: string, kindName: KindName, origin: string, note: NoteSubject = () => {}, skipOptional = false) {
   // Aturan diatur HRD di website (0077), tanpa cadangan di kode: belum diisi = tolak dengan arahan.
   const loaded = await loadSummaryRules(db);
   if (loaded.state !== 'ok') throw new McpUserError(`Aturan penulisan ringkasan belum diisi HRD. Isi dulu di website Infarm 360: ${origin}${SUMMARY_RULES_PATH}`);
   const cfg = loaded.rules;
-  const { ap, emp, people, data } = await openReport(db, code);
+  const { ap, emp, people, data, optionalPending } = await openReport(db, code, false, skipOptional);
   note(emp.id);
   const kind = KIND[kindName], all = keysOf(kind, data);
   const scores = data.aspects.map((a) => ({ name: a.name, score: a.score }));
@@ -190,7 +237,9 @@ export async function summaryMaterial(db: Db, code: string, kindName: KindName, 
     : (() => { const text = buildNotesMaterial(data); return { text, keys: text ? all : [] }; })();
   if (!mat.keys.length) throw new McpUserError('Belum ada komentar penilai yang dapat diringkas.');
   return {
-    kode: emp.emp_code, periode: ap.label, jenis: kindName, kunci: mat.keys, batas_karakter_per_kunci: SUMMARY_MAX_LEN,
+    kode: emp.emp_code, periode: ap.label, jenis: kindName,
+    ...(optionalPending ? { penilaian_opsional_belum_masuk: optionalPending, catatan_opsional: 'Pengguna sudah setuju meringkas tanpa menunggu penilaian opsional ini. Saat menyimpan, isi lanjut_tanpa_opsional = true.' } : {}),
+    kunci: mat.keys, batas_karakter_per_kunci: SUMMARY_MAX_LEN,
     // Satu dokumen HRD (unggah Word); Claude memilih bagian sesuai jenis.
     aturan_penulisan: cfg.doc, versi_aturan: cfg.version,
     cara_memakai_aturan: `Ikuti aturan umum dan bagian untuk jenis "${kindName}" di aturan_penulisan; abaikan bagian untuk jenis lain. Bila dokumen tidak dibagi per jenis, ikuti seluruhnya.`,
@@ -206,9 +255,16 @@ export async function summaryMaterial(db: Db, code: string, kindName: KindName, 
  */
 export async function proposeSummaries(
   db: Db, actor: { id: string; name: string }, code: string, kindName: KindName, list: { kunci: string; ringkasan: string }[], origin: string,
-  replaceOthers = false, note: NoteSubject = () => {},
+  replaceOthers = false, note: NoteSubject = () => {}, rulesVersion?: number, skipOptional = false,
 ) {
-  const { ap, emp, people, data } = await openReport(db, code, true);
+  // Pagar: usulan harus ditulis dari aturan HRD yang BERLAKU (versi dari bahan_ringkasan). Aturan kosong, versi tidak
+  // dikirim, atau aturan sudah diubah HRD sesudahnya → tolak, supaya tidak ada usulan yang ditulis dengan aturan lama/karangan.
+  const rules = await loadSummaryRules(db);
+  if (rules.state !== 'ok') throw new McpUserError(`Belum disimpan: aturan penulisan ringkasan belum diisi HRD. Isi dulu di website Infarm 360: ${origin}${SUMMARY_RULES_PATH}`);
+  if (rulesVersion !== rules.rules.version) {
+    throw new McpUserError(`Belum disimpan: ringkasan harus ditulis mengikuti aturan penulisan HRD versi ${rules.rules.version}. Panggil bahan_ringkasan lagi, tulis ulang sesuai aturan_penulisan di sana, tunjukkan ke pengguna, lalu simpan dengan versi_aturan = ${rules.rules.version}.`);
+  }
+  const { ap, emp, people, data, optionalPending } = await openReport(db, code, true, skipOptional);
   note(emp.id);
   const kind = KIND[kindName], keys = keysOf(kind, data);
   const unknown = list.filter((i) => !keys.includes(i.kunci.trim())).map((i) => i.kunci);
@@ -224,10 +280,10 @@ export async function proposeSummaries(
   await mergeProposal(db, { employeeId: emp.id, periodId: ap.id, kind }, items, actor.id);
   await logAuditAsService({
     action: 'report.claude_proposal', category: 'laporan', summary: `Menyimpan usulan ringkasan (${kindName}) dari Claude untuk ${emp.name}`,
-    targetType: 'employee', targetId: emp.id, targetLabel: emp.name, meta: { items: Object.keys(items).length },
+    targetType: 'employee', targetId: emp.id, targetLabel: emp.name, meta: { items: Object.keys(items).length, rules_version: rulesVersion, ...(optionalPending ? { optional_pending: optionalPending } : {}) },
   }, actor);
   return {
-    pegawai: emp.name, kode: emp.emp_code, divisi: emp.dept, jenis: kindName, usulan_tersimpan: Object.keys(items), status: 'Usulan, belum masuk laporan',
+    pegawai: emp.name, kode: emp.emp_code, divisi: emp.dept, jenis: kindName, usulan_tersimpan: Object.keys(items), versi_aturan: rulesVersion, status: 'Usulan, belum masuk laporan',
     link: `${origin}/laporan/${emp.id}`, catatan: 'HRD perlu membuka link ini di Mode Admin, memeriksa isinya, lalu menekan Pakai.',
   };
 }

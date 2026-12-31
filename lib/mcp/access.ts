@@ -1,5 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/server';
-import { columnMissing } from '@/lib/ai/settings';
+import { columnMissing } from '@/lib/supabase/rpc';
 import { canCoordinate, canSection, type ActorRow } from '@/lib/auth/roles';
 import { canWriteRole } from './config';
 

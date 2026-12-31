@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { KPI_AUDIT_HREF } from '@/lib/kpi-links';
 import {
   Star, FileText, Target, Users, TrendingUp, LayoutDashboard, CalendarRange,
-  Network, HelpCircle, Scale, ShieldAlert, ClipboardCheck, Flag,
+  Network, HelpCircle, Scale, ShieldAlert, ClipboardCheck, Flag, PenLine,
   Menu, X, LogOut, Building2, Briefcase, Award, Clock, CircleCheckBig, UserCog, ScrollText, Bell, Download, KeyRound, AlertTriangle, ChevronDown, ChevronRight, Check, Sprout,
 } from 'lucide-react';
 import { setHrdMode } from './mode-actions';
@@ -134,6 +134,8 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
     ]);
     const isFullHrd = !hrdSections || hrdSections.length === 0;
     if (isFullHrd) pengaturan.push({ href: '/admin/akses', label: 'Manajemen Akses', icon: KeyRound });
+    // Aturan untuk Claude menyusun ringkasan: HRD penuh saja (pemilik 2026-12-31), bukan semua pemegang bagian Laporan.
+    if (isFullHrd) pengaturan.push({ href: '/admin/aturan-ringkasan', label: 'Aturan Penulisan Ringkasan', icon: PenLine });
     if (pengaturan.length) sections.push({ title: 'Administrasi', items: pengaturan });
   }
 

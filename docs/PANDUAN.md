@@ -959,6 +959,25 @@ pertanyaan seperti "sudah disetujui tanggal berapa?" atau "sejak kapan persetuju
 di riwayat, artinya persetujuan itu memang tidak pernah tersimpan. Di tabel Review & Finalisasi, arahkan kursor ke
 **✔ Disetujui** untuk melihat siapa yang menyetujui dan kapan.
 
+### 5.9a Aturan Penulisan Ringkasan
+Menu **Aturan Penulisan Ringkasan** (kelompok Administrasi, Mode Admin; hanya HRD Admin dengan akses penuh, sama seperti
+Manajemen Akses — HRD yang aksesnya dibatasi tidak melihat menu ini) berisi **satu dokumen** aturan
+yang dipakai Claude saat HRD meminta usulan ringkasan laporan lewat Koneksi Claude.
+- Pertama kali halaman ini kosong: unggah file aturan dari HRD (Word atau .md), periksa isinya, lalu simpan.
+- Aturan tampil sebagai **Pratinjau** yang rapi (judul, poin, teks tebal). **Edit teks** membuka teks mentahnya untuk diubah langsung.
+- Cara mengubah: tekan **Unduh Word**, ubah filenya di Word, lalu **Unggah Word / .md**. Isinya tampil di pratinjau untuk
+  diperiksa; tekan **Simpan aturan**. **Batalkan perubahan** mengembalikan isi yang tersimpan.
+- Cara lain: tekan **Unduh .md**, minta Claude mengubah atau merapikan file itu, lalu unggah file .md hasilnya.
+- File yang diterima: Word (.docx) atau .md. Pakai judul (Judul 1/Judul 2 di Word, atau baris "#"/"##" di .md) untuk memisahkan aturan umum dan aturan tiap jenis ringkasan
+  (aspek, pertanyaan, kesimpulan). Claude menerima seluruh dokumen dan mengikuti aturan umum serta bagian yang sesuai.
+  Huruf tebal di Word ikut terbawa; format lain (warna, ukuran) dan gambar tidak ikut terbaca.
+- Perubahan berlaku untuk permintaan ringkasan berikutnya; usulan yang sudah tersimpan tidak ikut berubah. Selama dokumen
+  kosong, Claude menolak menyusun usulan dan memberi link ke halaman ini.
+- Bila HRD lain menyimpan lebih dulu sejak halaman dibuka, penyimpanan ditolak supaya perubahannya tidak tertimpa: muat
+  ulang halaman, lalu ulangi perubahan.
+- Usulan dari Claude baru masuk laporan setelah HRD memeriksanya dan menekan **Pakai**. Tiap penyimpanan tercatat di
+  Log Aktivitas.
+
 ### 5.9b Pantauan Rencana Pengembangan
 Menu **Pantauan Rencana Pengembangan** (grup Hasil & Tindak Lanjut; bagian akses "Rencana Pengembangan" di Atur
 Akses). Rencana pengembangan melekat ke **periode laporan**: laporan Q3 2026 → Rencana Pengembangan Q4 2026, dan

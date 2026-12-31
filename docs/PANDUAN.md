@@ -960,17 +960,19 @@ di riwayat, artinya persetujuan itu memang tidak pernah tersimpan. Di tabel Revi
 **✔ Disetujui** untuk melihat siapa yang menyetujui dan kapan.
 
 ### 5.9a Aturan Penulisan Ringkasan
-Menu **Aturan Penulisan Ringkasan** (Mode Admin, untuk HRD yang memegang Review & Finalisasi) berisi aturan yang dipakai
-Claude saat HRD meminta usulan ringkasan laporan lewat Koneksi Claude. Ada empat bagian: **Aturan umum** (selalu dipakai),
-**Evaluasi Aspek Budaya & Perilaku 360°**, **Umpan Balik Kualitatif 360°**, dan **Kesimpulan & Masukan Lain dari Penilai**.
-- Ubah teksnya lalu tekan **Simpan aturan**. Perubahan berlaku untuk permintaan ringkasan berikutnya; usulan yang sudah
-  tersimpan tidak ikut berubah. **Batalkan perubahan** mengembalikan satu bagian ke isi yang tersimpan.
-- Tiap bagian wajib diisi (minimal 20 karakter). Selama aturan kosong, Claude menolak menyusun usulan ringkasan dan
-  memberi link ke halaman ini.
+Menu **Aturan Penulisan Ringkasan** (Mode Admin, untuk HRD yang memegang Review & Finalisasi) berisi **satu dokumen** aturan
+yang dipakai Claude saat HRD meminta usulan ringkasan laporan lewat Koneksi Claude.
+- Cara mengubah: tekan **Unduh Word**, ubah filenya di Word, lalu **Unggah Word**. Isinya tampil di kotak teks untuk
+  diperiksa; tekan **Simpan aturan**. Teks juga bisa diubah langsung di kotak itu. **Batalkan perubahan** mengembalikan isi
+  yang tersimpan.
+- Hanya file Word (.docx). Pakai judul Word (Judul 1/Judul 2) untuk memisahkan aturan umum dan aturan tiap jenis ringkasan
+  (aspek, pertanyaan, kesimpulan). Claude menerima seluruh dokumen dan mengikuti aturan umum serta bagian yang sesuai.
+  Format huruf (tebal, warna) dan gambar di Word tidak ikut terbaca.
+- Perubahan berlaku untuk permintaan ringkasan berikutnya; usulan yang sudah tersimpan tidak ikut berubah. Selama dokumen
+  kosong, Claude menolak menyusun usulan dan memberi link ke halaman ini.
 - Bila HRD lain menyimpan lebih dulu sejak halaman dibuka, penyimpanan ditolak supaya perubahannya tidak tertimpa: muat
   ulang halaman, lalu ulangi perubahan.
-- Cukup atur isi dan gaya tulisan. Penyamaran nama, pembagian per aspek/pertanyaan, dan batas panjang diatur aplikasi.
-  Usulan dari Claude baru masuk laporan setelah HRD memeriksanya dan menekan **Pakai**. Tiap penyimpanan tercatat di
+- Usulan dari Claude baru masuk laporan setelah HRD memeriksanya dan menekan **Pakai**. Tiap penyimpanan tercatat di
   Log Aktivitas.
 
 ### 5.9b Pantauan Rencana Pengembangan

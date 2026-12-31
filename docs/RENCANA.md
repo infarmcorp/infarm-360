@@ -47,8 +47,9 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
-- 🔑⬜ **Aturan Penulisan Ringkasan** (2026-12-31, di `dev`): jalankan perubahan database **0077** di staging lalu production sebelum HRD
-  meminta usulan ringkasan lewat Claude; HRD memeriksa isi awal aturannya di menu Aturan Penulisan Ringkasan. Panduan Notion untuk HRD
+- 🔑⬜ **Aturan Penulisan Ringkasan** (2026-12-31, di `dev`): 0077 kini satu dokumen Word. Di staging hapus dulu tabel versi
+  lama (`drop table summary_rules;`, isinya masih isi awal) lalu jalankan 0077 lagi; production cukup 0077 sebelum HRD meminta usulan
+  ringkasan lewat Claude. HRD memeriksa isi awal aturannya di menu Aturan Penulisan Ringkasan (Unduh Word). Panduan Notion untuk HRD
   belum memuat menu ini (Koneksi Claude masih uji coba).
 - 🔑⬜ **Setelah rilis 2026-12-26** (istilah "supervisor", peran Manager, Direksi bisa dilaporkan; perubahan database 0074 & 0075 sudah di production):
   - 🔑 pasangkan manager di Kelola Pegawai, dan periksa pegawai yang kolom Atasannya kosong (kini langsung ke Direksi);

@@ -1,39 +1,62 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, MessageSquareText, RotateCcw, X } from 'lucide-react';
+import { Check, Download, FileText, RotateCcw, Upload, X } from 'lucide-react';
 import { CARD, CardTitle, Note } from '@/components/infarm-ui';
 import { Button } from '@/components/button';
 import { callAction } from '@/lib/call-action';
-import { RULES_MAX_LEN, RULES_MIN_LEN, type SummaryRules } from '@/lib/summary-rules';
+import { DocxError, docxToText, textToDocx } from '@/lib/docx-text';
+import { RULES_MAX_LEN, RULES_MIN_LEN, rulesFileName, type SummaryRules } from '@/lib/summary-rules';
 import { saveSummaryRules } from './actions';
 
-type Key = 'rules' | 'aspect' | 'qual' | 'notes';
-const PARTS: { key: Key; title: string; hint: string }[] = [
-  { key: 'rules', title: 'Aturan umum (berlaku untuk semua ringkasan)', hint: 'Sumber data, aturan angka, cara memproses komentar, anonimitas, komentar sensitif, gaya bahasa, dan format teks. Selalu dipakai bersama salah satu aturan di bawah.' },
-  { key: 'aspect', title: 'Evaluasi Aspek Budaya & Perilaku 360°', hint: 'Dipakai untuk ringkasan per aspek. Skor aspek, sebaran nilai, dan komentar per indikator (tanpa nama) disiapkan aplikasi.' },
-  { key: 'qual', title: 'Umpan Balik Kualitatif 360°', hint: 'Dipakai untuk Kekuatan Utama / Perlu Dikembangkan (per pertanyaan esai). Jawaban penilai dan komentar per aspek disiapkan aplikasi.' },
-  { key: 'notes', title: 'Kesimpulan & Masukan Lain dari Penilai', hint: 'Dipakai untuk dua isian PDF Pegawai. Skor, ringkasan HRD yang sudah ditulis, jawaban esai, dan komentar disiapkan aplikasi.' },
-];
-
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
 export function RulesForm({ initial }: { initial: SummaryRules | null }) {
   const router = useRouter();
-  const saved: Record<Key, string> = { rules: initial?.rules ?? '', aspect: initial?.aspect ?? '', qual: initial?.qual ?? '', notes: initial?.notes ?? '' };
-  const [vals, setVals] = useState(saved);
+  const saved = initial?.doc ?? '';
+  const [doc, setDoc] = useState(saved);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
-  const dirty = PARTS.some((p) => vals[p.key] !== saved[p.key]);
-  const valid = PARTS.every((p) => vals[p.key].trim().length >= RULES_MIN_LEN && vals[p.key].length <= RULES_MAX_LEN);
+  const dirty = doc !== saved;
+  const len = doc.trim().length;
+  const valid = len >= RULES_MIN_LEN && doc.length <= RULES_MAX_LEN;
+
+  async function upload(file: File | undefined) {
+    if (!file) return;
+    setMsg(null);
+    if (!/\.docx$/i.test(file.name)) { setMsg({ ok: false, text: 'Pilih file Word (.docx).' }); return; }
+    if (file.size > MAX_FILE_BYTES) { setMsg({ ok: false, text: 'File terlalu besar (maksimal 5 MB).' }); return; }
+    try {
+      const text = docxToText(new Uint8Array(await file.arrayBuffer()));
+      if (!text.trim()) { setMsg({ ok: false, text: 'File Word ini tidak berisi teks.' }); return; }
+      setDoc(text); setFileName(file.name);
+      setMsg({ ok: true, text: 'Isi file sudah dimuat. Periksa teksnya, lalu tekan Simpan aturan.' });
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof DocxError ? e.message : 'File tidak bisa dibaca. Pastikan file Word (.docx).' });
+    }
+  }
+
+  function download() {
+    // Selalu versi yang tersimpan (yang dipakai Claude), bukan isi kotak yang belum disimpan.
+    const bytes = textToDocx(saved);
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = rulesFileName(initial?.version ?? 0);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function save() {
     setBusy(true); setMsg(null);
-    const res = await callAction(() => saveSummaryRules({ ...vals, version: initial?.version ?? 0 }));
+    const res = await callAction(() => saveSummaryRules({ doc, version: initial?.version ?? 0 }));
     setBusy(false);
     if (!res.ok) { setMsg({ ok: false, text: res.error }); return; }
+    setFileName(null); setDoc(doc.trim());
     setMsg({ ok: true, text: res.changed ? `Tersimpan (versi ${res.version}). Berlaku untuk permintaan ringkasan berikutnya.` : 'Tidak ada perubahan.' });
     router.refresh();
   }
@@ -46,34 +69,50 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
           : <>Aturan belum diisi. Selama kosong, Claude tidak akan menyusun usulan ringkasan.</>}
       </p>
 
-      {PARTS.map((p) => (
-        <section key={p.key} className={CARD}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle icon={MessageSquareText}>{p.title}</CardTitle>
-            <Button variant="ghost" size="sm" type="button" disabled={vals[p.key] === saved[p.key]}
-              onClick={() => { setVals((s) => ({ ...s, [p.key]: saved[p.key] })); setMsg(null); }}>
+      <section className={CARD}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle icon={FileText}>Dokumen aturan</CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" type="button" onClick={download} disabled={!saved}>
+              <Download className="w-3.5 h-3.5" aria-hidden />Unduh Word
+            </Button>
+            <Button variant="ghost" size="sm" type="button" onClick={() => fileRef.current?.click()}>
+              <Upload className="w-3.5 h-3.5" aria-hidden />Unggah Word
+            </Button>
+            <Button variant="ghost" size="sm" type="button" disabled={!dirty} onClick={() => { setDoc(saved); setFileName(null); setMsg(null); }}>
               <RotateCcw className="w-3.5 h-3.5" aria-hidden />Batalkan perubahan
             </Button>
+            <input
+              ref={fileRef} type="file" className="hidden"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
+            />
           </div>
-          <p className="text-xs text-ink-soft mt-1.5">{p.hint}</p>
-          <textarea
-            value={vals[p.key]} maxLength={RULES_MAX_LEN}
-            onChange={(e) => { const t = e.target.value; setVals((s) => ({ ...s, [p.key]: t })); setMsg(null); }}
-            rows={Math.min(24, Math.max(6, vals[p.key].split('\n').length + 1))}
-            className="mt-3 block w-full text-[13px] p-3 border border-line rounded-control bg-surface text-ink leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-tint resize-y"
-          />
-          <p className="text-xs text-ink-soft mt-1 text-right data-value">{vals[p.key].length.toLocaleString('id-ID')} / {RULES_MAX_LEN.toLocaleString('id-ID')}</p>
-        </section>
-      ))}
+        </div>
+        <p className="text-xs text-ink-soft mt-1.5">
+          Cara termudah: <strong className="text-ink">Unduh Word</strong>, ubah di Word, lalu <strong className="text-ink">Unggah Word</strong> dan simpan.
+          Teks juga bisa diubah langsung di kotak ini. Pakai judul di Word (Judul 1/Judul 2) untuk memisahkan aturan umum dan
+          aturan tiap jenis ringkasan: <em>aspek</em>, <em>pertanyaan</em>, <em>kesimpulan</em>.
+        </p>
+        {fileName && <p className="text-xs text-brand-ink mt-1.5">Dari file: <span className="data-value">{fileName}</span> (belum disimpan)</p>}
+        <textarea
+          value={doc} maxLength={RULES_MAX_LEN}
+          onChange={(e) => { setDoc(e.target.value); setMsg(null); }}
+          rows={Math.min(30, Math.max(10, doc.split('\n').length + 1))}
+          className="mt-3 block w-full text-[13px] p-3 border border-line rounded-control bg-surface text-ink leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-tint resize-y"
+        />
+        <p className="text-xs text-ink-soft mt-1 text-right data-value">{doc.length.toLocaleString('id-ID')} / {RULES_MAX_LEN.toLocaleString('id-ID')}</p>
+      </section>
 
       <Note>
-        Cukup atur isi dan gaya ringkasan. Pembagian hasil per aspek/pertanyaan, penyamaran nama, dan batas panjang diatur
-        aplikasi. Usulan dari Claude baru masuk laporan setelah HRD memeriksanya dan menekan Pakai.
+        Claude menerima seluruh dokumen ini setiap kali menyusun usulan ringkasan, lalu mengikuti aturan umum dan bagian yang
+        sesuai jenis ringkasannya. Penyamaran nama, pembagian per aspek/pertanyaan, dan batas panjang diatur aplikasi. Usulan
+        dari Claude baru masuk laporan setelah HRD memeriksanya dan menekan Pakai.
       </Note>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => { void save(); }} disabled={busy || !dirty || !valid}>{busy ? 'Menyimpan…' : 'Simpan aturan'}</Button>
-        {!valid && <span className="text-xs text-warn-ink">Tiap bagian wajib diisi, minimal {RULES_MIN_LEN} karakter.</span>}
+        {!valid && <span className="text-xs text-warn-ink">Aturan wajib diisi, minimal {RULES_MIN_LEN} karakter.</span>}
         {msg && (
           <span className={`flex items-center gap-1 text-xs font-semibold ${msg.ok ? 'text-brand-ink' : 'text-danger-ink'}`}>
             {msg.ok ? <Check className="w-3.5 h-3.5" aria-hidden /> : <X className="w-3.5 h-3.5" aria-hidden />}{msg.text}

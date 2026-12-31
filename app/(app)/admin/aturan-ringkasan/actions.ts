@@ -13,14 +13,10 @@ import { RULES_MAX_LEN, RULES_MIN_LEN, SUMMARY_RULES_PATH, loadSummaryRules, tab
  * `version` = versi yang dibuka di layar: bila HRD lain sudah menyimpan sesudahnya, simpan ditolak (tidak menimpa diam-diam).
  * Versi naik hanya bila isi berubah. Tulis via service_role (tabel tanpa policy).
  */
-const text = (label: string) => z.string().trim()
-  .min(RULES_MIN_LEN, `${label} minimal ${RULES_MIN_LEN} karakter`)
-  .max(RULES_MAX_LEN, `${label} maksimal ${RULES_MAX_LEN.toLocaleString('id-ID')} karakter`);
 const Input = z.object({
-  rules: text('Aturan umum'),
-  aspect: text('Aturan per aspek'),
-  qual: text('Aturan pertanyaan esai'),
-  notes: text('Aturan kesimpulan'),
+  doc: z.string().trim()
+    .min(RULES_MIN_LEN, `Aturan minimal ${RULES_MIN_LEN} karakter`)
+    .max(RULES_MAX_LEN, `Aturan maksimal ${RULES_MAX_LEN.toLocaleString('id-ID')} karakter`),
   version: z.number().int().min(0),
 });
 
@@ -49,12 +45,12 @@ export async function saveSummaryRules(raw: unknown): Promise<Result> {
   const curVersion = cur.state === 'ok' ? cur.rules.version : 0;
   if (curVersion !== v.version) return { ok: false, error: 'Aturan sudah diubah HRD lain sejak halaman ini dibuka. Muat ulang halaman, lalu ulangi perubahan Anda.' };
 
-  const changed = cur.state !== 'ok' || cur.rules.rules !== v.rules || cur.rules.aspect !== v.aspect || cur.rules.qual !== v.qual || cur.rules.notes !== v.notes;
+  const changed = cur.state !== 'ok' || cur.rules.doc !== v.doc;
   if (!changed) return { ok: true, version: curVersion, changed: false };
 
   const version = curVersion + 1;
   const row = {
-    rules_text: v.rules, aspect_text: v.aspect, qual_text: v.qual, notes_text: v.notes, version,
+    rules_doc: v.doc, version,
     updated_by: user.id, updated_by_name: me.name ?? null, updated_at: new Date().toISOString(),
   };
   // Hanya menimpa versi yang dibuka di layar (dua HRD menyimpan bersamaan → yang kedua ditolak).

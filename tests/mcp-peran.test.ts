@@ -77,7 +77,7 @@ beforeEach(() => {
     periods: [{ id: 'p4', label: 'Q4 2026', has_360: true, status: 'active', start_date: '2026-10-01', assessment_deadline: null }],
     assessments: [{ assessor_id: 'u1', target_id: 'e2', status: 'submitted' }, { assessor_id: 'e2', target_id: 'e2', status: 'submitted' }, { assessor_id: 'e2', target_id: 'u1', status: 'invalidated' }],
     mappings: [{ assessor_id: 'u1', target_id: 'e2' }, { assessor_id: 'e2', target_id: 'e2' }, { assessor_id: 'e2', target_id: 'u1' }],
-    culture_aspects: [{ name: 'Integritas' }], qualitative_questions: [{ text: 'Kekuatan?' }], final_reports: [], summary_proposals: [], summary_rules: [{ id: 1, rules_text: 'ATURAN UMUM: ANONIMITAS dijaga.', aspect_text: 'TUGAS ASPEK', qual_text: 'TUGAS ESAI', notes_text: 'TUGAS KESIMPULAN', version: 3, updated_by_name: null, updated_at: null }], 
+    culture_aspects: [{ name: 'Integritas' }], qualitative_questions: [{ text: 'Kekuatan?' }], final_reports: [], summary_proposals: [], summary_rules: [{ id: 1, rules_doc: '## Umum\nANONIMITAS dijaga.\n## aspek\nTUGAS ASPEK', version: 3, updated_by_name: null, updated_at: null }], 
   };
   loadReport.mockResolvedValue(REPORT);
 });
@@ -228,11 +228,11 @@ describe('alat baca', () => {
       expect(text, jenis).toContain('[pegawai] menjadi contoh, [pegawai] sangat jujur');
       expect(text, jenis).not.toMatch(/Budi|NAMA-PENILAI/);
     }
-    expect(await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek' })).toMatchObject({ kunci: ['Integritas'], aturan_penulisan: 'ATURAN UMUM: ANONIMITAS dijaga.\n\nTUGAS ASPEK', versi_aturan: 3 });
-    expect((await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'kesimpulan' })).aturan_penulisan).toBe('ATURAN UMUM: ANONIMITAS dijaga.\n\nTUGAS KESIMPULAN');
+    expect(await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek' })).toMatchObject({ kunci: ['Integritas'], aturan_penulisan: '## Umum\nANONIMITAS dijaga.\n## aspek\nTUGAS ASPEK', versi_aturan: 3, cara_memakai_aturan: expect.stringContaining('"aspek"') });
+    expect((await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'kesimpulan' })).cara_memakai_aturan).toContain('"kesimpulan"');
   });
   it('aturan penulisan diatur HRD di website: belum diisi = ditolak dengan link, tanpa aturan cadangan', async () => {
-    for (const rows of [[], [{ id: 1, rules_text: 'ATURAN', aspect_text: ' ', qual_text: 'x', notes_text: 'x', version: 1 }]]) {
+    for (const rows of [[], [{ id: 1, rules_doc: '  ', version: 1 }]]) {
       tables.summary_rules = rows;
       const r = await runTool('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek' });
       expect(r.content[0].text).toContain('https://app.test/admin/aturan-ringkasan');

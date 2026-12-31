@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { strToU8, zipSync } from 'fflate';
 import { makeClient, type MockClient } from './helpers/mock-supabase';
 
 /**
- * Aturan Penulisan Ringkasan (migrasi 0077, pemilik 2026-12-30): aturan untuk Claude diatur HRD di website, TIDAK
- * ditanam di kode. Diuji: tak ada aturan cadangan saat kosong/tabel belum ada, gagal baca = galat, dan simpan hanya
- * untuk HRD Mode Admin berbagian Laporan tanpa menimpa perubahan HRD lain.
+ * Aturan Penulisan Ringkasan (migrasi 0077, pemilik 2026-12-30 & 2026-12-31): SATU dokumen aturan untuk Claude, diatur HRD
+ * di website lewat file Word, TIDAK ditanam di kode. Diuji: tak ada aturan cadangan saat kosong/tabel belum ada, gagal baca =
+ * galat, simpan hanya HRD Mode Admin bagian Laporan tanpa menimpa perubahan HRD lain, dan Word ↔ teks tidak merusak isi.
  */
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -14,7 +15,8 @@ vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({ get: () => mode }
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { logHrdAction } from '@/lib/audit/log';
-import { composeRules, loadSummaryRules } from '@/lib/summary-rules';
+import { loadSummaryRules } from '@/lib/summary-rules';
+import { DocxError, docxToText, textToDocx } from '@/lib/docx-text';
 import { saveSummaryRules } from '@/app/(app)/admin/aturan-ringkasan/actions';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -22,25 +24,22 @@ const setUser = (c: MockClient) => { vi.mocked(createClient).mockResolvedValue(c
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const setAdmin = (c: MockClient) => { vi.mocked(createAdminClient).mockReturnValue(c as any); return c; };
 
-const ROW = { rules_text: 'Aturan umum yang cukup panjang', aspect_text: 'Aturan aspek yang cukup panjang', qual_text: 'Aturan esai yang cukup panjang', notes_text: 'Aturan kesimpulan cukup panjang', version: 2, updated_by_name: 'HRD', updated_at: '2026-12-30T00:00:00Z' };
-const INPUT = { rules: ROW.rules_text, aspect: ROW.aspect_text, qual: 'Aturan esai yang DIUBAH HRD', notes: ROW.notes_text, version: 2 };
+const ROW = { rules_doc: '# Aturan\n\n## Aturan umum\nSapa dengan "Anda".', version: 2, updated_by_name: 'HRD', updated_at: '2026-12-30T00:00:00Z' };
+const INPUT = { doc: ROW.rules_doc + '\n\n## aspek\nTiga sampai lima poin.', version: 2 };
 const HRD = { data: { role: 'hrd', is_hrd_admin: false, hrd_sections: null, name: 'Rina', is_active: true } };
 
 describe('loadSummaryRules — tanpa aturan cadangan di kode', () => {
   it('tersimpan → dipakai apa adanya', async () => {
-    const r = await loadSummaryRules(makeClient({ tables: { summary_rules: [{ data: ROW }] } }));
-    expect(r).toMatchObject({ state: 'ok', rules: { rules: ROW.rules_text, aspect: ROW.aspect_text, version: 2 } });
+    expect(await loadSummaryRules(makeClient({ tables: { summary_rules: [{ data: ROW }] } })))
+      .toEqual({ state: 'ok', rules: { doc: ROW.rules_doc, version: 2, updatedByName: 'HRD', updatedAt: ROW.updated_at } });
   });
-  it('belum ada baris atau ada bagian kosong → empty', async () => {
+  it('belum ada baris atau dokumen kosong → empty', async () => {
     expect(await loadSummaryRules(makeClient({ tables: { summary_rules: [{ data: null }] } }))).toEqual({ state: 'empty' });
-    expect(await loadSummaryRules(makeClient({ tables: { summary_rules: [{ data: { ...ROW, notes_text: '  ' } }] } }))).toEqual({ state: 'empty' });
+    expect(await loadSummaryRules(makeClient({ tables: { summary_rules: [{ data: { ...ROW, rules_doc: '  ' } }] } }))).toEqual({ state: 'empty' });
   });
   it('tabel belum ada → missing; galat lain dilempar', async () => {
     expect(await loadSummaryRules(makeClient({ tables: { summary_rules: [{ error: { code: 'PGRST205', message: "Could not find the table 'public.summary_rules'" } }] } }))).toEqual({ state: 'missing' });
     await expect(loadSummaryRules(makeClient({ tables: { summary_rules: [{ error: { code: '57014', message: 'timeout' } }] } }))).rejects.toThrow('timeout');
-  });
-  it('composeRules = aturan umum lalu aturan tugas', () => {
-    expect(composeRules(' UMUM ', ' TUGAS ')).toBe('UMUM\n\nTUGAS');
   });
 });
 
@@ -52,7 +51,7 @@ describe('saveSummaryRules', () => {
     const admin = setAdmin(makeClient({ tables: { summary_rules: [{ data: ROW }, { data: [{ version: 3 }] }] } }));
     expect(await saveSummaryRules(INPUT)).toEqual({ ok: true, version: 3, changed: true });
     const w = admin.calls.find((c) => c.op === 'update')!;
-    expect(w.payload).toMatchObject({ qual_text: INPUT.qual, version: 3, updated_by: 'u1', updated_by_name: 'Rina' });
+    expect(w.payload).toMatchObject({ rules_doc: INPUT.doc, version: 3, updated_by: 'u1', updated_by_name: 'Rina' });
     expect(w.filters).toEqual(expect.arrayContaining([['eq', 'id', 1], ['eq', 'version', 2]]));
     expect(vi.mocked(logHrdAction)).toHaveBeenCalledWith(expect.objectContaining({ action: 'summary_rules.save', category: 'laporan' }));
   });
@@ -77,21 +76,51 @@ describe('saveSummaryRules', () => {
     expect(await saveSummaryRules(INPUT)).toMatchObject({ ok: false, error: expect.stringContaining('HRD lain') });
     expect(vi.mocked(logHrdAction)).not.toHaveBeenCalled();
   });
-  it('isian kosong/pendek ditolak; tanpa perubahan tidak menulis', async () => {
-    expect(await saveSummaryRules({ ...INPUT, notes: 'pendek' })).toMatchObject({ ok: false, error: expect.stringContaining('Aturan kesimpulan minimal') });
+  it('kosong/pendek/terlalu panjang ditolak; tanpa perubahan tidak menulis', async () => {
+    expect(await saveSummaryRules({ ...INPUT, doc: 'pendek' })).toMatchObject({ ok: false, error: expect.stringContaining('minimal') });
+    expect(await saveSummaryRules({ ...INPUT, doc: 'x'.repeat(30001) })).toMatchObject({ ok: false, error: expect.stringContaining('maksimal') });
     setUser(makeClient({ user: { id: 'u1' }, tables: { employees: [HRD] } }));
     const admin = setAdmin(makeClient({ tables: { summary_rules: [{ data: ROW }] } }));
-    expect(await saveSummaryRules({ ...INPUT, qual: ROW.qual_text })).toEqual({ ok: true, version: 2, changed: false });
+    expect(await saveSummaryRules({ ...INPUT, doc: ROW.rules_doc + '\n' })).toEqual({ ok: true, version: 2, changed: false });
     expect(admin.calls.filter((c) => c.op !== 'select')).toEqual([]);
   });
-  it('belum ada baris → disimpan sebagai versi 1; tabel belum ada → pesan tanpa istilah teknis', async () => {
+  it('belum ada baris → versi 1; tabel belum ada → pesan tanpa istilah teknis', async () => {
     setUser(makeClient({ user: { id: 'u1' }, tables: { employees: [HRD] } }));
     const admin = setAdmin(makeClient({ tables: { summary_rules: [{ data: null }, { data: null }] } }));
     expect(await saveSummaryRules({ ...INPUT, version: 0 })).toEqual({ ok: true, version: 1, changed: true });
     expect(admin.calls.find((c) => c.op === 'upsert')?.payload).toMatchObject({ id: 1, version: 1 });
     setUser(makeClient({ user: { id: 'u1' }, tables: { employees: [HRD] } }));
     setAdmin(makeClient({ tables: { summary_rules: [{ error: { code: '42P01', message: 'relation "summary_rules" does not exist' } }] } }));
-    const r = await saveSummaryRules(INPUT);
-    expect(r).toMatchObject({ ok: false, error: 'Penyimpanan aturan belum disiapkan di database ini. Hubungi admin aplikasi.' });
+    expect(await saveSummaryRules(INPUT)).toMatchObject({ ok: false, error: 'Penyimpanan aturan belum disiapkan di database ini. Hubungi admin aplikasi.' });
+  });
+});
+
+/** File Word buatan "Word" sendiri: gaya Judul berbahasa Indonesia, daftar berpoin, tab, baris baru, teks terhapus. */
+function wordFile(body: string): Uint8Array {
+  return zipSync({
+    '[Content_Types].xml': strToU8('<Types/>'),
+    'word/document.xml': strToU8(`<?xml version="1.0"?><w:document xmlns:w="x"><w:body>${body}<w:sectPr/></w:body></w:document>`),
+  });
+}
+
+describe('Word ↔ teks', () => {
+  it('unduh lalu unggah ulang = teks sama persis (judul, poin "- ", "**", tab, karakter khusus)', () => {
+    const doc = '# Aturan Penulisan Ringkasan\n\n## Aturan umum\nSapa dengan "Anda" & <jangan> ubah.\n- Poin satu\n- Teks tebal ditulis **seperti ini**.\n\n### Contoh\nkolom\tnilai\n70–79,99 · Perlu Peningkatan →';
+    expect(docxToText(textToDocx(doc))).toBe(doc);
+  });
+  it('file dari Word: Judul1/Heading2 → "#"/"##", daftar → "- ", teks terhapus diabaikan', () => {
+    const body = [
+      '<w:p><w:pPr><w:pStyle w:val="Judul1"/></w:pPr><w:r><w:t>Aturan</w:t></w:r></w:p>',
+      '<w:p><w:pPr><w:pStyle w:val="Heading2"/></w:pPr><w:r><w:t xml:space="preserve">aspek </w:t></w:r></w:p>',
+      '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Kekuatan lebih dulu</w:t></w:r></w:p>',
+      '<w:p><w:r><w:t>Satu</w:t></w:r><w:del><w:r><w:delText>HAPUS</w:delText></w:r></w:del><w:r><w:br/><w:t>Dua &amp; tiga</w:t></w:r></w:p>',
+      '<w:p/>',
+      '<w:p><w:r><w:t>Akhir</w:t></w:r></w:p>',
+    ].join('');
+    expect(docxToText(wordFile(body))).toBe('# Aturan\n## aspek\n- Kekuatan lebih dulu\nSatu\nDua & tiga\n\nAkhir');
+  });
+  it('bukan file Word → pesan yang jelas', () => {
+    expect(() => docxToText(strToU8('%PDF-1.7 bukan zip'))).toThrow(DocxError);
+    expect(() => docxToText(zipSync({ 'a.txt': strToU8('x') }))).toThrow('Isi dokumen tidak ditemukan');
   });
 });

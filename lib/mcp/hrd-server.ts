@@ -9,6 +9,7 @@ import { compliance, KINDS, orgDashboard, structureCheck, pendingSummaries, prog
 
 const kode = z.string().trim().min(1).max(120).describe('Kode atau nama pegawai dari daftar_belum_diringkas.');
 const jenis = z.enum(KINDS).describe('aspek = per aspek budaya; pertanyaan = per pertanyaan esai; kesimpulan = isian PDF Pegawai, dikerjakan terakhir.');
+const lanjut_tanpa_opsional = z.boolean().optional().describe('true HANYA setelah pengguna setuju meringkas walau masih ada penilaian opsional yang belum masuk.');
 
 /** Alat HRD Admin. Tiap alat hanya ada bila pemanggil memegang bagian HRD-nya (dibaca ulang tiap permintaan, access.ts). */
 export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, origin: string) {
@@ -59,15 +60,15 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
   if (!actor.hrd.includes('laporan')) return;
   server.registerTool('daftar_belum_diringkas', {
     title: 'Laporan yang belum diringkas',
-    description: 'Laporan periode aktif yang belum Final dan ringkasannya belum lengkap: pegawai, jumlah penilaian masuk, bagian yang kosong, usulan yang menunggu ditinjau, dan siap_diringkas (false = penilaian untuknya belum masuk semua, belum boleh diringkas).',
+    description: 'Laporan periode aktif yang belum Final dan ringkasannya belum lengkap: pegawai, jumlah penilaian masuk, bagian yang kosong, usulan yang menunggu ditinjau, dan siap_diringkas (false = penilaian wajib untuknya belum masuk semua, belum boleh diringkas; penilaian_opsional_belum_masuk > 0 = boleh diringkas setelah pengguna setuju).',
     inputSchema: { halaman }, annotations: READ_ONLY,
   }, (a) => answer('daftar_belum_diringkas', () => pendingSummaries(db, origin, a.halaman)));
 
   server.registerTool('bahan_ringkasan', {
     title: 'Bahan ringkasan anonim',
-    description: 'WAJIB dipanggil setiap kali menulis ringkasan laporan 360° (periode aktif), sebelum menulis apa pun: skor dan komentar anonim satu laporan beserta aturan_penulisan yang ditetapkan HRD di website. Menolak bila penilaian untuk pegawai itu (wajib maupun opsional) belum masuk semua. Tulis persis mengikuti aturan itu (aturan umum + bagian jenisnya), bukan aturan dari ingatan. Kerjakan satu laporan dulu dan minta tanggapan sebelum lanjut. Untuk sekadar membaca laporan, pakai laporan_pegawai.',
-    inputSchema: { kode, jenis }, annotations: READ_ONLY,
-  }, (a) => answer('bahan_ringkasan', (note) => summaryMaterial(db, a.kode, a.jenis, origin, note), { untrusted: true }));
+    description: 'WAJIB dipanggil setiap kali menulis ringkasan laporan 360° (periode aktif), sebelum menulis apa pun: skor dan komentar anonim satu laporan beserta aturan_penulisan yang ditetapkan HRD di website. Menolak bila penilaian wajib untuk pegawai itu belum masuk semua. Bila hanya penilaian opsional yang belum masuk, minta konfirmasi pengguna dulu, lalu panggil lagi dengan lanjut_tanpa_opsional = true. Tulis persis mengikuti aturan itu (aturan umum + bagian jenisnya), bukan aturan dari ingatan. Kerjakan satu laporan dulu dan minta tanggapan sebelum lanjut. Untuk sekadar membaca laporan, pakai laporan_pegawai.',
+    inputSchema: { kode, jenis, lanjut_tanpa_opsional }, annotations: READ_ONLY,
+  }, (a) => answer('bahan_ringkasan', (note) => summaryMaterial(db, a.kode, a.jenis, origin, note, a.lanjut_tanpa_opsional === true), { untrusted: true }));
 
   if (actor.canWrite) {
     server.registerTool('simpan_usulan_ringkasan', {
@@ -77,6 +78,7 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
         kode: z.string().trim().min(1).max(40).describe('Kode pegawai PERSIS seperti di bahan_ringkasan (bukan nama).'),
         jenis,
         versi_aturan: z.number().int().min(1).describe('Nilai versi_aturan dari bahan_ringkasan yang dipakai menulis ringkasan ini.'),
+        lanjut_tanpa_opsional,
         ganti_usulan_orang_lain: z.boolean().optional().describe('true hanya bila pengguna sudah setuju usulan HRD lain untuk bagian ini diganti.'),
         usulan: z.array(z.object({
           kunci: z.string().min(1).max(1000).describe('Persis sama dengan kunci di bahan_ringkasan.'),
@@ -85,6 +87,6 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
       },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     }, (a) => answer('simpan_usulan_ringkasan', (note) =>
-      proposeSummaries(db, actor, a.kode, a.jenis, a.usulan, origin, a.ganti_usulan_orang_lain === true, note, a.versi_aturan)));
+      proposeSummaries(db, actor, a.kode, a.jenis, a.usulan, origin, a.ganti_usulan_orang_lain === true, note, a.versi_aturan, a.lanjut_tanpa_opsional === true)));
   }
 }

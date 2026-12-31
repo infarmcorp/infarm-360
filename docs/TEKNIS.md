@@ -585,7 +585,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
     penilaian 360° wajib tiap anggota sebagai penilai, dibatalkan gugur, tanpa siapa yang dinilai), `kpi_belum_diisi` di dalam `tugas_saya`
     (lingkup `assertKpiScope`, bulan periode aktif s.d. bulan berjalan WIB), `laporan_pelanggaran` (bila `violationPageAllowed(row, 'spv')`; HRD dibaca
     seperti Mode SPV; via `loadVisibleViolations`, tanpa pelapor & waktu kirim, `untrusted`). Direksi: `status_laporan_perusahaan` (jumlah status
-    laporan per divisi) dan `dashboard_organisasi`. Jawaban menautkan halaman website; tak ada alat yang menyetujui, mengisi KPI, atau menindaklanjuti.
+    laporan per divisi; tanpa kuartal = periode aktif + `kuartal_sebelumnya` dan `catatan_dua_kuartal` agar Claude menyebut keduanya) dan `dashboard_organisasi`. Jawaban menautkan halaman website; tak ada alat yang menyetujui, mengisi KPI, atau menindaklanjuti.
   - *Semua orang* juga mendapat `status_laporan_saya_periode_aktif` (status saja, tanpa angka) dan `laporan_pelanggaran_yang_saya_kirim` di
     `tugas_saya` (Laporan Saya via `reporterRef` dari id token — sengaja di dalam `tugas_saya` agar `mcp_usage` tak menandai pelapor).
   - *SPV, HRD posisi, koordinator, Manager, Direksi* (`team-server.ts`, `team-data.ts`): `dashboard_tim` dan `tren_tim` (lingkup Monitor Kinerja;

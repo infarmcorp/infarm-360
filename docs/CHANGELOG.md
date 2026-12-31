@@ -17,6 +17,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   Claude bertanya dulu apakah tetap meringkas sekarang (isi penilaian itu tidak ikut), supaya HRD tidak terkunci oleh penilai opsional
   yang tidak mengirim. Daftar laporan yang belum diringkas menandai mana yang sudah siap. Claude hanya menyebut jumlah penilaian yang
   belum masuk, bukan siapa penilainya.
+- HRD bisa meminta Claude menampilkan isi aturan penulisan yang tersimpan kapan saja, tanpa menunggu ada pegawai yang siap
+  diringkas. Claude juga bisa menyebut semua syarat meringkas bila ditanya.
 - Claude tidak memakai aturan yang ditempel atau dilampirkan di chat: aturan hanya berlaku bila disimpan di website.
 - Setelah perubahan ini terpasang, buka chat baru di Claude agar petunjuk terbaru terbaca.
 

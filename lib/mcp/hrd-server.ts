@@ -5,7 +5,7 @@ import type { McpActor } from './access';
 import { answerFor, READ_ONLY } from './answer';
 import type { Db } from './data';
 import { halaman, QUARTER_RULE, withQuarterNote } from './paging';
-import { compliance, KINDS, orgDashboard, structureCheck, pendingSummaries, progress360, proposeSummaries, summaryMaterial } from './hrd-data';
+import { compliance, KINDS, orgDashboard, structureCheck, pendingSummaries, progress360, proposeSummaries, summaryMaterial, summaryRulesInfo } from './hrd-data';
 
 const kode = z.string().trim().min(1).max(120).describe('Kode atau nama pegawai dari daftar_belum_diringkas.');
 const jenis = z.enum(KINDS).describe('aspek = per aspek budaya; pertanyaan = per pertanyaan esai; kesimpulan = isian PDF Pegawai, dikerjakan terakhir.');
@@ -63,6 +63,12 @@ export function registerHrdTools(server: McpServer, actor: McpActor, db: Db, ori
     description: 'Laporan periode aktif yang belum Final dan ringkasannya belum lengkap: pegawai, jumlah penilaian masuk, bagian yang kosong, usulan yang menunggu ditinjau, dan siap_diringkas (false = penilaian wajib untuknya belum masuk semua, belum boleh diringkas; penilaian_opsional_belum_masuk > 0 = boleh diringkas setelah pengguna setuju).',
     inputSchema: { halaman }, annotations: READ_ONLY,
   }, (a) => answer('daftar_belum_diringkas', () => pendingSummaries(db, origin, a.halaman)));
+
+  server.registerTool('aturan_ringkasan', {
+    title: 'Aturan penulisan ringkasan',
+    description: 'Isi Aturan Penulisan Ringkasan yang disimpan HRD di website: sudah terisi atau belum, versi, siapa dan kapan terakhir mengubah, dan teksnya. Untuk memeriksa atau membahas aturan kapan saja, juga sebelum ada pegawai yang siap diringkas. Tidak mengubah apa pun; saat meringkas tetap pakai bahan_ringkasan.',
+    inputSchema: {}, annotations: READ_ONLY,
+  }, () => answer('aturan_ringkasan', () => summaryRulesInfo(db, origin), { untrusted: true }));
 
   server.registerTool('bahan_ringkasan', {
     title: 'Bahan ringkasan anonim',

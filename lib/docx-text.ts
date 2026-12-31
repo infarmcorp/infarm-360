@@ -2,8 +2,9 @@
  * Word (.docx) ↔ teks polos untuk Aturan Penulisan Ringkasan (pemilik 2026-12-31: HRD cukup unggah/unduh file Word).
  * Sengaja kecil, tanpa pustaka Word: hanya yang dibutuhkan untuk teks aturan.
  *  - Baca: paragraf → baris; Judul 1–3 (Heading/Judul) → "#", "##", "###"; daftar berpoin/bernomor → "- ";
- *    tab/baris baru di dalam paragraf dipertahankan. Teks yang dihapus (lacak perubahan), gambar, dan format huruf diabaikan.
- *  - Tulis: baris "# "/"## "/"### " → gaya Judul; baris lain apa adanya (termasuk "- " dan "**", yang memang bagian aturan).
+ *    huruf tebal → "**teks**"; tab/baris baru di dalam paragraf dipertahankan. Teks yang dihapus (lacak perubahan), gambar,
+ *    dan format huruf lain diabaikan.
+ *  - Tulis: baris "# "/"## "/"### " → gaya Judul; "**teks**" → huruf tebal; baris lain apa adanya (termasuk "- ").
  * Berjalan di browser maupun server (fflate).
  */
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
@@ -43,12 +44,20 @@ export function docxToText(bytes: Uint8Array): string {
     const level = headingLevel(style);
     const listed = /<w:numPr>/.test(para) || /^(list|daftar)/i.test(style ?? '');
     let text = '';
-    // Teks terhapus (lacak perubahan) memakai w:delText, jadi tidak ikut.
-    for (const [tok] of para.matchAll(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>/g)) {
-      if (tok.startsWith('<w:tab')) text += '\t';
-      else if (tok.startsWith('<w:br') || tok.startsWith('<w:cr')) text += '\n';
-      else text += decode(tok.replace(/^<w:t[^>]*>/, '').replace(/<\/w:t>$/, ''));
+    for (const [, run] of para.matchAll(/<w:r(?:\s[^>]*)?>([\s\S]*?)<\/w:r>/g)) {
+      let t = '';
+      // Teks terhapus (lacak perubahan) memakai w:delText, jadi tidak ikut.
+      for (const [tok] of run.matchAll(/<w:t(?:\s[^>]*)?>[\s\S]*?<\/w:t>|<w:tab\/>|<w:br(?:\s[^>]*)?\/>|<w:cr\/>/g)) {
+        if (tok.startsWith('<w:tab')) t += '\t';
+        else if (tok.startsWith('<w:br') || tok.startsWith('<w:cr')) t += '\n';
+        else t += decode(tok.replace(/^<w:t[^>]*>/, '').replace(/<\/w:t>$/, ''));
+      }
+      // Huruf tebal (bukan w:val="0"/"false") → **teks**; spasi di tepi tetap di luar tanda.
+      const bold = !level && /<w:b(?:\s+w:val="(?:1|true|on)")?\s*\/>/.test(run);
+      const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(t)!;
+      text += bold && m[2] ? `${m[1]}**${m[2]}**${m[3]}` : t;
     }
+    text = text.replace(/\*\*\*\*/g, '');
     if (level && text.trim()) text = `${'#'.repeat(level)} ${text.trim()}`;
     else if (listed && text.trim() && !/^\s*[-•]/.test(text)) text = `- ${text.trim()}`;
     lines.push(text.replace(/\s+$/, ''));
@@ -72,8 +81,13 @@ export function textToDocx(text: string): Uint8Array {
   const paras = text.replace(/\r\n/g, '\n').split('\n').map((line) => {
     const m = /^(#{1,3})\s+(.*)$/.exec(line);
     const style = m ? `<w:pPr><w:pStyle w:val="Heading${m[1].length}"/></w:pPr>` : '';
-    const body = (m ? m[2] : line).split('\t').map((part) => (part ? `<w:t xml:space="preserve">${encode(part)}</w:t>` : '')).join('<w:tab/>');
-    return `<w:p>${style}<w:r>${body}</w:r></w:p>`;
+    // Judul sudah tebal dari gayanya: "**" di judul dibiarkan apa adanya.
+    const body = (m ? [m[2]] : line.split(/\*\*(.+?)\*\*/)).map((seg, i) => {
+      if (!seg) return '';
+      const t = seg.split('\t').map((part) => (part ? `<w:t xml:space="preserve">${encode(part)}</w:t>` : '')).join('<w:tab/>');
+      return `<w:r>${i % 2 ? '<w:rPr><w:b/></w:rPr>' : ''}${t}</w:r>`; // bagian ganjil = di dalam **…**
+    }).join('');
+    return `<w:p>${style}${body}</w:p>`;
   }).join('');
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paras}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`;

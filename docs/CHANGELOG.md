@@ -14,7 +14,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   perubahan aplikasi.
 - Aturannya satu dokumen yang HRD **unggah sebagai file Word atau .md, dan unduh sebagai Word**, jadi tidak perlu dipisah-pisah per bagian; judul di
   dalam dokumen cukup menandai aturan umum dan aturan tiap jenis ringkasan. PDF sengaja tidak dipakai karena teksnya sering
-  berantakan saat dibaca ulang.
+  berantakan saat dibaca ulang. Halaman menampilkan pratinjau yang rapi (judul, poin, teks tebal) dan menyediakan unduhan .md
+  untuk diubah lewat Claude; huruf tebal di Word ikut terbawa.
 - Halamannya mulai kosong: HRD mengunggah aturan yang berlaku sekarang sebagai isi awal. Selama aturan kosong, Claude menolak menyusun usulan dan memberi link ke
   halaman itu. Tiap penyimpanan tercatat di Log Aktivitas, dan penyimpanan yang bertabrakan dengan HRD lain ditolak.
 

@@ -2,13 +2,14 @@
 
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Download, FileText, RotateCcw, Upload, X } from 'lucide-react';
-import { CARD, CardTitle, Note } from '@/components/infarm-ui';
+import { Check, Download, Eye, FileText, PencilLine, RotateCcw, Upload, X } from 'lucide-react';
+import { CARD, CardTitle, Note, pillCls } from '@/components/infarm-ui';
 import { Button } from '@/components/button';
 import { callAction } from '@/lib/call-action';
 import { DocxError, textFromRulesFile, textToDocx } from '@/lib/docx-text';
 import { RULES_MAX_LEN, RULES_MIN_LEN, rulesFileName, type SummaryRules } from '@/lib/summary-rules';
 import { saveSummaryRules } from './actions';
+import { RulesPreview } from './rules-preview';
 
 const fmtDate = (iso: string) => new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Jakarta' });
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -20,6 +21,8 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
   const [fileName, setFileName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Pratinjau rapi lebih dulu; teks mentah hanya saat Edit (pemilik 2026-12-31).
+  const [view, setView] = useState<'preview' | 'edit'>(saved ? 'preview' : 'edit');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const dirty = doc !== saved;
@@ -33,19 +36,21 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
     try {
       const text = textFromRulesFile(file.name, new Uint8Array(await file.arrayBuffer()));
       if (!text.trim()) { setMsg({ ok: false, text: 'File ini tidak berisi teks.' }); return; }
-      setDoc(text); setFileName(file.name);
-      setMsg({ ok: true, text: 'Isi file sudah dimuat. Periksa teksnya, lalu tekan Simpan aturan.' });
+      setDoc(text); setFileName(file.name); setView('preview');
+      setMsg({ ok: true, text: 'Isi file sudah dimuat. Periksa pratinjaunya, lalu tekan Simpan aturan.' });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof DocxError ? e.message : 'File tidak bisa dibaca. Pakai file Word (.docx) atau .md.' });
     }
   }
 
-  function download() {
+  function download(ext: 'docx' | 'md') {
     // Selalu versi yang tersimpan (yang dipakai Claude), bukan isi kotak yang belum disimpan.
-    const bytes = textToDocx(saved);
-    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    const blob = ext === 'docx'
+      ? new Blob([textToDocx(saved) as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+      : new Blob([saved + '\n'], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = rulesFileName(initial?.version ?? 0);
+    a.href = url; a.download = rulesFileName(initial?.version ?? 0, ext);
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
@@ -72,8 +77,11 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle icon={FileText}>Dokumen aturan</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="ghost" size="sm" type="button" onClick={download} disabled={!saved}>
+            <Button variant="ghost" size="sm" type="button" onClick={() => download('docx')} disabled={!saved}>
               <Download className="w-3.5 h-3.5" aria-hidden />Unduh Word
+            </Button>
+            <Button variant="ghost" size="sm" type="button" onClick={() => download('md')} disabled={!saved}>
+              <Download className="w-3.5 h-3.5" aria-hidden />Unduh .md
             </Button>
             <Button variant="ghost" size="sm" type="button" onClick={() => fileRef.current?.click()}>
               <Upload className="w-3.5 h-3.5" aria-hidden />Unggah Word / .md
@@ -90,16 +98,29 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
         </div>
         <p className="text-xs text-ink-soft mt-1.5">
           Cara termudah: <strong className="text-ink">Unduh Word</strong>, ubah di Word, lalu <strong className="text-ink">Unggah Word / .md</strong> dan simpan.
-          Teks juga bisa diubah langsung di kotak ini. Pakai judul (Judul 1/Judul 2 di Word, atau baris &quot;#&quot;/&quot;##&quot; di .md) untuk memisahkan aturan umum dan
+          Bisa juga meminta Claude mengubah file .md-nya lalu mengunggah hasilnya, atau mengubah teks lewat <strong className="text-ink">Edit teks</strong>. Pakai judul (Judul 1/Judul 2 di Word, atau baris &quot;#&quot;/&quot;##&quot; di .md) untuk memisahkan aturan umum dan
           aturan tiap jenis ringkasan: <em>aspek</em>, <em>pertanyaan</em>, <em>kesimpulan</em>.
         </p>
         {fileName && <p className="text-xs text-brand-ink mt-1.5">Dari file: <span className="data-value">{fileName}</span> (belum disimpan)</p>}
-        <textarea
-          value={doc} maxLength={RULES_MAX_LEN}
-          onChange={(e) => { setDoc(e.target.value); setMsg(null); }}
-          rows={Math.min(30, Math.max(10, doc.split('\n').length + 1))}
-          className="mt-3 block w-full text-[13px] p-3 border border-line rounded-control bg-surface text-ink leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-tint resize-y"
-        />
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button type="button" className={pillCls(view === 'preview')} onClick={() => setView('preview')}><Eye className="w-3.5 h-3.5" aria-hidden />Pratinjau</button>
+          <button type="button" className={pillCls(view === 'edit')} onClick={() => setView('edit')}><PencilLine className="w-3.5 h-3.5" aria-hidden />Edit teks</button>
+        </div>
+        {view === 'preview' ? (
+          <div className="mt-3 max-h-[70vh] overflow-y-auto rounded-control border border-line bg-surface p-4">
+            <RulesPreview doc={doc} />
+          </div>
+        ) : (
+          <>
+            <textarea
+              value={doc} maxLength={RULES_MAX_LEN}
+              onChange={(e) => { setDoc(e.target.value); setMsg(null); }}
+              rows={Math.min(30, Math.max(10, doc.split('\n').length + 1))}
+              className="mt-3 block w-full text-[13px] p-3 border border-line rounded-control bg-surface text-ink leading-relaxed outline-none focus:border-brand focus:ring-2 focus:ring-brand-tint resize-y"
+            />
+            <p className="text-xs text-ink-soft mt-1">Judul: baris diawali <span className="data-value">#</span> atau <span className="data-value">##</span>. Poin: <span className="data-value">- </span>. Tebal: <span className="data-value">**teks**</span>.</p>
+          </>
+        )}
         <p className="text-xs text-ink-soft mt-1 text-right data-value">{doc.length.toLocaleString('id-ID')} / {RULES_MAX_LEN.toLocaleString('id-ID')}</p>
       </section>
 

@@ -45,4 +45,4 @@ export async function loadSummaryRules(admin: AnyClient): Promise<RulesLoad> {
 }
 
 /** Nama file unduhan, mis. "Aturan Penulisan Ringkasan v3.docx". */
-export const rulesFileName = (version: number) => `Aturan Penulisan Ringkasan v${version}.docx`;
+export const rulesFileName = (version: number, ext: 'docx' | 'md' = 'docx') => `Aturan Penulisan Ringkasan v${version}.${ext}`;

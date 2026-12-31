@@ -964,12 +964,13 @@ Menu **Aturan Penulisan Ringkasan** (kelompok Administrasi, Mode Admin; hanya HR
 Manajemen Akses — HRD yang aksesnya dibatasi tidak melihat menu ini) berisi **satu dokumen** aturan
 yang dipakai Claude saat HRD meminta usulan ringkasan laporan lewat Koneksi Claude.
 - Pertama kali halaman ini kosong: unggah file aturan dari HRD (Word atau .md), periksa isinya, lalu simpan.
-- Cara mengubah: tekan **Unduh Word**, ubah filenya di Word, lalu **Unggah Word / .md**. Isinya tampil di kotak teks untuk
-  diperiksa; tekan **Simpan aturan**. Teks juga bisa diubah langsung di kotak itu. **Batalkan perubahan** mengembalikan isi
-  yang tersimpan.
+- Aturan tampil sebagai **Pratinjau** yang rapi (judul, poin, teks tebal). **Edit teks** membuka teks mentahnya untuk diubah langsung.
+- Cara mengubah: tekan **Unduh Word**, ubah filenya di Word, lalu **Unggah Word / .md**. Isinya tampil di pratinjau untuk
+  diperiksa; tekan **Simpan aturan**. **Batalkan perubahan** mengembalikan isi yang tersimpan.
+- Cara lain: tekan **Unduh .md**, minta Claude mengubah atau merapikan file itu, lalu unggah file .md hasilnya.
 - File yang diterima: Word (.docx) atau .md. Pakai judul (Judul 1/Judul 2 di Word, atau baris "#"/"##" di .md) untuk memisahkan aturan umum dan aturan tiap jenis ringkasan
   (aspek, pertanyaan, kesimpulan). Claude menerima seluruh dokumen dan mengikuti aturan umum serta bagian yang sesuai.
-  Format huruf (tebal, warna) dan gambar di Word tidak ikut terbaca.
+  Huruf tebal di Word ikut terbawa; format lain (warna, ukuran) dan gambar tidak ikut terbaca.
 - Perubahan berlaku untuk permintaan ringkasan berikutnya; usulan yang sudah tersimpan tidak ikut berubah. Selama dokumen
   kosong, Claude menolak menyusun usulan dan memberi link ke halaman ini.
 - Bila HRD lain menyimpan lebih dulu sejak halaman dibuka, penyimpanan ditolak supaya perubahannya tidak tertimpa: muat

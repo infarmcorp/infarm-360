@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { makeClient, type MockClient } from './helpers/mock-supabase';
 
 /**
@@ -122,6 +122,14 @@ describe('Word ↔ teks', () => {
     ].join('');
     expect(docxToText(wordFile(body))).toBe('# Aturan\n## aspek\n- Kekuatan lebih dulu\nSatu\nDua & tiga\n\nSesudah kosong\nAkhir');
   });
+  it('teks tebal: **x** ↔ huruf tebal Word; w:val="0" bukan tebal; potongan tebal yang bersebelahan digabung', () => {
+    const bytes = textToDocx('Tulis **seperti ini** lalu **dua** kata.');
+    expect(strFromU8(unzipSync(bytes)['word/document.xml'])).toContain('<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">seperti ini</w:t></w:r>');
+    expect(docxToText(bytes)).toBe('Tulis **seperti ini** lalu **dua** kata.');
+    const run = (t: string, b = '') => `<w:r>${b ? `<w:rPr>${b}</w:rPr>` : ''}<w:t xml:space="preserve">${t}</w:t></w:r>`;
+    expect(docxToText(wordFile(`<w:p>${run('A ')}${run('te', '<w:b/>')}${run('bal ', '<w:b/><w:bCs/>')}${run('biasa', '<w:b w:val="0"/>')}</w:p>`)))
+      .toBe('A **tebal** biasa');
+  });
   it('baris kosong dari Word sungguhan (paragraf kosong beratribut) tidak hilang', () => {
     const p = (t: string) => `<w:p w14:paraId="9" w:rsidR="1"><w:r><w:t>${t}</w:t></w:r></w:p>`;
     const empty = '<w:p w14:paraId="1A2B" w:rsidR="00C1" w:rsidRDefault="00C1"/>';
@@ -138,5 +146,24 @@ describe('Word ↔ teks', () => {
   it('bukan file Word → pesan yang jelas', () => {
     expect(() => docxToText(strToU8('%PDF-1.7 bukan zip'))).toThrow(DocxError);
     expect(() => docxToText(zipSync({ 'a.txt': strToU8('x') }))).toThrow('Isi dokumen tidak ditemukan');
+  });
+});
+
+describe('pratinjau rapi (parseMarkdown)', () => {
+  it('judul, poin, nomor, paragraf, penjelasan poin, dan **tebal**; baris kosong memisahkan paragraf', async () => {
+    const { parseMarkdown } = await import('@/lib/simple-markdown');
+    const doc = '# Aturan\n\n## Aturan umum\nBaris satu\nbaris dua\n\n- Poin **tebal** di sini\n- Poin dua\n1. Satu\n2. Dua\n\nAkhir';
+    expect(parseMarkdown(doc)).toEqual([
+      { kind: 'heading', level: 1, text: [{ text: 'Aturan', bold: false }] },
+      { kind: 'heading', level: 2, text: [{ text: 'Aturan umum', bold: false }] },
+      { kind: 'paragraph', lines: [[{ text: 'Baris satu', bold: false }], [{ text: 'baris dua', bold: false }]] },
+      { kind: 'bullets', items: [[{ text: 'Poin ', bold: false }, { text: 'tebal', bold: true }, { text: ' di sini', bold: false }], [{ text: 'Poin dua', bold: false }]] },
+      { kind: 'numbered', items: [{ n: '1', text: [{ text: 'Satu', bold: false }] }, { n: '2', text: [{ text: 'Dua', bold: false }] }] },
+      { kind: 'paragraph', lines: [[{ text: 'Akhir', bold: false }]] },
+    ]);
+  });
+  it('tanda bintang tanpa pasangan dan teks mirip HTML tetap teks biasa', async () => {
+    const { parseInline } = await import('@/lib/simple-markdown');
+    expect(parseInline('a ** b <script>x</script>')).toEqual([{ text: 'a ** b <script>x</script>', bold: false }]);
   });
 });

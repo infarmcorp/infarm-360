@@ -222,6 +222,23 @@ async function openReport(db: Db, who: string, exact = false, skipOptional = fal
 const keysOf = (kind: SummaryKind, data: Awaited<ReturnType<typeof openReport>>['data']): string[] =>
   (kind === 'aspect' ? data.aspects.map((a) => a.name) : kind === 'qual' ? data.qualQuestions : [...PDF_NOTE_KEYS]);
 
+/**
+ * Aturan penulisan ringkasan yang tersimpan (pemilik 2026-12-31): supaya HRD bisa memeriksa isinya lewat Claude tanpa menunggu
+ * ada pegawai yang siap diringkas. Hanya untuk dibaca; saat meringkas aturan tetap diambil lewat bahan_ringkasan (versi terkini).
+ */
+export async function summaryRulesInfo(db: Db, origin: string) {
+  const loaded = await loadSummaryRules(db);
+  const link = `${origin}${SUMMARY_RULES_PATH}`;
+  if (loaded.state === 'missing') throw new McpUserError(`Penyimpanan aturan penulisan ringkasan belum disiapkan di website. Hubungi admin aplikasi.`);
+  if (loaded.state === 'empty') return { terisi: false, catatan: 'Aturan penulisan ringkasan belum diisi. HRD Admin dengan akses penuh mengisinya di website (Administrasi → Aturan Penulisan Ringkasan); sebelum itu ringkasan tidak bisa dibuat lewat Claude.', link };
+  const r = loaded.rules;
+  return {
+    terisi: true, versi_aturan: r.version, diubah_oleh: r.updatedByName, diubah_pada: r.updatedAt ? formatDateTimeWib(r.updatedAt) : null,
+    jumlah_karakter: r.doc.length, aturan_penulisan: r.doc, link,
+    catatan: 'Untuk dibaca dan diperiksa. Mengubahnya hanya di website oleh HRD Admin akses penuh. Saat meringkas, aturan tetap diambil dari bahan_ringkasan.',
+  };
+}
+
 /** Bahan & aturan penulisan satu laporan (aturan dari halaman Aturan Penulisan Ringkasan). */
 export async function summaryMaterial(db: Db, code: string, kindName: KindName, origin: string, note: NoteSubject = () => {}, skipOptional = false) {
   // Aturan diatur HRD di website (0077), tanpa cadangan di kode: belum diisi = tolak dengan arahan.

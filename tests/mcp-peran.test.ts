@@ -88,7 +88,7 @@ const CIA = { ...BUDI, id: 'e3', emp_code: 'P-3', name: 'Cia Lestari', nickname:
 const as = (o: object) => { tables.employees = [{ ...HRD, ...o }, BUDI, CIA]; };
 const PERSONAL = ['akun_tersambung', 'daftar_kuartal', 'hasil_kuartal', 'bandingkan_kuartal', 'rencana_pengembangan', 'link_pdf', 'tugas_saya'];
 const TEAM = ['dashboard_tim', 'tren_tim', 'laporan_pegawai', 'rencana_pegawai'];
-const SUMMARY = ['daftar_belum_diringkas', 'bahan_ringkasan'];
+const SUMMARY = ['daftar_belum_diringkas', 'aturan_ringkasan', 'bahan_ringkasan'];
 /** Alat pemimpin (baca + saran saja, pemilik 2026-12-29): persetujuan & kemajuan penilaian tim, lalu laporan pelanggaran. */
 const LEAD = ['persetujuan_laporan', 'kemajuan_penilaian_tim', 'laporan_pelanggaran'];
 
@@ -230,6 +230,13 @@ describe('alat baca', () => {
     }
     expect(await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'aspek' })).toMatchObject({ kunci: ['Integritas'], aturan_penulisan: '## Umum\nANONIMITAS dijaga.\n## aspek\nTUGAS ASPEK', versi_aturan: 3, cara_memakai_aturan: expect.stringContaining('"aspek"') });
     expect((await answer('bahan_ringkasan', { kode: 'P-2', jenis: 'kesimpulan' })).cara_memakai_aturan).toContain('"kesimpulan"');
+  });
+  it('aturan_ringkasan: isi aturan bisa dibaca kapan saja (tanpa menunggu penilaian); kosong = belum terisi + link', async () => {
+    tables.assessments = [];
+    expect(await answer('aturan_ringkasan')).toMatchObject({ terisi: true, versi_aturan: 3, aturan_penulisan: '## Umum\nANONIMITAS dijaga.\n## aspek\nTUGAS ASPEK', link: 'https://app.test/admin/aturan-ringkasan' });
+    tables.summary_rules = [];
+    expect(await answer('aturan_ringkasan')).toMatchObject({ terisi: false, link: 'https://app.test/admin/aturan-ringkasan' });
+    expect(writes('summary_rules')).toEqual([]);
   });
   it('aturan penulisan diatur HRD di website: belum diisi = ditolak dengan link, tanpa aturan cadangan', async () => {
     for (const rows of [[], [{ id: 1, rules_doc: '  ', version: 1 }]]) {

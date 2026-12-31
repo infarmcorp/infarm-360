@@ -19,6 +19,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   belum masuk, bukan siapa penilainya.
 - HRD bisa meminta Claude menampilkan isi aturan penulisan yang tersimpan kapan saja, tanpa menunggu ada pegawai yang siap
   diringkas. Claude juga bisa menyebut semua syarat meringkas bila ditanya.
+- Pertanyaan seperti "laporan kuartal ini sudah berapa yang Final?" kini dijawab dengan angka kuartal yang sedang berjalan dan kuartal
+  sebelumnya sekaligus (atau Claude bertanya dulu), bukan diam-diam memilih salah satu.
 - Claude tidak memakai aturan yang ditempel atau dilampirkan di chat: aturan hanya berlaku bila disimpan di website.
 - Setelah perubahan ini terpasang, buka chat baru di Claude agar petunjuk terbaru terbaca.
 

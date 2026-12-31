@@ -261,14 +261,27 @@ export async function violationsFor(
 export async function reportStatusSummary(db: Db, text: string | undefined, origin: string, page = '/review-hasil') {
   const [periods, people] = await Promise.all([allPeriods(db), loadPeople(db)]);
   const p = pickPeriod(periods, text);
-  const reports = await fetchAllPaged<Report>((from, to) =>
-    db.from('final_reports').select('employee_id, status, spv_acc').eq('period_id', p.id).order('employee_id').range(from, to));
-  const rep = new Map(reports.map((r) => [r.employee_id, r]));
-  const rows = people.filter((e) => !e.is_external && (e.is_active || rep.has(e.id))).map((e) => ({ e, r: rep.get(e.id) }));
-  const tally = (xs: typeof rows) => ({ jumlah: xs.length, ...countBy(xs.map((x) => reportStatus(x.r?.status))) });
+  const load = async (id: string) => {
+    const reports = await fetchAllPaged<Report>((from, to) =>
+      db.from('final_reports').select('employee_id, status, spv_acc').eq('period_id', id).order('employee_id').range(from, to));
+    const rep = new Map(reports.map((r) => [r.employee_id, r]));
+    return people.filter((e) => !e.is_external && (e.is_active || rep.has(e.id))).map((e) => ({ e, r: rep.get(e.id) }));
+  };
+  type Rows = Awaited<ReturnType<typeof load>>;
+  const tally = (xs: Rows) => ({ jumlah: xs.length, ...countBy(xs.map((x) => reportStatus(x.r?.status))) });
+  const overall = (xs: Rows) => ({ ...tally(xs), sudah_disetujui_atasan: xs.filter((x) => x.r?.spv_acc).length });
+  const rows = await load(p.id);
+  // Kuartal tidak disebut & yang dipakai periode aktif: "kuartal ini" bisa berarti periode aktif ATAU kuartal sebelumnya yang
+  // sedang/sudah difinalisasi. Kirim keduanya supaya Claude tidak diam-diam memilih satu (uji Direksi E9, 2026-12-31).
+  const prev = !text?.trim() && p.status === 'active' ? periods.find((x) => x.status !== 'active' && (x.start_date ?? '') < (p.start_date ?? '')) : undefined;
+  const before = prev ? { periode: prev.label, semua: overall(await load(prev.id)), link: `${origin}${page}?period=${prev.id}` } : null;
   return {
     periode: p.label, periode_aktif: p.status === 'active',
-    semua: { ...tally(rows), sudah_disetujui_atasan: rows.filter((x) => x.r?.spv_acc).length },
+    ...(before ? {
+      kuartal_sebelumnya: before,
+      catatan_dua_kuartal: `Pengguna tidak menyebut kuartal. "Kuartal ini" bisa berarti ${p.label} (periode aktif, masih berjalan) atau ${before.periode} (kuartal sebelumnya, laporannya biasanya difinalisasi sekarang). Jangan memilih salah satu diam-diam: sebutkan angka KEDUANYA dengan nama kuartalnya, atau tanyakan dulu yang dimaksud.`,
+    } : {}),
+    semua: overall(rows),
     per_divisi: [...new Set(rows.map((x) => x.e.dept))].sort().map((d) => ({ divisi: d, ...tally(rows.filter((x) => x.e.dept === d)) })),
     arti_status: 'Draf = disusun HRD; Ditinjau = dirilis HRD ke atasan untuk disetujui; Final = difinalisasi dan bisa dibuka pegawai.',
     link: `${origin}${page}?period=${p.id}`,

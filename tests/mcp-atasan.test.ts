@@ -248,6 +248,20 @@ describe('Direksi', () => {
     expect(a.per_divisi.map((d: { divisi: string }) => d.divisi)).toEqual(['BOD', 'Gudang', 'Produksi']);
     expect(a.link).toBe('https://app.test/review-hasil?period=p4');
   });
+  it('status laporan tanpa kuartal: periode aktif + kuartal sebelumnya, Claude diminta menyebut keduanya; kuartal disebut = satu saja', async () => {
+    tables.periods = [...tables.periods, { id: 'p3', label: 'Q3 2026', has_360: true, status: 'locked', start_date: '2026-07-01' }];
+    tables.final_reports = [...tables.final_reports, { period_id: 'p3', employee_id: 'e2', status: 'finalized', spv_acc: true }, { period_id: 'p3', employee_id: 'e3', status: 'finalized', spv_acc: true }];
+    const a = await answer('status_laporan_perusahaan');
+    expect(a.periode).toBe('Q4 2026');
+    expect(a.kuartal_sebelumnya).toMatchObject({ periode: 'Q3 2026', link: 'https://app.test/review-hasil?period=p3' });
+    expect(a.kuartal_sebelumnya.semua.sudah_disetujui_atasan).toBe(2);
+    expect(a.catatan_dua_kuartal).toContain('Q4 2026');
+    expect(a.catatan_dua_kuartal).toContain('Q3 2026');
+    const q3 = await answer('status_laporan_perusahaan', { kuartal: 'Q3 2026' });
+    expect(q3.periode).toBe('Q3 2026');
+    expect(q3).not.toHaveProperty('kuartal_sebelumnya');
+    expect(q3).not.toHaveProperty('catatan_dua_kuartal');
+  });
 });
 
 describe('HRD Admin (satu konektor, pemilik 2026-12-30)', () => {

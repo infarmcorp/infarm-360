@@ -83,3 +83,15 @@ export function textToDocx(text: string): Uint8Array {
     'word/styles.xml': strToU8(STYLES),
   });
 }
+
+/** File unggahan aturan → teks: Word (.docx) dibaca seperti di atas, .md/.txt apa adanya (UTF-8, tanpa BOM). */
+export function textFromRulesFile(name: string, bytes: Uint8Array): string {
+  if (/\.docx$/i.test(name)) return docxToText(bytes);
+  if (/\.(md|markdown|txt)$/i.test(name)) {
+    let text: string;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
+    catch { throw new DocxError('File teks harus berformat UTF-8. Simpan ulang sebagai UTF-8, atau pakai file Word.'); }
+    return text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  }
+  throw new DocxError('Pilih file Word (.docx) atau .md.');
+}

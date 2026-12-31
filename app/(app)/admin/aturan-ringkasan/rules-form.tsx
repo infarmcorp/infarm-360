@@ -6,7 +6,7 @@ import { Check, Download, FileText, RotateCcw, Upload, X } from 'lucide-react';
 import { CARD, CardTitle, Note } from '@/components/infarm-ui';
 import { Button } from '@/components/button';
 import { callAction } from '@/lib/call-action';
-import { DocxError, docxToText, textToDocx } from '@/lib/docx-text';
+import { DocxError, textFromRulesFile, textToDocx } from '@/lib/docx-text';
 import { RULES_MAX_LEN, RULES_MIN_LEN, rulesFileName, type SummaryRules } from '@/lib/summary-rules';
 import { saveSummaryRules } from './actions';
 
@@ -29,15 +29,14 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
   async function upload(file: File | undefined) {
     if (!file) return;
     setMsg(null);
-    if (!/\.docx$/i.test(file.name)) { setMsg({ ok: false, text: 'Pilih file Word (.docx).' }); return; }
     if (file.size > MAX_FILE_BYTES) { setMsg({ ok: false, text: 'File terlalu besar (maksimal 5 MB).' }); return; }
     try {
-      const text = docxToText(new Uint8Array(await file.arrayBuffer()));
-      if (!text.trim()) { setMsg({ ok: false, text: 'File Word ini tidak berisi teks.' }); return; }
+      const text = textFromRulesFile(file.name, new Uint8Array(await file.arrayBuffer()));
+      if (!text.trim()) { setMsg({ ok: false, text: 'File ini tidak berisi teks.' }); return; }
       setDoc(text); setFileName(file.name);
       setMsg({ ok: true, text: 'Isi file sudah dimuat. Periksa teksnya, lalu tekan Simpan aturan.' });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof DocxError ? e.message : 'File tidak bisa dibaca. Pastikan file Word (.docx).' });
+      setMsg({ ok: false, text: e instanceof DocxError ? e.message : 'File tidak bisa dibaca. Pakai file Word (.docx) atau .md.' });
     }
   }
 
@@ -66,7 +65,7 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
       <p className="text-xs text-ink-soft">
         {initial?.updatedAt
           ? <>Versi <span className="data-value">{initial.version}</span> · terakhir diubah {initial.updatedByName ?? 'isi awal'} pada <span className="data-value">{fmtDate(initial.updatedAt)}</span></>
-          : <>Aturan belum diisi. Selama kosong, Claude tidak akan menyusun usulan ringkasan.</>}
+          : <>Aturan belum diisi. Unggah file aturan (Word atau .md), periksa isinya, lalu simpan. Selama kosong, Claude tidak akan menyusun usulan ringkasan.</>}
       </p>
 
       <section className={CARD}>
@@ -77,21 +76,21 @@ export function RulesForm({ initial }: { initial: SummaryRules | null }) {
               <Download className="w-3.5 h-3.5" aria-hidden />Unduh Word
             </Button>
             <Button variant="ghost" size="sm" type="button" onClick={() => fileRef.current?.click()}>
-              <Upload className="w-3.5 h-3.5" aria-hidden />Unggah Word
+              <Upload className="w-3.5 h-3.5" aria-hidden />Unggah Word / .md
             </Button>
             <Button variant="ghost" size="sm" type="button" disabled={!dirty} onClick={() => { setDoc(saved); setFileName(null); setMsg(null); }}>
               <RotateCcw className="w-3.5 h-3.5" aria-hidden />Batalkan perubahan
             </Button>
             <input
               ref={fileRef} type="file" className="hidden"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              accept=".docx,.md,.markdown,.txt,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain"
               onChange={(e) => { void upload(e.target.files?.[0]); e.target.value = ''; }}
             />
           </div>
         </div>
         <p className="text-xs text-ink-soft mt-1.5">
-          Cara termudah: <strong className="text-ink">Unduh Word</strong>, ubah di Word, lalu <strong className="text-ink">Unggah Word</strong> dan simpan.
-          Teks juga bisa diubah langsung di kotak ini. Pakai judul di Word (Judul 1/Judul 2) untuk memisahkan aturan umum dan
+          Cara termudah: <strong className="text-ink">Unduh Word</strong>, ubah di Word, lalu <strong className="text-ink">Unggah Word / .md</strong> dan simpan.
+          Teks juga bisa diubah langsung di kotak ini. Pakai judul (Judul 1/Judul 2 di Word, atau baris &quot;#&quot;/&quot;##&quot; di .md) untuk memisahkan aturan umum dan
           aturan tiap jenis ringkasan: <em>aspek</em>, <em>pertanyaan</em>, <em>kesimpulan</em>.
         </p>
         {fileName && <p className="text-xs text-brand-ink mt-1.5">Dari file: <span className="data-value">{fileName}</span> (belum disimpan)</p>}

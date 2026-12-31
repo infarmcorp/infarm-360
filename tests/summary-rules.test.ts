@@ -16,7 +16,7 @@ vi.mock('next/headers', () => ({ cookies: vi.fn(async () => ({ get: () => mode }
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { logHrdAction } from '@/lib/audit/log';
 import { loadSummaryRules } from '@/lib/summary-rules';
-import { DocxError, docxToText, textToDocx } from '@/lib/docx-text';
+import { DocxError, docxToText, textFromRulesFile, textToDocx } from '@/lib/docx-text';
 import { saveSummaryRules } from '@/app/(app)/admin/aturan-ringkasan/actions';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -118,6 +118,14 @@ describe('Word ↔ teks', () => {
       '<w:p><w:r><w:t>Akhir</w:t></w:r></w:p>',
     ].join('');
     expect(docxToText(wordFile(body))).toBe('# Aturan\n## aspek\n- Kekuatan lebih dulu\nSatu\nDua & tiga\n\nAkhir');
+  });
+  it('unggah .md/.txt apa adanya (BOM & CRLF dibuang); Word lewat pembaca Word; jenis lain ditolak', () => {
+    const md = '# Aturan\r\n\r\n## aspek\r\n- 70–79,99 **Perlu Peningkatan** → "Anda"\r\n';
+    expect(textFromRulesFile('aturan.MD', new TextEncoder().encode('\uFEFF' + md))).toBe('# Aturan\n\n## aspek\n- 70–79,99 **Perlu Peningkatan** → "Anda"');
+    expect(textFromRulesFile('a.txt', strToU8('teks biasa'))).toBe('teks biasa');
+    expect(textFromRulesFile('a.docx', textToDocx('## Umum\nIsi'))).toBe('## Umum\nIsi');
+    expect(() => textFromRulesFile('a.pdf', strToU8('%PDF'))).toThrow('Word (.docx) atau .md');
+    expect(() => textFromRulesFile('a.md', new Uint8Array([0xff, 0xfe, 0x00]))).toThrow('UTF-8');
   });
   it('bukan file Word → pesan yang jelas', () => {
     expect(() => docxToText(strToU8('%PDF-1.7 bukan zip'))).toThrow(DocxError);

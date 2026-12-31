@@ -12,10 +12,10 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 - Aturan yang dipakai Claude saat menyusun usulan ringkasan laporan kini diatur HRD sendiri di menu baru **Aturan Penulisan
   Ringkasan**, bukan lagi tertulis di aplikasi. Alasannya: bila cara penulisan berubah, HRD bisa menyesuaikannya tanpa menunggu
   perubahan aplikasi.
-- Aturannya satu dokumen yang HRD **unduh dan unggah sebagai file Word**, jadi tidak perlu dipisah-pisah per bagian; judul di
+- Aturannya satu dokumen yang HRD **unggah sebagai file Word atau .md, dan unduh sebagai Word**, jadi tidak perlu dipisah-pisah per bagian; judul di
   dalam dokumen cukup menandai aturan umum dan aturan tiap jenis ringkasan. PDF sengaja tidak dipakai karena teksnya sering
   berantakan saat dibaca ulang.
-- Isi awalnya sama dengan aturan yang berlaku sebelumnya. Selama aturan kosong, Claude menolak menyusun usulan dan memberi link ke
+- Halamannya mulai kosong: HRD mengunggah aturan yang berlaku sekarang sebagai isi awal. Selama aturan kosong, Claude menolak menyusun usulan dan memberi link ke
   halaman itu. Tiap penyimpanan tercatat di Log Aktivitas, dan penyimpanan yang bertabrakan dengan HRD lain ditolak.
 
 ### 2026-12-30 — Koneksi Claude bisa diuji di website live (di `dev`, belum dirilis)

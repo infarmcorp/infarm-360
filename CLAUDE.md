@@ -55,7 +55,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0076` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0077` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -192,7 +192,8 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   kemajuan penilaian tim, dan laporan pelanggaran (`lib/mcp/lead-data.ts`, lingkup = `setSpvAcc`/`assertKpiScope`/`lib/violation-access.ts`, HRD
   dibaca seperti Mode SPV) — jawabannya menautkan halaman website; menyetujui, meminta perbaikan, mengisi KPI, dan menindaklanjuti tetap di website.
   Tulis hanya USULAN (pemilik 2026-12-22): `simpan_usulan_rencana` (`plan_proposals`, 0071; masuk draf setelah pemiliknya menekan Pakai Usulan di website)
-  dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan, kode pegawai persis; masuk laporan setelah HRD menekan Pakai), keduanya di
+  dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan, kode pegawai persis; masuk laporan setelah HRD menekan Pakai; **aturan penulisannya
+  diatur HRD** di halaman Aturan Penulisan Ringkasan, tabel `summary_rules` 0077 — pemilik 2026-12-30: **jangan** tanam aturan/cadangan di kode), keduanya di
   balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati, **Direksi tidak pernah** — `canWriteRole`). Claude **jangan** menulis
   langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (HRD penuh, Log
   Akses), batas per menit, tanpa kiriman bertumpuk, batas ukuran & waktu — gagal baca = ditolak. **Tidak pernah** lewat
@@ -374,7 +375,7 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1466 tes / 89 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+  disentuh (±1465 tes / 89 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
 - `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),

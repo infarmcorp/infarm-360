@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0076](#6-daftar-migrasi-00010076)
+6. [Daftar migrasi 0001–0077](#6-daftar-migrasi-00010077)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -120,7 +120,7 @@ Semua di Vercel Dashboard (jangan commit). Hanya `NEXT_PUBLIC_*` yang boleh samp
 | `VERCEL_ENV` · `VERCEL_PROJECT_PRODUCTION_URL` | otomatis Vercel | `VERCEL_ENV=production` = satu-satunya kondisi maintenance ditegakkan |
 | `BACKUP_PASSPHRASE` | secret GitHub | kata sandi enkripsi backup harian (§8.2) |
 | `ALLOW_PROD`, `VU`, dll. | skrip uji beban | lihat §7.5 |
-| `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` | server, **Preview saja, khusus branch `fitur/ringkas-ai`** | "Ringkas otomatis" + halaman Pengaturan AI. Fitur ini dipisah dari `dev` (2026-12-30) dan kodenya hanya ada di branch itu; di `dev` kedua kunci tidak dibaca. Yang tetap di `dev`: `lib/ai/summary-prompt.ts` & `lib/ai/settings.ts` (aturan penulisan, penyusun bahan, penyamar nama) karena dipakai Koneksi Claude. Jangan set di scope Production |
+| `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` | server, **Preview saja, khusus branch `fitur/ringkas-ai`** | "Ringkas otomatis" + halaman Pengaturan AI. Fitur ini dipisah dari `dev` (2026-12-30) dan kodenya hanya ada di branch itu; di `dev` kedua kunci tidak dibaca. Yang tetap di `dev`: `lib/ai/summary-prompt.ts` (penyusun bahan & penyamar nama) karena dipakai Koneksi Claude; aturan penulisan untuk Claude ada di database (`summary_rules`, 0077), bukan kode. Jangan set di scope Production |
 | `MCP_ENABLED`, `MCP_CLIENT_IDS` | server | Koneksi Claude (§5.7). Client ID dipisah koma, dari `scripts/mcp-staging.ts daftar` (staging) atau `scripts/mcp-production.ts daftar` (production). Di production nyalakan hanya setelah langkah aktivasi §5.7 |
 | `VIOLATION_REPORTER_SECRET` | server (Preview/staging **dan** Production, nilai berbeda per lingkungan boleh) | kunci rahasia penanda pelapor Laporkan Pelanggaran (§5.4, 0062), ≥ 32 karakter acak (mis. `openssl rand -hex 32`). **Jangan pernah diganti** setelah dipakai — laporan lama hilang dari Laporan Saya pelapornya. Kosong → laporan terkirim tanpa penanda, Laporan Saya "belum aktif" |
 
@@ -594,8 +594,8 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
     `rencana_pegawai` (`canViewPlan`, dengan `menunggu_persetujuan_anda`). Direksi: jangkauan `direksiReach`, `laporan_pegawai` semua pegawai lewat
     `loadReportForDireksiReview` + `withoutRaw`.
   - *Pemegang izin HRD* (`hrd-server.ts`, `hrd-data.ts`) per bagian: Dashboard → `dashboard_organisasi`; Progress → `progress_360`; Laporan →
-    `laporan_pegawai` semua pegawai/kuartal/status, `daftar_belum_diringkas`, `bahan_ringkasan` (periode aktif & belum Final, prompt sama dengan Ringkas
-    otomatis) dan `status_laporan_perusahaan` (link Review & Finalisasi); Rencana → `rencana_pegawai` semua pegawai; Kepatuhan → `kepatuhan_penilaian`
+    `laporan_pegawai` semua pegawai/kuartal/status, `daftar_belum_diringkas`, `bahan_ringkasan` (periode aktif & belum Final; aturan penulisan dari
+    `summary_rules` 0077 lewat `loadSummaryRules`, diatur HRD di `/admin/aturan-ringkasan` — **tanpa cadangan di kode**: kosong/tabel belum ada = ditolak dengan link) dan `status_laporan_perusahaan` (link Review & Finalisasi); Rencana → `rencana_pegawai` semua pegawai; Kepatuhan → `kepatuhan_penilaian`
     (`loadLateSummaries`, jumlah per penilai, tanpa target & tanpa alasan pengecualian, tidak menerapkan potongan tertunda); Pegawai/Struktur/Pemetaan →
     `periksa_data_pegawai` (`loadTeamGraph`: tanpa atasan, pemimpin tim tanpa manager, `caretaker`, atasan nonaktif yang masih punya anggota, anggota
     koordinator beda divisi, tanpa penilai / tanpa tugas menilai di periode aktif). Semua hanya baca (pemilik 2026-12-30).
@@ -687,7 +687,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0076
+## 6. Daftar migrasi 0001–0077
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -766,6 +766,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0073 | fungsi `unlink_google_login(uuid)` (service_role saja): hapus sambungan Google + semua sesi login seorang pegawai saat HRD mengganti emailnya (§3.6). Sudah di staging; **production sebelum Google diaktifkan** |
 | 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). Staging & production sudah (2026-12-26) |
 | 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
+| 0077 | Tabel `summary_rules` (satu baris `id=1`): Aturan Penulisan Ringkasan untuk Claude (aturan umum, aspek, esai, kesimpulan; masing-masing 20–8000 karakter) + `version` & pengubah terakhir. Diisi sekali dengan aturan yang berlaku saat itu (Prompt Laporan PA v2.0); setelahnya hanya diubah HRD Mode Admin bagian Laporan (`saveSummaryRules`, tolak bila versi sudah berubah). Service_role saja + `no_oauth_token`. Tanpa tabel → halaman menampilkan "hubungi admin aplikasi" dan `bahan_ringkasan` menolak. **Staging & production sebelum `bahan_ringkasan` dipakai** |
 | 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging sudah (2026-12-29); production sebelum fiturnya dirilis** |
 
 ---

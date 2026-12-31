@@ -98,7 +98,7 @@ beforeEach(() => {
     ],
     development_plans: [], development_plan_items: [], development_plan_sessions: [],
     culture_aspects: [{ name: 'Integritas', period_id: 'p4' }], qualitative_questions: [{ text: 'Kekuatan?', period_id: 'p4' }],
-    assessments: [{ assessor_id: 'e3', target_id: 'e2', status: 'submitted', period_id: 'p4' }], summary_proposals: [], mcp_usage: [],
+    assessments: [{ assessor_id: 'e3', target_id: 'e2', status: 'submitted', period_id: 'p4' }], summary_proposals: [], mcp_usage: [], summary_rules: [{ id: 1, rules_text: 'ATURAN UMUM: ANONIMITAS dijaga.', aspect_text: 'TUGAS ASPEK', qual_text: 'TUGAS ESAI', notes_text: 'TUGAS KESIMPULAN', version: 3, updated_by_name: null, updated_at: null }], 
   };
   loadReport.mockResolvedValue(REPORT);
   teamLoader.mockResolvedValue({ ...REPORT, assessors: [] });

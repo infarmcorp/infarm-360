@@ -8,6 +8,13 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Desember 2026
 
+### 2026-12-31 — Aturan penulisan ringkasan diatur HRD di website (di `dev`, belum dirilis)
+- Aturan yang dipakai Claude saat menyusun usulan ringkasan laporan kini diatur HRD sendiri di menu baru **Aturan Penulisan
+  Ringkasan**, bukan lagi tertulis di aplikasi. Alasannya: bila cara penulisan berubah, HRD bisa menyesuaikannya tanpa menunggu
+  perubahan aplikasi.
+- Isi awalnya sama dengan aturan yang berlaku sebelumnya. Selama aturan kosong, Claude menolak menyusun usulan dan memberi link ke
+  halaman itu. Tiap penyimpanan tercatat di Log Aktivitas, dan penyimpanan yang bertabrakan dengan HRD lain ditolak.
+
 ### 2026-12-30 — Koneksi Claude bisa diuji di website live (di `dev`, belum dirilis)
 - Koneksi Claude kini boleh dinyalakan di website live. Uji cobanya dibatasi lewat **blokir**: sebelum konektor dinyalakan, semua pegawai
   diblokir kecuali peserta, lalu peserta berikutnya dibuka dari Manajemen Akses → Koneksi Claude. Pegawai yang ditambahkan setelah itu

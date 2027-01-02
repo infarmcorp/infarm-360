@@ -729,6 +729,7 @@ dan dashboard sub-aspek ikut.
   yang sudah menilai pegawai ini, mis. `7/10 orang · 70%`).
 - Filter **Divisi** dan **Status** berupa centang multi-pilih ("Pilih semua"/"Bersihkan"; kosong = semua) + cari nama.
 - **Paksa Selesai**: menandai satu penilaian selesai secara manual. Tidak mengubah skor dan tidak dihitung terlambat.
+  Tidak tersedia untuk penilaian Anda sendiri: isi dan kirim lewat menu **Penilaian**.
 - **Undangan** memuat peran, email login, **sandi baru**, tombol login, daftar yang belum dinilai, dan panduan ringkas.
   ⚠️ Mengirim undangan **menyetel ulang sandi** orang itu. Saat ini hanya alamat `@gmail.com` yang dikirimi;
   alamat lain dilewati tanpa mengubah sandinya.
@@ -742,7 +743,7 @@ dan dashboard sub-aspek ikut.
 | **Undangan** (per orang) | Undangan + sandi baru | Per baris | Ya — "Kirim Undangan ke {nama}?" |
 | **Kirim Pengingat** (per orang) | Pengingat | Penilai belum lengkap | — |
 | **Rincian (N)** / **Tutup** | Daftar target yang belum dinilai (relasi + Wajib/Opsional) | Ada yang tertunda; hanya HRD | — |
-| **Paksa Selesai** | Tandai selesai | Di Rincian | — |
+| **Paksa Selesai** | Tandai selesai | Di Rincian, kecuali penilaian Anda sendiri | — |
 
 **Sandi & onboarding — tombol mana?**
 

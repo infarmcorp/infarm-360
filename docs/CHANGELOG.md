@@ -8,6 +8,12 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Januari 2027
 
+### 2027-01-02 — Pengetatan akses penilaian 360° (di `dev`, belum dirilis)
+- Rating, komentar, dan esai hanya bisa diisi atau diubah oleh penilainya sendiri. Aturan ini kini dijaga langsung di database dan berlaku sama
+  untuk semua peran, termasuk HRD. HRD tetap bisa membaca seperti sebelumnya.
+- **Paksa Selesai** di Progress 360 Feedback tetap ada, tetapi tidak lagi untuk penilaian HRD sendiri: penilaian sendiri diisi lewat menu
+  Penilaian seperti pegawai lain. Bila penilaian ternyata sudah terkirim atau sudah dibatalkan, pesannya kini jelas.
+
 ### 2027-01-02 — Pemulihan data dari backup kini lengkap dan diperiksa (di `dev`, belum dirilis)
 - Sebelumnya pemulihan hanya mengembalikan 20 tabel awal. Tabel yang lebih baru (misalnya rencana pengembangan, tim koordinator, riwayat
   laporan) ikut tersimpan di backup tetapi tidak dipulihkan, dan tidak ada pemberitahuan. Kini semua isi backup dipulihkan, termasuk tabel

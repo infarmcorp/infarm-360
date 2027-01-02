@@ -90,7 +90,8 @@ select * from (values
   ('0075', 'peran manager (user_role)', exists(select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname='user_role' and e.enumlabel='manager')),
   ('0076', 'kolom mcp_access.blocked_at (blokir koneksi Claude)', exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='blocked_at')),
   ('0077', 'tabel summary_rules (Aturan Penulisan Ringkasan)', to_regclass('public.summary_rules') is not null),
-  ('0078', 'fungsi is_app_admin (Administrator Sistem)', exists(select 1 from pg_proc where proname='is_app_admin'))
+  ('0078', 'fungsi is_app_admin (Administrator Sistem)', exists(select 1 from pg_proc where proname='is_app_admin')),
+  ('0079', 'trigger trg_assessments_guard_owner & kebijakan isi penilaian (pengetatan akses penilaian)', exists(select 1 from pg_trigger where tgname='trg_assessments_guard_owner') and not exists(select 1 from pg_policies where tablename in ('assessment_indicator_scores','assessment_qual_answers') and coalesce(qual,'') || coalesce(with_check,'') like '%progress%') and not exists(select 1 from pg_policies where tablename='assessments' and policyname in ('asmt_hrd','assessments_hrd_del')))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

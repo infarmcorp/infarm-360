@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0078](#6-daftar-migrasi-00010078)
+6. [Daftar migrasi 0001–0079](#6-daftar-migrasi-00010079)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -416,6 +416,12 @@ Tanpa tabel baru: `spv_team_members.spv_id` = atasan langsung apa pun perannya. 
 Mengubah izin (HRD Admin, bagian HRD, Koordinator + tim) & akun HRD/Direksi (ubah, nonaktifkan, reset sandi)
 hanya HRD berakses penuh; tak ada yang bisa mengubah izin dirinya sendiri (trigger `employees_guard_privileges`).
 
+**Penulis penilaian 360° (0079, pemilik 2027-01-02):** rating, komentar, dan esai hanya ditulis penilainya, dengan syarat yang sama untuk semua peran
+termasuk HRD (`assessment_writable`: periode aktif, form terbuka, pemetaan aktif). Atas penilaian orang lain HRD hanya bisa **membaca** dan **Paksa Selesai**
+(`forceComplete`, bagian Progress; belum ada/draf → terkirim, isi tak disentuh, ditolak untuk penilaiannya sendiri). Hapus draf dan batalkan/pulihkan validitas tetap
+lewat service_role. Ditegakkan kebijakan RLS **dan** trigger (`assessments_guard_owner`, `ais_guard_row`, `aqa_guard_row`) — jalur tulis baru
+wajib lewat Server Action, bukan pengecualian `hrd_can` di trigger.
+
 ### 5.0 Cek sesi per request (hemat Log Ingestion Supabase, 2026-11-05)
 Kuota Log Ingestion organisasi habis oleh `GET /auth/v1/user` dari server. Diukur di staging (alur sama, akun HRD
 Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
@@ -702,7 +708,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0078
+## 6. Daftar migrasi 0001–0079
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -783,6 +789,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
 | 0077 | Tabel `summary_rules` (satu baris `id=1`): Aturan Penulisan Ringkasan untuk Claude sebagai SATU dokumen `rules_doc` (20–30.000 karakter; judul di dalamnya memisahkan aturan umum & per jenis) + `version` & pengubah terakhir. Dibuat **kosong**; isi awal (Prompt Laporan PA v2.0) diunggah HRD. Hanya diubah HRD penuh (`isFullHrd`, menu Administrasi; pemilik 2026-12-31) di Mode Admin (`saveSummaryRules`, tolak bila versi sudah berubah) lewat unggah Word/.md dan unduh Word/.md (`lib/docx-text.ts`, tanpa pustaka Word; huruf tebal ↔ `**…**`); halaman menampilkan pratinjau rapi (`lib/simple-markdown.ts`, data bukan HTML). Service_role saja + `no_oauth_token`. Tanpa tabel → halaman menampilkan "hubungi admin aplikasi" dan `bahan_ringkasan` menolak. **Staging & production sebelum `bahan_ringkasan` dipakai** |
 | 0078 | Administrator Sistem (§3.8): fungsi `is_app_admin()`; `hrd_can`/`is_full_hrd` mengenali penanda `hrd_sections = {aplikasi}` (semua bagian kecuali tulis Laporan); trigger `employees_guard_app_admin` (akunnya tak bisa diubah dari aplikasi) dan `mappings_block_app_admin`. **Jalankan sebelum membuat akunnya** |
+| 0079 | Pengetatan akses penilaian 360°: isi penilaian hanya ditulis penilainya; HRD atas penilaian orang lain hanya Paksa Selesai (§5.1). Tanpa perubahan data, idempoten. **Staging lalu production, boleh sebelum rilis kode** (kode lama tetap jalan). Jangan menjalankan ulang 0036–0047 sesudahnya; bila terlanjur, jalankan 0079 lagi. Pembatalan: `scripts/batal-0079.sql` |
 | 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging sudah (2026-12-29); production sebelum fiturnya dirilis** |
 
 ---
@@ -804,7 +811,7 @@ Skrip integrasi `scripts/verify-rls.ts` (bukan unit test): membuat fixture `RLST
 login per peran (anon key), menguji `kpi_scores` (SPV → tim+diri, Employee → diri, HRD/Direksi → semua;
 tulis lintas-SPV ditolak; SPV tulis diri diizinkan) dan raw 360° (SPV ditolak; HRD, penilai, target sesuai
 aturan), plus celah 0045 (HRD terbatas, isi penilaian saat form ditutup, permohonan palsu, bobot ≠ 100,
-respons suksesi draf, log ACC, Catatan di Luar Pemetaan hanya service_role, Rencana Pengembangan & catatan sesi baca pemilik/HRD/Direksi atas timnya). **85 pemeriksaan.** Menghapus seluruh fixture di `finally`; tulis memakai
+respons suksesi draf, log ACC, Catatan di Luar Pemetaan hanya service_role, Rencana Pengembangan & catatan sesi baca pemilik/HRD/Direksi atas timnya) dan penulis penilaian (0079; HRD penuh, HRD bagian Progress, service_role). **172 pemeriksaan**, jalankan **sesudah** 0079 terpasang (sebelumnya pemeriksaan bertanda [0079] memang gagal). Menghapus seluruh fixture di `finally`; tulis memakai
 `UPDATE score=score`. Butuh anon + service role key di `.env.local`. Manual pra-rilis, tak di CI.
 Ulangi tiap ada migrasi/perubahan RLS.
 
@@ -974,7 +981,8 @@ panduan Notion per peran.
 |---|---|
 | `seed.ts` / `seed-data.ts` | seed idempoten (roster = `lib/auth/demo-users.ts`) |
 | `apply-migration.mjs` | terapkan satu file migrasi (`SUPABASE_DB_URL`) |
-| `check-migrations.sql` | cek migrasi 0001–0053 yang terpasang di sebuah DB |
+| `batal-0079.sql` | kembalikan aturan sebelum 0079 (hanya bila 0079 harus dibatalkan) |
+| `check-migrations.sql` | cek semua migrasi yang terpasang di sebuah DB |
 | `backup.mjs` · `restore.mjs` · `backup-to-excel.mjs` | §8 |
 | `verify-rls.ts` | §7.2 |
 | `import-360-backfill.mjs` | impor skor 360° eksternal (dry-run default; `--apply`, `--create-missing`, `--period=`); CSV `BACKFILL-*.csv` di-gitignore |

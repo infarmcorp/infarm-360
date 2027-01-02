@@ -37,7 +37,7 @@ export async function loadLoginRoster(): Promise<LoginOption[]> {
       if (data.users.length < 200) break;
       page++;
     }
-    // Admin Aplikasi (0078) hanya masuk lewat Google → tak pernah ada di daftar halaman publik ini.
+    // Administrator Sistem (0078) hanya masuk lewat Google → tak pernah ada di daftar halaman publik ini.
     const roster = withoutAppAdmin(emps)
       .filter((e) => hasEmail.has(e.id))
       .map((e) => ({ id: e.id, name: e.name, role: e.role, dept: e.dept }));

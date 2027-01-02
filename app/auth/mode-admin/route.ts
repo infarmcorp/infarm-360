@@ -4,7 +4,7 @@ import { isAppAdmin } from '@/lib/auth/roles';
 import { createClient } from '@/lib/supabase/server';
 
 /**
- * Admin Aplikasi (0078) tak punya posisi pegawai, jadi selalu Mode Admin. Cookie `hrd_mode` hilang tiap login atau saat
+ * Administrator Sistem (0078) tak punya posisi pegawai, jadi selalu Mode Admin. Cookie `hrd_mode` hilang tiap login atau saat
  * browser ditutup; layout & `/` mengarahkan ke sini untuk memasangnya lagi. Orang lain: tak ada yang berubah.
  */
 export async function GET(request: Request) {

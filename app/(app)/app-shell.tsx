@@ -8,7 +8,7 @@ import { isAppAdmin } from '@/lib/auth/roles';
 import {
   Star, FileText, Target, Users, TrendingUp, LayoutDashboard, CalendarRange,
   Network, HelpCircle, Scale, ShieldAlert, ClipboardCheck, Flag, PenLine,
-  Menu, X, LogOut, Building2, Briefcase, Award, Clock, CircleCheckBig, UserCog, ScrollText, Bell, Download, KeyRound, AlertTriangle, ChevronDown, ChevronRight, Check, Sprout, SlidersHorizontal,
+  Menu, X, LogOut, Building2, Briefcase, Award, Clock, CircleCheckBig, UserCog, ScrollText, Bell, Download, KeyRound, AlertTriangle, ChevronDown, ChevronRight, Check, Sprout,
 } from 'lucide-react';
 import { setHrdMode } from './mode-actions';
 import { BrandLogo } from '@/components/brand-logo';
@@ -139,7 +139,6 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
     // Aturan untuk Claude menyusun ringkasan: HRD penuh saja (pemilik 2026-12-31), bukan semua pemegang bagian Laporan.
     if (isFullHrd) pengaturan.push({ href: '/admin/aturan-ringkasan', label: 'Aturan Penulisan Ringkasan', icon: PenLine });
     if (pengaturan.length) sections.push({ title: 'Administrasi', items: pengaturan });
-    if (appAdmin) sections.push({ title: 'Admin Aplikasi', items: [{ href: '/admin/aplikasi', label: 'Pengaturan Aplikasi', icon: SlidersHorizontal }] });
   }
 
   if (role === 'direksi') {
@@ -212,7 +211,7 @@ export function AppShell({
   const sections = menuFor(role, canAdmin, hrdMode, isCoordinator, hrdSections, pageGrants, isExternal, direksiKpi);
 
   const appAdmin = isAppAdmin({ is_hrd_admin: canAdmin, hrd_sections: hrdSections });
-  const canSwitchMode = canAdmin && !appAdmin; // Admin Aplikasi tak punya posisi pegawai
+  const canSwitchMode = canAdmin && !appAdmin; // Administrator Sistem tak punya posisi pegawai
 
   const isActive = (href: string) => {
     const path = href.split('?')[0];
@@ -395,7 +394,7 @@ export function AppShell({
       <div className="p-3 border-t border-line">
         <div className="px-1 mb-2">
           <div className="text-xs font-bold text-ink truncate">{name}</div>
-          <div className="text-[10px] text-ink-soft">{appAdmin ? 'Pengelola aplikasi' : `${dept} · ${ROLE_LABEL[role]}`} · <span className="font-mono">{empCode}</span></div>
+          <div className="text-[10px] text-ink-soft">{appAdmin ? 'Akses sistem' : `${dept} · ${ROLE_LABEL[role]}`} · <span className="font-mono">{empCode}</span></div>
         </div>
         <Link
           href="/akun"

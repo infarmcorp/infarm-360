@@ -8,12 +8,12 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Januari 2027
 
-### 2027-01-02 — Akun Admin Aplikasi terpisah dari HRD Admin (di `dev`, belum dirilis)
+### 2027-01-02 — Akun Administrator Sistem terpisah dari HRD Admin (di `dev`, belum dirilis)
 - Pengelola aplikasi kini punya akun sendiri. Sebelumnya ia memakai akun HRD, sehingga Log Aktivitas tidak bisa menunjukkan apakah perubahan
-  dibuat HRD atau pengelola aplikasi. Kini tercatat sebagai **Admin Aplikasi**, dan Log Aktivitas punya saringan **Pelaku**.
+  dibuat HRD atau pengelola aplikasi. Kini tercatat sebagai **Administrator Sistem**, dan Log Aktivitas punya saringan **Dilakukan oleh**.
 - Akun ini bisa membantu HRD seperti biasa (pemetaan, pertanyaan, periode, pemantauan). Review & Finalisasi hanya bisa dilihat: meringkas,
   merilis, dan memfinalisasi tetap keputusan HRD.
-- Mematikan dan memblokir Koneksi Claude pindah dari Manajemen Akses (HRD) ke menu **Pengaturan Aplikasi**, supaya HRD fokus pada penilaian.
+- Mematikan dan memblokir Koneksi Claude kini hanya bisa dilakukan akun ini. Tab Koneksi Claude di Manajemen Akses tidak tampil lagi untuk HRD, supaya HRD fokus pada penilaian.
 - Masuknya hanya lewat Google, dan namanya tidak ada di daftar nama halaman login, Kelola Pegawai, maupun pemetaan. HRD dan Direksi tetap
   melihatnya sebagai pelaku di Log Aktivitas.
 

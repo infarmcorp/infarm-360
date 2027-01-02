@@ -55,7 +55,7 @@ import { FRESH_LOGIN_SEC, isFreshLogin } from '@/lib/mcp/fresh-login';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
 import { dueIsPast } from '@/lib/mcp/due';
-import { setClaudeBlock } from '@/app/(app)/admin/aplikasi/claude-actions';
+import { setClaudeBlock } from '@/app/(app)/admin/akses/claude-actions';
 import { disconnectClaude, setClaudeWrite } from '@/app/(app)/akun/claude-actions';
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -319,7 +319,7 @@ describe('pemberian & pemutusan akses', () => {
   const ID = '11111111-1111-4111-8111-111111111111';
   const writes = () => queries.filter((q) => q.op !== 'select');
   const APP = { role: 'employee', is_hrd_admin: true, hrd_sections: ['aplikasi'] };
-  it('Admin Aplikasi memblokir & membuka blokir (0078), tercatat di log', async () => {
+  it('Administrator Sistem memblokir & membuka blokir (0078), tercatat di log', async () => {
     me = APP;
     expect(await setClaudeBlock({ employeeIds: [ID], block: true })).toEqual({ ok: true, count: 1 });
     expect(await setClaudeBlock({ employeeIds: [ID], block: false })).toEqual({ ok: true, count: 1 });

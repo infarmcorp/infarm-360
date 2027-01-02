@@ -281,11 +281,11 @@ keadaan lengkap, jadi **gagal membaca = tidak mengirim**. Form ditutup / tanpa 3
 
 Mematikan: hapus `TASK_MANAGER_URL` dan `TASK_MANAGER_TOKEN` → Redeploy.
 
-### 3.8 Admin Aplikasi (migrasi 0078)
+### 3.8 Administrator Sistem (migrasi 0078)
 Akun developer/pengelola aplikasi, terpisah dari HRD Admin pegawai supaya Log Aktivitas menunjukkan siapa yang mengubah (pemilik 2027-01-02).
 Baris `employees` biasa (kolom pelaku di database menunjuk ke sana) dengan `is_hrd_admin`, `is_external`, dan `hrd_sections = {aplikasi}`.
 - **Izin** (`isAppAdmin`, `lib/auth/roles.ts`): semua bagian HRD; Review & Finalisasi hanya lihat lewat baris `page_grants` (`review`, semua pegawai,
-  tanpa edit). Satu-satunya yang boleh mengubah saklar di `/admin/aplikasi`. Selalu Mode Admin (`/auth/mode-admin`).
+  tanpa edit). Satu-satunya yang melihat dan mengatur tab Koneksi Claude di Manajemen Akses. Selalu Mode Admin (`/auth/mode-admin`).
 - **Tidak tampil**: eksternal sudah dikecualikan di kebanyakan halaman; sisanya `withoutAppAdmin`. Pembacaan daftar pegawai baru yang tak menyaring
   digagalkan `tests/app-admin.test.ts`. Namanya tetap tampil sebagai pelaku di log.
 - **Login** hanya Google: tanpa sandi, tak ada di dropdown, HRD tak bisa menyetel sandinya, undangan massal melewatinya. Lupa Sandi tetap bisa
@@ -663,7 +663,7 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   saklar darurat `mcp_settings.enabled` (0071; tabel/baris tidak ada = menyala, galat lain = 503), batas
   `MCP_CALLS_PER_MINUTE` (30) panggilan alat per orang per menit dari `mcp_usage` (gagal hitung = 503, lewat = 429 + `Retry-After`),
   kiriman bertumpuk (array JSON-RPC) = 400, kiriman > `MCP_MAX_BODY` (256 KB) = 413, tiap alat dibatasi `MCP_TOOL_TIMEOUT_MS` (25 detik,
-  `McpTimeoutError`, dicatat ke log) dan route `maxDuration = 30`. Saklar diubah **Admin Aplikasi** di Pengaturan Aplikasi (§3.8)
+  `McpTimeoutError`, dicatat ke log) dan route `maxDuration = 30`. Saklar diubah **Administrator Sistem** di Manajemen Akses → Koneksi Claude (§3.8)
   (`setClaudeSwitch`, Log Akses `access.claude_switch`).
 - **Layar:** kartu Koneksi Claude di Akun Saya (semua pegawai aktif kecuali yang diblokir; Putuskan akses = `revokeGrant`, hanya untuk akun yang sedang login;
   "Terakhir dipakai Claude" dari `mcp_usage` sesudah `granted_at` (`usedSince`), bila belum ada = peringatan bahwa Claude mungkin memakai akun
@@ -671,8 +671,8 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
   (setuju) menolak bila login sandi atau Google (`password`/`oauth`) terakhir di klaim `amr` > 10 menit — dicek sebelum `readConsent` sehingga persetujuan lama pun tak lolos.
   Halaman persetujuan **tidak** membaca permintaan (`getAuthorizationDetails` mengunci permintaan ke akun pembaca pertama, sehingga Ganti akun
   sesudahnya = "Permintaan Tidak Berlaku"); permintaan dibaca & divalidasi di `decideConsent` saat tombol ditekan.
-  Halaman persetujuan punya "Bukan Anda? Ganti akun" (POST `/auth/signout` dengan `next` lewat `safeNext`) dan halaman
-  Pengaturan Aplikasi (`/admin/aplikasi`, Admin Aplikasi; semua pegawai aktif dengan saringan peran/divisi/status, blokir/buka blokir `setClaudeBlock` — tidak bisa
+  Halaman persetujuan punya "Bukan Anda? Ganti akun" (POST `/auth/signout` dengan `next` lewat `safeNext`) dan tab Koneksi Claude di
+  Manajemen Akses (Administrator Sistem; semua pegawai aktif dengan saringan peran/divisi/status, blokir/buka blokir `setClaudeBlock` — tidak bisa
   memblokir diri sendiri, saklar darurat, daftar "Data pegawai yang dibuka lewat Claude"). Blokir berlaku pada panggilan berikutnya.
 - **Rencana website induk** (pemilik 2026-12-29, belum dikerjakan): satu konektor MCP untuk semua aplikasi Infarm; pegawai menautkan Infarm 360
   dari website induk (login sandi/Google + halaman persetujuan tetap tampil). Setelah siap: daftarkan client OAuth-nya di `MCP_CLIENT_IDS` dan
@@ -782,7 +782,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0074 | kolom `outside_mapping_notes.for_leader` (bawaan false): laporan baru boleh dibaca atasan pegawai yang dilaporkan; laporan lama hanya Direksi (§5.4). Staging & production sudah (2026-12-26) |
 | 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
 | 0077 | Tabel `summary_rules` (satu baris `id=1`): Aturan Penulisan Ringkasan untuk Claude sebagai SATU dokumen `rules_doc` (20–30.000 karakter; judul di dalamnya memisahkan aturan umum & per jenis) + `version` & pengubah terakhir. Dibuat **kosong**; isi awal (Prompt Laporan PA v2.0) diunggah HRD. Hanya diubah HRD penuh (`isFullHrd`, menu Administrasi; pemilik 2026-12-31) di Mode Admin (`saveSummaryRules`, tolak bila versi sudah berubah) lewat unggah Word/.md dan unduh Word/.md (`lib/docx-text.ts`, tanpa pustaka Word; huruf tebal ↔ `**…**`); halaman menampilkan pratinjau rapi (`lib/simple-markdown.ts`, data bukan HTML). Service_role saja + `no_oauth_token`. Tanpa tabel → halaman menampilkan "hubungi admin aplikasi" dan `bahan_ringkasan` menolak. **Staging & production sebelum `bahan_ringkasan` dipakai** |
-| 0078 | Admin Aplikasi (§3.8): fungsi `is_app_admin()`; `hrd_can`/`is_full_hrd` mengenali penanda `hrd_sections = {aplikasi}` (semua bagian kecuali tulis Laporan); trigger `employees_guard_app_admin` (akunnya tak bisa diubah dari aplikasi) dan `mappings_block_app_admin`. **Jalankan sebelum membuat akunnya** |
+| 0078 | Administrator Sistem (§3.8): fungsi `is_app_admin()`; `hrd_can`/`is_full_hrd` mengenali penanda `hrd_sections = {aplikasi}` (semua bagian kecuali tulis Laporan); trigger `employees_guard_app_admin` (akunnya tak bisa diubah dari aplikasi) dan `mappings_block_app_admin`. **Jalankan sebelum membuat akunnya** |
 | 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging sudah (2026-12-29); production sebelum fiturnya dirilis** |
 
 ---

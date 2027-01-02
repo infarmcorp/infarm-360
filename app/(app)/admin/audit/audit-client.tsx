@@ -123,12 +123,12 @@ export function AuditClient({
           </select>
         </div>
         <div>
-          <label className={FIELD_LABEL} htmlFor="audit-by">Pelaku</label>
+          <label className={FIELD_LABEL} htmlFor="audit-by">Dilakukan oleh</label>
           <select id="audit-by" value={by} onChange={(e) => go({ by: e.target.value, page: 0 })}
             className={`${FIELD} font-semibold`}>
-            <option value="all">Semua Pelaku</option>
-            <option value="hrd">Pegawai (HRD dan atasan)</option>
-            <option value="aplikasi">Admin Aplikasi</option>
+            <option value="all">Semua</option>
+            <option value="hrd">Pegawai</option>
+            <option value="aplikasi">Administrator Sistem</option>
           </select>
         </div>
         <div>
@@ -157,7 +157,7 @@ export function AuditClient({
             <colgroup>
               {colPercents([
                 180, // Waktu ("01 Okt 2026 14:30 WIB")
-                170, // Pelaku
+                170, // Dilakukan oleh
                 130, // Kategori ("Pertanyaan")
                 390, // Aktivitas
               ]).map((w, i) => <col key={i} style={{ width: w }} />)}
@@ -165,7 +165,7 @@ export function AuditClient({
             <thead>
               <tr className={TABLE_HEAD}>
                 <th className="py-2.5 px-3 rounded-l-lg whitespace-nowrap">Waktu</th>
-                <th className="py-2.5 px-3">Pelaku</th>
+                <th className="py-2.5 px-3">Dilakukan oleh</th>
                 <th className="py-2.5 px-3">Kategori</th>
                 <th className="py-2.5 px-3 rounded-r-lg">Aktivitas</th>
               </tr>

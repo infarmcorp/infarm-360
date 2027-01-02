@@ -40,7 +40,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const jar = await cookies();
   const hrdMode = jar.get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
   // Sidebar desktop ditutup? (cookie diset AppShell saat tombol ☰ ditekan) — dibaca di server agar tak berkedip.
-  // Admin Aplikasi (0078) tak punya posisi pegawai → selalu Mode Admin; cookie dipasang di route itu.
+  // Administrator Sistem (0078) tak punya posisi pegawai → selalu Mode Admin; cookie dipasang di route itu.
   if (isAppAdmin(emp) && hrdMode !== 'admin') redirect('/auth/mode-admin');
   const sidebarCollapsed = jar.get('sidebar_collapsed')?.value === '1';
 

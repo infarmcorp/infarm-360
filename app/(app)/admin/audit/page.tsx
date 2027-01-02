@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { APP_ADMIN_NAME, canSection } from '@/lib/auth/roles';
+import { APP_ADMIN_LOG_NAMES, canSection } from '@/lib/auth/roles';
 import { AuditClient, type AuditRow } from './audit-client';
 import { CARD, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
@@ -47,7 +47,7 @@ export default async function AuditPage({
 
   const page = Math.max(0, Number.parseInt(pageParam ?? '0', 10) || 0);
   const category = cat ?? 'all';
-  // Pelaku: HRD (pegawai) atau Admin Aplikasi (0078), dari nama yang tersimpan di log.
+  // Dilakukan oleh: pegawai atau Administrator Sistem (0078), dari nama yang tersimpan di log.
   const by = byParam === 'hrd' || byParam === 'aplikasi' ? byParam : 'all';
   // Sanitasi kata kunci: buang karakter khusus grammar PostgREST (.or) agar aman disisipkan.
   const needle = (q ?? '').trim().replace(/[,()*:%\\]/g, ' ').trim();
@@ -64,8 +64,8 @@ export default async function AuditPage({
     .from('hrd_audit_log')
     .select('id, actor_name, action, category, summary, target_label, created_at', { count: 'exact' });
   if (category !== 'all') query = query.eq('category', category);
-  if (by === 'aplikasi') query = query.ilike('actor_name', `${APP_ADMIN_NAME}%`);
-  if (by === 'hrd') query = query.or(`actor_name.is.null,actor_name.not.ilike."${APP_ADMIN_NAME}*"`);
+  if (by === 'aplikasi') query = query.or(APP_ADMIN_LOG_NAMES.map((n) => `actor_name.ilike."${n}*"`).join(','));
+  if (by === 'hrd') query = query.or(`actor_name.is.null,and(${APP_ADMIN_LOG_NAMES.map((n) => `actor_name.not.ilike."${n}*"`).join(',')})`);
   if (selPeriod?.start_date && selPeriod?.end_date) {
     query = query.gte('created_at', selPeriod.start_date).lt('created_at', nextDay(selPeriod.end_date));
   }

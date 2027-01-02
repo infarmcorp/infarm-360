@@ -1,5 +1,5 @@
 /**
- * Akun Admin Aplikasi (0078): login Google saja, tanpa sandi, tidak tampil di daftar pegawai. Jalankan SESUDAH migrasi 0078.
+ * Akun Administrator Sistem (0078): login Google saja, tanpa sandi, tidak tampil di daftar pegawai. Jalankan SESUDAH migrasi 0078.
  *   npx tsx scripts/buat-admin-aplikasi.ts --env .env.staging --email <gmail>               buat / perbaiki akun
  *   npx tsx scripts/buat-admin-aplikasi.ts --env <berkas> --email <gmail> --production      wajib untuk website live
  *   npx tsx scripts/buat-admin-aplikasi.ts --env .env.staging --email <gmail> --nonaktif    kunci akun (mis. Gmail dibobol)
@@ -45,7 +45,7 @@ async function main() {
     if (off.error) throw off.error;
     const ban = await db.auth.admin.updateUserById(userId, { ban_duration: '876000h' });
     if (ban.error) throw ban.error;
-    console.log(`Admin Aplikasi dikunci di ${ref}.`);
+    console.log(`Administrator Sistem dikunci di ${ref}.`);
     return;
   }
 
@@ -59,7 +59,7 @@ async function main() {
   }
   // Divisi HRD-GA: syarat pemegang izin HRD (isHrdDept). is_external: dikecualikan dari penilaian, KPI, dashboard, Claude.
   const { error: eErr } = await db.from('employees').upsert({
-    id: userId, emp_code: 'ADMIN-APP', name: APP_ADMIN_NAME, dept: 'HRD-GA', role: 'employee',
+    id: userId, emp_code: 'ADMIN-SISTEM', name: APP_ADMIN_NAME, dept: 'HRD-GA', role: 'employee',
     is_hrd_admin: true, is_external: true, is_active: true, hrd_sections: [APP_ADMIN_SECTION],
   }, { onConflict: 'id' });
   if (eErr) throw eErr;
@@ -68,6 +68,6 @@ async function main() {
   if (del.error) throw del.error;
   const grant = await db.from('page_grants').insert({ employee_id: userId, section: 'review', scope: 'all', scopes: ['all'], can_edit: false, can_finalize: false });
   if (grant.error) throw grant.error;
-  console.log(`Admin Aplikasi siap di ${ref}. Masuk lewat tombol Google di halaman login.`);
+  console.log(`Administrator Sistem siap di ${ref}. Masuk lewat tombol Google di halaman login.`);
 }
 main().catch((e) => { console.error(e instanceof Error ? e.message : e); process.exit(1); });

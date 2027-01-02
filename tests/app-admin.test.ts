@@ -3,7 +3,7 @@ import { join } from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeClient, type QResult } from './helpers/mock-supabase';
 
-// Admin Aplikasi (0078): menu HRD dengan identitas sendiri, Review lihat saja, tak tampil di daftar pegawai.
+// Administrator Sistem (0078): menu HRD dengan identitas sendiri, Review lihat saja, tak tampil di daftar pegawai.
 const jar = vi.hoisted(() => ({ get: vi.fn(), set: vi.fn() }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -11,7 +11,7 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClie
 vi.mock('@/lib/audit/log', () => ({ logHrdAction: vi.fn(), logAuditAsService: vi.fn() }));
 
 import { createAdminClient, createClient } from '@/lib/supabase/server';
-import { canSection, HRD_SECTIONS, isAppAdmin, isFullHrd, reportDetailRoute, withoutAppAdmin } from '@/lib/auth/roles';
+import { APP_ADMIN_LOG_NAMES, APP_ADMIN_NAME, canSection, HRD_SECTIONS, isAppAdmin, isFullHrd, reportDetailRoute, withoutAppAdmin } from '@/lib/auth/roles';
 import { emailForLoginId, loadLoginRoster } from '@/lib/auth/login-roster';
 import { resetPassword, setHrdSections } from '@/app/(app)/admin/pegawai/actions';
 import { bulkFinalizeAccepted, saveOrFinalizeReport } from '@/app/(app)/admin/laporan/actions';
@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('izin', () => {
-  it('semua bagian HRD kecuali menulis Laporan; HRD penuh bukan Admin Aplikasi', () => {
+  it('semua bagian HRD kecuali menulis Laporan; HRD penuh bukan Administrator Sistem', () => {
     expect(HRD_SECTIONS.filter((s) => !canSection(APP, s))).toEqual(['laporan']);
     expect([isAppAdmin(APP), isFullHrd(APP), isAppAdmin(HRD)]).toEqual([true, true, false]);
     expect(isAppAdmin({ ...APP, is_hrd_admin: false })).toBe(false);
@@ -48,16 +48,24 @@ describe('izin', () => {
     as({ employees: [{ data: APP }] });
     expect((await bulkFinalizeAccepted()).ok).toBe(false);
   });
-  it('HRD tidak bisa memberi tanda Admin Aplikasi', async () => {
+  it('HRD tidak bisa memberi tanda Administrator Sistem', async () => {
     const c = as({ employees: [{ data: HRD }] });
     expect((await setHrdSections(ID, ['aplikasi'])).ok).toBe(false);
     expect(c.calls).toEqual([]);
   });
 });
 
+describe('nama di log', () => {
+  it('filter mengenali nama sekarang, nama lama, dan perubahan lewat SQL', () => {
+    const hit = (n: string) => APP_ADMIN_LOG_NAMES.some((p) => n.toLowerCase().startsWith(p.toLowerCase()));
+    for (const n of [APP_ADMIN_NAME, 'Admin Aplikasi', 'Admin aplikasi (SQL)']) expect(hit(n), n).toBe(true);
+    expect(hit('Budi')).toBe(false);
+  });
+});
+
 describe('login hanya lewat Google', () => {
   it('tidak ada di dropdown, dan id-nya ditolak di login sandi', async () => {
-    const rows = [{ id: ID, name: 'Admin Aplikasi', role: 'employee', dept: 'HRD-GA', hrd_sections: ['aplikasi'] }, { id: ID2, name: 'Budi', role: 'hrd', dept: 'HRD-GA', hrd_sections: null }];
+    const rows = [{ id: ID, name: 'Administrator Sistem', role: 'employee', dept: 'HRD-GA', hrd_sections: ['aplikasi'] }, { id: ID2, name: 'Budi', role: 'hrd', dept: 'HRD-GA', hrd_sections: null }];
     const getUserById = vi.fn();
     vi.mocked(createAdminClient).mockReturnValue({
       ...makeClient({ tables: { employees: [{ data: rows }, { data: rows[0] }] } }),
@@ -68,13 +76,13 @@ describe('login hanya lewat Google', () => {
     expect(getUserById).not.toHaveBeenCalled();
   });
   it('HRD tidak bisa menyetel sandinya; gagal membaca = ditolak', async () => {
-    as({ employees: [{ data: HRD }, { data: { name: 'Admin Aplikasi', ...APP } }] });
+    as({ employees: [{ data: HRD }, { data: { name: 'Administrator Sistem', ...APP } }] });
     expect((await resetPassword(ID, 'sandi-baru')).ok).toBe(false);
     as({ employees: [{ data: HRD }, { error: { message: 'x' } }] });
     expect((await resetPassword(ID, 'sandi-baru')).ok).toBe(false);
     expect(updateUserById).not.toHaveBeenCalled();
   });
-  it('Mode Admin hanya dipasang untuk Admin Aplikasi', async () => {
+  it('Mode Admin hanya dipasang untuk Administrator Sistem', async () => {
     as({ employees: [{ data: HRD }] });
     await modeAdmin(new Request('https://x.id/auth/mode-admin'));
     expect(jar.set).not.toHaveBeenCalled();

@@ -1,6 +1,6 @@
 /**
  * Pengaman pintu MCP setelah identitas dipastikan (identitas tetap hanya di auth.ts / authenticateMcp):
- *   1. Saklar darurat di database (0071) — Admin Aplikasi mematikan semua panggilan Claude tanpa deploy.
+ *   1. Saklar darurat di database (0071) — Administrator Sistem mematikan semua panggilan Claude tanpa deploy.
  *   2. Batas permintaan per orang per menit (audit MCP temuan 8), dihitung dari catatan pemakaian.
  *   3. Satu permintaan per kiriman dan ukuran kiriman dibatasi (dibaca di route).
  * Gagal membaca = ditolak (gagal tertutup).
@@ -24,7 +24,7 @@ export async function mcpSwitchOn(): Promise<boolean> {
   return data?.enabled !== false;
 }
 
-/** Simpan saklar darurat (Admin Aplikasi, app/(app)/admin/aplikasi/claude-actions.ts). */
+/** Simpan saklar darurat (Administrator Sistem, app/(app)/admin/akses/claude-actions.ts). */
 export async function setMcpSwitch(enabled: boolean, by: string): Promise<boolean> {
   const { error } = await createAdminClient().from('mcp_settings')
     .upsert({ id: 1, enabled, updated_by: by, updated_at: new Date().toISOString() }, { onConflict: 'id' });

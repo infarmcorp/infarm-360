@@ -45,7 +45,7 @@ const toggledAll = (set: Set<string>, ids: string[], on: boolean) => {
 
 /**
  * Koneksi Claude: semua pegawai aktif boleh menyambungkan akun Claude-nya tanpa diberi akses (pemilik 2026-12-29).
- * Di sini Admin Aplikasi melihat pemakaian 90 hari terakhir dan memblokir orang tertentu bila perlu.
+ * Di sini Administrator Sistem melihat pemakaian 90 hari terakhir dan memblokir orang tertentu bila perlu.
  */
 export function ClaudeAccess({ data }: { data: ClaudeAccessData }) {
   const [q, setQ] = useState('');

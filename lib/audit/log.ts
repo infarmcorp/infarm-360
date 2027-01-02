@@ -20,7 +20,7 @@ export const ACCESS_AUDIT_ACTIONS = [
   // Grant HALAMAN ber-lingkup (app/(app)/admin/akses/actions.ts)
   'access.set_page_grant', 'access.set_page_grant_role', 'access.remove_page_grant',
   'access.remove_page_grant_all', 'access.remove_all_page_grants', 'access.mark_reviewed',
-  // Koneksi Claude (app/(app)/admin/aplikasi/claude-actions.ts)
+  // Koneksi Claude (app/(app)/admin/akses/claude-actions.ts)
   'access.grant_claude', 'access.revoke_claude', 'access.block_claude', 'access.unblock_claude', 'access.claude_switch',
   // Koneksi Claude milik sendiri (app/(app)/akun/claude-actions.ts, app/oauth/consent/actions.ts) — audit MCP temuan 14
   'access.claude_connect', 'access.claude_disconnect', 'access.claude_write_on', 'access.claude_write_off',

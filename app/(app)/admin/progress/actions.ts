@@ -287,7 +287,7 @@ export async function massOnboarding(): Promise<Result> {
   if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
 
   const { data: emps } = await supabase.from('employees').select('id, name, role, is_hrd_admin, is_coordinator, hrd_sections').eq('is_active', true);
-  const list = withoutAppAdmin(emps); // undangan menyetel sandi baru; Admin Aplikasi hanya lewat Google
+  const list = withoutAppAdmin(emps); // undangan menyetel sandi baru; Administrator Sistem hanya lewat Google
   const nameById = new Map(list.map((e) => [e.id, e.name]));
   const pending = await pendingByAssessor(supabase, ap.id);
 

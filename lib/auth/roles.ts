@@ -47,15 +47,17 @@ export const HRD_SECTION_LABELS: Record<HrdSection, string> = {
  * Aktivitas menunjukkan siapa yang mengubah. Penanda = nilai 'aplikasi' di `hrd_sections` (sengaja DI LUAR HRD_SECTIONS:
  * tak bisa dicentang di Atur Akses, dan database menolak perubahan dari aplikasi).
  *   - Semua bagian HRD, kecuali Laporan: Review & Finalisasi hanya LIHAT, lewat baris page_grants yang dibuat skripnya.
- *   - Satu-satunya yang boleh mengubah saklar aplikasi (/admin/aplikasi).
+ *   - Satu-satunya yang boleh mengatur Koneksi Claude (tab di /admin/akses).
  *   - Bukan pegawai (`is_external`): tak menilai, tak dinilai, tak tampil di daftar mana pun (`withoutAppAdmin`).
  */
 export const APP_ADMIN_SECTION = 'aplikasi';
-/** Awalan nama pelaku di Log Aktivitas; dipakai filter Pelaku. Perubahan lewat SQL memakai awalan yang sama. */
-export const APP_ADMIN_NAME = 'Admin Aplikasi';
+/** Nama akunnya, tampil di Log Aktivitas. */
+export const APP_ADMIN_NAME = 'Administrator Sistem';
+/** Awalan nama di log untuk filter "Dilakukan oleh". Yang kedua = nama lama & perubahan lewat SQL ("Admin aplikasi (SQL)"). */
+export const APP_ADMIN_LOG_NAMES = [APP_ADMIN_NAME, 'Admin Aplikasi'];
 const hasAppFlag = (m: { hrd_sections?: string[] | null } | null | undefined) => !!m?.hrd_sections?.includes(APP_ADMIN_SECTION);
 export const isAppAdmin = (m: ActorRow | null | undefined): boolean => canAdmin(m) && hasAppFlag(m);
-/** Buang akun Admin Aplikasi dari daftar pegawai. Barisnya wajib memuat kolom `hrd_sections`. */
+/** Buang akun Administrator Sistem dari daftar pegawai. Barisnya wajib memuat kolom `hrd_sections`. */
 export const withoutAppAdmin = <T extends { hrd_sections: string[] | null }>(rows: T[] | null | undefined): T[] =>
   (rows ?? []).filter((r) => !hasAppFlag(r));
 

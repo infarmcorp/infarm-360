@@ -1111,7 +1111,7 @@ lembar 360° — tekan ① Hitung Ulang dulu sebelum ekspor.
   permohonan), undangan/pengingat/paksa selesai, pertanyaan, serta suksesi (ajukan/hapus + keputusan Direksi).
   Sandi tidak pernah dicatat. Entri "punishment" lama tetap tampil.
 - Tiap entri: waktu (WIB) · pelaku · kategori · ringkasan. Filter: kotak **cari** (tekan Enter) · **Semua Periode**
-  · **Semua Pelaku** (pegawai atau Admin Aplikasi, yaitu pengelola aplikasi yang membantu HRD) · **Semua Kategori** · **Bersihkan**. **5 baris per halaman**.
+  · **Dilakukan oleh** (pegawai atau Administrator Sistem, yaitu pengelola aplikasi yang membantu HRD) · **Semua Kategori** · **Bersihkan**. **5 baris per halaman**.
 
 ### 5.16 Rantai dampak
 

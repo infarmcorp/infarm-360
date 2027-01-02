@@ -90,7 +90,7 @@ select * from (values
   ('0075', 'peran manager (user_role)', exists(select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname='user_role' and e.enumlabel='manager')),
   ('0076', 'kolom mcp_access.blocked_at (blokir koneksi Claude)', exists(select 1 from information_schema.columns where table_name='mcp_access' and column_name='blocked_at')),
   ('0077', 'tabel summary_rules (Aturan Penulisan Ringkasan)', to_regclass('public.summary_rules') is not null),
-  ('0078', 'fungsi is_app_admin (Admin Aplikasi)', exists(select 1 from pg_proc where proname='is_app_admin'))
+  ('0078', 'fungsi is_app_admin (Administrator Sistem)', exists(select 1 from pg_proc where proname='is_app_admin'))
 ) as t(migrasi, penanda_skema, applied)
 order by migrasi;
 

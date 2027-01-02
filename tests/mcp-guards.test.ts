@@ -68,7 +68,7 @@ import { MCP_CALLS_PER_MINUTE, MCP_MAX_BODY, withTimeout } from '@/lib/mcp/guard
 import { RAW_HRD_ONLY } from '@/lib/mcp/team-data';
 import { loadPlanProposal } from '@/lib/plan-proposals';
 import { applyPlanProposal, discardPlanProposal } from '@/app/(app)/pengembangan/actions';
-import { setClaudeSwitch } from '@/app/(app)/admin/aplikasi/claude-actions';
+import { setClaudeSwitch } from '@/app/(app)/admin/akses/claude-actions';
 import { ACCESS_AUDIT_ACTIONS } from '@/lib/audit/log';
 import { PAGE_SIZE, pageOf, QUARTER_RULE, withQuarterNote } from '@/lib/mcp/paging';
 import { toolErrorText } from '@/lib/mcp/messages';
@@ -139,7 +139,7 @@ describe('saklar darurat (0071)', () => {
     tables.mcp_settings = [];
     expect((await call('tools/list')).status).toBe(200);
   });
-  it('hanya Admin Aplikasi yang bisa mengubahnya (0078), dan tercatat di Log Akses', async () => {
+  it('hanya Administrator Sistem yang bisa mengubahnya (0078), dan tercatat di Log Akses', async () => {
     as({ ...HRD, role: 'employee', hrd_sections: ['aplikasi'] });
     expect(await setClaudeSwitch(false)).toEqual({ ok: true });
     expect(writes('mcp_settings')).toMatchObject([{ op: 'upsert', payload: { id: 1, enabled: false, updated_by: 'u1' } }]);

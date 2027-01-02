@@ -8,6 +8,15 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Januari 2027
 
+### 2027-01-02 — Pemulihan data dari backup kini lengkap dan diperiksa (di `dev`, belum dirilis)
+- Sebelumnya pemulihan hanya mengembalikan 20 tabel awal. Tabel yang lebih baru (misalnya rencana pengembangan, tim koordinator, riwayat
+  laporan) ikut tersimpan di backup tetapi tidak dipulihkan, dan tidak ada pemberitahuan. Kini semua isi backup dipulihkan, termasuk tabel
+  yang baru dibuat kelak.
+- Backup diperiksa dulu sebelum ada yang ditulis. Berkas hilang atau jumlah data yang tidak cocok membuat pemulihan berhenti. Setelah dimuat,
+  setiap baris dicocokkan lagi; bila ada yang kurang, semuanya dibatalkan dan database kembali seperti semula.
+- Alamat database tujuan ditampilkan sebelum mulai, dengan tanda jelas bila itu production.
+- Tanggal di backup yang dibuat dari laptop tidak lagi mundur satu hari. Backup lama yang telanjur begitu dibetulkan saat dipulihkan.
+
 ### 2027-01-02 — Akun Administrator Sistem terpisah dari HRD Admin (di `dev`, belum dirilis)
 - Pengelola aplikasi kini punya akun sendiri. Sebelumnya ia memakai akun HRD, sehingga Log Aktivitas tidak bisa menunjukkan apakah perubahan
   dibuat HRD atau pengelola aplikasi. Kini tercatat sebagai **Administrator Sistem**, dan Log Aktivitas punya saringan **Dilakukan oleh**.

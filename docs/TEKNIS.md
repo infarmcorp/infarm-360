@@ -903,7 +903,7 @@ npm uninstall --no-save pg
 Hanya membaca DB. Hasil `backups/backup-<tanggal-jam>/`: `_manifest.json` (tanggal + jumlah baris),
 `<tabel>.json` (semua tabel publik — dibaca dari `information_schema` agar tabel baru tak terlewat),
 `auth.users.json` (sandi ter-hash), `auth.identities.json`. Tiap run = salinan **lengkap** yang berdiri
-sendiri. `backups/` di-gitignore. Ukuran ~1–8 MB. ⚠️ **Salin ke luar laptop** (Drive/eksternal, aturan 3-2-1).
+sendiri, dibaca sebagai satu potret, dengan tanggal & waktu persis seperti di database. `backups/` di-gitignore. Ukuran ~1–8 MB. ⚠️ **Salin ke luar laptop** (Drive/eksternal, aturan 3-2-1).
 `pg` sengaja dipasang sementara (bukan dependensi tetap).
 
 ### 8.2 Backup otomatis harian (GitHub Actions)
@@ -935,10 +935,20 @@ npm install --no-save pg
 node scripts/restore.mjs backups/backup-<tanggal-jam> PULIHKAN
 npm uninstall --no-save pg
 ```
-Kata `PULIHKAN` wajib. Satu transaksi (gagal → rollback total). FK/trigger dimatikan via
-`session_replication_role`. `--no-auth` = tanpa akun login. Restore = **upsert** (deteksi PK, jsonb, buang
-kolom generated): baris diubah → dikembalikan · baris dihapus → muncul lagi · baris baru sesudah backup → **tetap ada**.
-Diuji idempoten ke DB nyata (2026-06-25, jumlah baris cocok 100%).
+Kata `PULIHKAN` wajib. Skrip menampilkan project & alamat tujuan (tandai PRODUCTION) sebelum mulai. Satu transaksi
+(gagal → rollback total, kode keluar 1).
+- **Tabel** = semua isi `_manifest.json`, **tanpa daftar tetap** → tabel dari migrasi baru otomatis ikut
+  (`scripts/lib/restore-plan.mjs`, dikunci `tests/restore-plan.test.ts`; jangan menulis daftar tabel di skrip).
+- **Diperiksa sebelum menulis:** berkas hilang/rusak, jumlah baris beda dari manifest, tabel atau kolom berisi data yang tak ada di
+  database tujuan → berhenti. Jadi semua migrasi harus sudah terpasang di tujuan; backup dev tak bisa masuk ke database yang
+  tabelnya lebih sedikit. Kolom yang memang sudah dihapus: `--abaikan-kolom-hilang`.
+- **Dicocokkan sebelum disimpan:** tiap baris backup harus ada di database dengan isi yang sama. Nomor urut otomatis dilanjutkan.
+- FK/trigger dimatikan via `session_replication_role`; bila ditolak → urutan induk → anak dari relasi database dan trigger dimatikan
+  per tabel selama transaksi.
+- `--no-auth` = tanpa akun login. Backup lama dari laptop WIB (tanggal mundur sehari) dibetulkan saat dimuat.
+
+Restore = **upsert** (deteksi PK, jsonb, buang kolom generated): baris diubah → dikembalikan · baris dihapus → muncul lagi · baris baru sesudah backup → **tetap ada**.
+Diuji 2027-01-02 di PostgreSQL 17 lokal dengan semua migrasi: backup → kosong → restore, isi semua tabel sama.
 
 ### 8.5 Pilihan keandalan
 App di Vercel (serverless, tanpa disk permanen) → "simpan ke file lokal" tidak bisa menghimpun data

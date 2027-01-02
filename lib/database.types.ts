@@ -295,6 +295,17 @@ export interface Database {
         Args: { p_plan: string; p_items: { area: string; target: string; actions: string; due_text: string; companion: string; success_indicator: string }[] };
         Returns: undefined;
       };
+      // 0080: simpan utuh (hak tulis tetap dari RLS pemanggil).
+      final_report_merge_content: {
+        Args: {
+          p_employee: string; p_period: string; p_create: boolean; p_final_score: number | null;
+          p_changes: Partial<Record<'aspectSummaries' | 'qualSummaries' | 'pdfNotes', Record<string, { base: string; value: string }>>>;
+        };
+        Returns: { locked: boolean; saved: number; conflicts: Partial<Record<'aspectSummaries' | 'qualSummaries' | 'pdfNotes', Record<string, string>>> };
+      };
+      employee_set_boss: { Args: { p_employee: string; p_boss: string | null; p_leave_coordinator: boolean }; Returns: undefined };
+      coordinator_set_team: { Args: { p_coordinator: string; p_members: string[] }; Returns: number };
+      coordinator_revoke: { Args: { p_coordinator: string }; Returns: undefined };
       // 0048: Aktifkan/Hapus Periode dalam satu transaksi (service_role saja).
       period_activate: {
         Args: { p_period: string };

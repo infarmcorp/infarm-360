@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { colPercents } from '@/lib/table-cols';
 import { UserPlus, Pencil, KeyRound, Power, X, Users, UserCheck, UserCog, AlertTriangle, CalendarCheck, CalendarX } from 'lucide-react';
 import { createEmployee, updateEmployee, setEmployeeActive, resetPassword } from './actions';
+import { callAction } from '@/lib/call-action';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { usePager, StableHeight, Pager } from '@/components/table-controls';
 import { Button } from '@/components/button';
@@ -144,7 +145,7 @@ export function PegawaiClient({ rows, spvs, depts }: { rows: EmpRow[]; spvs: Spv
   function act(fn: () => Promise<{ ok: boolean; msg?: string; error?: string }>, closeForm = false) {
     setToast(null);
     start(async () => {
-      const res = await fn();
+      const res = await callAction(fn);
       setToast(res.ok ? { ok: true, text: res.msg ?? 'Berhasil.' } : { ok: false, text: res.error ?? 'Gagal.' });
       if (res.ok && closeForm) setForm(null);
     });

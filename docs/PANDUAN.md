@@ -882,11 +882,12 @@ Pegawai, banyak pegawai sekaligus.
   yang ada sekarang), isi atau sunting di Excel, lalu unggah. File Ekspor lengkap juga bisa langsung diunggah.
 - Sebelum disimpan, muncul **pratinjau** per baris: ✓ akan diimpor, kosong, dilewati, atau bermasalah beserta
   alasannya.
-- **Aturan menimpa:** untuk tiap pegawai, ringkasan jenis yang ada di file **menggantikan seluruh** ringkasan
-  jenis itu. Aspek/pertanyaan yang **tidak tercantum** di file akan **terhapus**. Sel ringkasan **kosong** tidak
-  menghapus apa pun (isi lama tetap).
+- **Yang diganti hanya isian yang tercantum di file dan isinya berbeda.** Aspek/pertanyaan yang **tidak tercantum** dan sel
+  ringkasan **kosong** tetap seperti semula. Impor tidak pernah menghapus ringkasan; untuk menghapus, kosongkan kotaknya di laporan.
+- Bila sebuah isian diubah orang lain sesudah halaman dibuka, isian itu **tidak ditimpa** dan namanya disebut di hasil impor.
+  Periksa isinya, lalu impor lagi bila perlu.
 - Bila satu baris bermasalah (kode/nama aspek salah ketik, duplikat, lebih dari 2000 karakter), seluruh baris
-  pegawai itu untuk jenis yang sama **tidak diimpor**, supaya ringkasan yang benar tidak ikut terhapus.
+  pegawai itu untuk jenis yang sama **tidak diimpor**, supaya ringkasan seseorang tidak masuk separuh.
 - Tidak diimpor: laporan **Final** (Buka Kembali dulu), baris periode lain, pegawai di luar lingkup akses, dan
   laporan diri sendiri (penerima akses). Skor dan status laporan tidak berubah. Tiap pegawai tercatat di Log
   Aktivitas.
@@ -940,6 +941,9 @@ hanya ada untuk periode aktif.
 - Kedua ringkasan **tersimpan otomatis** (sekitar 5 detik setelah berhenti mengetik dan saat pindah kotak),
   dengan status "belum disimpan / menyimpan… / ✓ tersimpan otomatis". Tidak ada tombol simpan manual. Saat
   Final, ringkasan terkunci.
+- **Dua orang mengisi laporan yang sama:** yang disimpan hanya kotak yang Anda ubah, jadi isian rekan di kotak lain aman. Bila kotak
+  yang **sama** baru diubah orang lain, tulisan Anda belum disimpan tetapi tetap ada di layar. Muncul kotak kuning berisi isi terbaru;
+  pilih **Pakai isi terbaru** atau **Pakai tulisan saya**.
 - **Format ringkasan:** `**teks**` = **tebal** · baris diawali `- ` atau `* ` = poin berindentasi · baris
   berikutnya tanpa tanda = lanjutan poin (mis. judul poin tebal lalu penjelasannya) · baris kosong = paragraf
   baru. Bila ada tanda format, di bawah kotak muncul **Pratinjau**. Laporan di layar dan PDF menampilkan versi

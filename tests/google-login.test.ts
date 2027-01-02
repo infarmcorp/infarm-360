@@ -105,10 +105,9 @@ describe('HRD mengganti email pegawai', () => {
   const rpc = vi.fn();
   const updateUserById = vi.fn(async () => ({ error: null }));
   function setup(email: string, identities: object[]) {
-    vi.mocked(createClient).mockResolvedValue(makeClient({ user: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }, tables: {
+    vi.mocked(createClient).mockResolvedValue(Object.assign(makeClient({ user: { id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' }, tables: {
       employees: [{ data: { role: 'hrd', is_hrd_admin: false, hrd_sections: null } }, { data: { is_hrd_admin: false, dept: 'Sales' } }, { error: null }],
-      spv_team_members: [{ error: null }],
-    } }) as never);
+    } }), { rpc: async () => ({ data: null, error: null }) }) as never);
     vi.mocked(createAdminClient).mockReturnValue({ rpc, auth: { admin: { getUserById: async () => ({ data: { user: { email, identities } } }), updateUserById } } } as never);
   }
   const save = () => updateEmployee({ id: EMP, name: 'Sari', empCode: 'EMP010', dept: 'Sales', role: 'employee', email: 'baru@x.id', spvId: null });

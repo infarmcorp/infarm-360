@@ -10,6 +10,7 @@ import { hasStaleGoogle } from '@/lib/auth/google-login';
 import { logHrdAction } from '@/lib/audit/log';
 import { mappingsToReactivate, pairKey } from '@/lib/employee-activation';
 import { notifyTaskManager } from '@/lib/task-manager-notify';
+import { revokeCoordinator, setBoss, setCoordinatorMembers } from '@/lib/team-write';
 
 /**
  * Kelola Pegawai (HRD): kelola akun + baris employees + keanggotaan tim SPV.
@@ -113,10 +114,14 @@ export async function setCoordinator(employeeId: string, value: boolean): Promis
 
   const { data: target } = await supabase.from('employees').select('name, role').eq('id', employeeId).maybeSingle();
   if (value && target?.role === 'manager') return { ok: false, error: 'Manager tidak dapat dijadikan Koordinator.' };
-  const { error } = await supabase.from('employees').update({ is_coordinator: value }).eq('id', employeeId);
-  if (error) return { ok: false, error: 'Gagal mengubah peran: ' + error.message };
-  // Cabut → bersihkan tim koordinasi agar tak ada baris yatim.
-  if (!value) await supabase.from('coordinator_team_members').delete().eq('coordinator_id', employeeId);
+  if (value) {
+    const { error } = await supabase.from('employees').update({ is_coordinator: true }).eq('id', employeeId);
+    if (error) return { ok: false, error: 'Gagal mengubah peran: ' + error.message };
+  } else {
+    // Cabut → timnya ikut dikosongkan, keduanya atau tidak sama sekali.
+    const failed = await revokeCoordinator(supabase, employeeId);
+    if (failed) return { ok: false, error: 'Peran Koordinator gagal dicabut: ' + failed + '.' };
+  }
 
   await logHrdAction({
     action: value ? 'employee.grant_coordinator' : 'employee.revoke_coordinator', category: 'pegawai',
@@ -173,12 +178,8 @@ export async function setCoordinatorTeam(coordinatorId: string, employeeIds: unk
       return { ok: false, error: `Satu pegawai hanya boleh punya satu koordinator. ${list.join('; ')}. Lepaskan dulu dari sana.` };
     }
   }
-  await supabase.from('coordinator_team_members').delete().eq('coordinator_id', cid);
-  if (clean.length) {
-    const { error } = await supabase.from('coordinator_team_members')
-      .insert(clean.map((employee_id) => ({ coordinator_id: cid, employee_id })));
-    if (error) return { ok: false, error: 'Gagal menyimpan tim: ' + error.message };
-  }
+  const failed = await setCoordinatorMembers(supabase, cid, clean);
+  if (failed) return { ok: false, error: `Gagal menyimpan tim: ${failed}. Susunan tim yang lama tetap berlaku.` };
 
   await logHrdAction({
     action: 'employee.set_coordinator_team', category: 'pegawai',
@@ -483,6 +484,12 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
   }
   const bossErr = await managerBossError(supabase, role, spvId);
   if (bossErr) return { ok: false, error: bossErr };
+  // Menjadikan Manager = melepasnya dari tim koordinator, dan itu wewenang HRD penuh. Ditolak sebelum ada yang disimpan.
+  if (role === 'manager' && !auth.full) {
+    const { data: link, error: linkErr } = await supabase.from('coordinator_team_members').select('coordinator_id').eq('employee_id', id).limit(1);
+    if (linkErr) return { ok: false, error: 'Gagal memeriksa koordinator pegawai. Coba lagi.' };
+    if (link?.length) return { ok: false, error: 'Pegawai ini ada di tim Koordinator. Minta HRD Admin dengan akses penuh melepasnya sebelum menjadikannya Manager.' };
+  }
   const admin = createAdminClient();
 
   const { error: eErr } = await supabase.from('employees')
@@ -504,22 +511,16 @@ export async function updateEmployee(raw: unknown): Promise<Result> {
     googleStuck = !!gErr;
   }
 
-  // Manager tak lagi menjadi binaan koordinator (KPI & persetujuannya pindah ke Direksi).
-  if (role === 'manager') await supabase.from('coordinator_team_members').delete().eq('employee_id', id);
-
-  // Atasan tunggal: bersihkan keanggotaan lama pegawai ini, lalu set yang baru.
-  await supabase.from('spv_team_members').delete().eq('employee_id', id);
-  if (spvId && spvId !== id) {
-    const { error: tErr } = await supabase.from('spv_team_members').insert({ spv_id: spvId, employee_id: id });
-    if (tErr) { revalidate(); return { ok: true, msg: 'Data tersimpan, tetapi gagal menautkan atasan: ' + tErr.message }; }
-  }
+  // Atasan tunggal diganti utuh. Manager tak lagi menjadi binaan koordinator (KPI & persetujuannya pindah ke Direksi).
+  const bossFailed = await setBoss(supabase, id, spvId && spvId !== id ? spvId : null, role === 'manager');
 
   await logHrdAction({
     action: 'employee.update', category: 'pegawai',
     summary: `Mengubah data pegawai ${name} (${empCode.toUpperCase()}, ${role}, ${dept})${isExternal ? ' — Eksternal' : ''}`,
-    targetType: 'employee', targetId: id, targetLabel: name, meta: { emp_code: empCode.toUpperCase(), role, dept, email, is_external: isExternal },
+    targetType: 'employee', targetId: id, targetLabel: name, meta: { emp_code: empCode.toUpperCase(), role, dept, email, is_external: isExternal, ...(bossFailed && { atasan_gagal_disimpan: true }) },
   });
   revalidate();
+  if (bossFailed) return { ok: false, error: `Data pegawai tersimpan, tetapi atasannya gagal diganti (${bossFailed}). Atasan yang lama tetap berlaku; simpan sekali lagi.` };
   if (googleStuck) return { ok: false, error: 'Data tersimpan, tetapi akun Google lama belum terlepas dan masih bisa dipakai masuk. Simpan sekali lagi; bila tetap gagal, hubungi admin aplikasi.' };
   return { ok: true, msg: 'Perubahan disimpan.' };
 }

@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0079](#6-daftar-migrasi-00010079)
+6. [Daftar migrasi 0001–0080](#6-daftar-migrasi-00010080)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -708,7 +708,16 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0079
+### 5.8 Simpan tanpa saling menimpa (0080)
+- **Ringkasan laporan** (`content.aspectSummaries` / `qualSummaries` / `pdfNotes`): satu-satunya penulis = `mergeReportContent` (`lib/report-content.ts`).
+  Klien mengirim **hanya isian yang berubah** sebagai `{ base, value }` (`base` = isi yang terakhir dilihat). Di database baris laporan dikunci, tiap isian
+  dibandingkan: isi tersimpan = `base` → ditulis (kosong = dihapus); sudah lain → tidak ditulis dan dikembalikan di `conflicts`. Dipakai simpan otomatis,
+  Pakai usulan Claude, dan Impor Ringkasan. Keadaan editor = fungsi murni di `lib/summary-merge.ts`. **Jangan** menulis `content` dengan baca-lalu-timpa.
+- **Atasan & tim koordinator**: `lib/team-write.ts`. Kegagalan apa pun = susunan lama utuh dan aksi membalas gagal; penghapusan yang ditolak RLS tanpa galat juga dianggap gagal.
+
+---
+
+## 6. Daftar migrasi 0001–0080
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -790,6 +799,7 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0077 | Tabel `summary_rules` (satu baris `id=1`): Aturan Penulisan Ringkasan untuk Claude sebagai SATU dokumen `rules_doc` (20–30.000 karakter; judul di dalamnya memisahkan aturan umum & per jenis) + `version` & pengubah terakhir. Dibuat **kosong**; isi awal (Prompt Laporan PA v2.0) diunggah HRD. Hanya diubah HRD penuh (`isFullHrd`, menu Administrasi; pemilik 2026-12-31) di Mode Admin (`saveSummaryRules`, tolak bila versi sudah berubah) lewat unggah Word/.md dan unduh Word/.md (`lib/docx-text.ts`, tanpa pustaka Word; huruf tebal ↔ `**…**`); halaman menampilkan pratinjau rapi (`lib/simple-markdown.ts`, data bukan HTML). Service_role saja + `no_oauth_token`. Tanpa tabel → halaman menampilkan "hubungi admin aplikasi" dan `bahan_ringkasan` menolak. **Staging & production sebelum `bahan_ringkasan` dipakai** |
 | 0078 | Administrator Sistem (§3.8): fungsi `is_app_admin()`; `hrd_can`/`is_full_hrd` mengenali penanda `hrd_sections = {aplikasi}` (semua bagian kecuali tulis Laporan); trigger `employees_guard_app_admin` (akunnya tak bisa diubah dari aplikasi) dan `mappings_block_app_admin`. **Jalankan sebelum membuat akunnya** |
 | 0079 | Pengetatan akses penilaian 360°: isi penilaian hanya ditulis penilainya; HRD atas penilaian orang lain hanya Paksa Selesai (§5.1). Tanpa perubahan data, idempoten. **Staging lalu production, boleh sebelum rilis kode** (kode lama tetap jalan). Jangan menjalankan ulang 0036–0047 sesudahnya; bila terlanjur, jalankan 0079 lagi. Pembatalan: `scripts/batal-0079.sql` |
+| 0080 | Simpan utuh: `final_report_merge_content` (ringkasan laporan digabung per isian, §5.8) · `employee_set_boss`, `coordinator_set_team`, `coordinator_revoke` (susunan tim diganti dalam satu transaksi). `security invoker`: hak tulis tetap dari RLS pemanggil. Aditif, tanpa perubahan data. **Staging lalu production, sebelum rilis kode** (kode baru punya cadangan cara lama). Pembatalan: `drop function` keempatnya; kode kembali ke cadangannya |
 | 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging sudah (2026-12-29); production sebelum fiturnya dirilis** |
 
 ---

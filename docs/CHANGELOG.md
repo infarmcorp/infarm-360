@@ -8,6 +8,15 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Januari 2027
 
+### 2027-01-02 — Ringkasan laporan dan susunan tim tidak lagi bisa hilang diam-diam (di `dev`, belum dirilis)
+- Bila dua orang mengisi ringkasan laporan yang sama pada waktu bersamaan, isian mereka kini digabung. Sebelumnya yang menyimpan belakangan
+  menghapus tulisan orang lain. Bila keduanya mengubah kotak yang sama, orang kedua diberi tahu, melihat isi terbarunya, dan memilih mana yang
+  dipakai. Tulisannya sendiri tidak hilang.
+- **Impor Ringkasan dari Excel** hanya mengganti isian yang tercantum di file dan isinya berbeda. Aspek yang tidak tercantum kini tetap ada
+  (sebelumnya terhapus).
+- Mengganti atasan pegawai, menyimpan anggota tim koordinator, dan mencabut peran koordinator kini berhasil semuanya atau batal semuanya.
+  Sebelumnya gangguan di tengah jalan bisa membuat pegawai kehilangan atasan atau tim menjadi kosong, kadang dengan pesan "berhasil".
+
 ### 2027-01-02 — Pengetatan akses penilaian 360° (di `dev`, belum dirilis)
 - Rating, komentar, dan esai hanya bisa diisi atau diubah oleh penilainya sendiri. Aturan ini kini dijaga langsung di database dan berlaku sama
   untuk semua peran, termasuk HRD. HRD tetap bisa membaca seperti sebelumnya.

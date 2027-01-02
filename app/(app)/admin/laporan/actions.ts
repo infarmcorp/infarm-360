@@ -9,7 +9,9 @@ import { logHrdAction, logAuditAsService, type AuditEntry } from '@/lib/audit/lo
 import { finalScoreOf, kpiAvgOf, hasScoreDrift, fmt2 } from '@/lib/scoring';
 import { refreshLatePenalties } from '@/lib/late-server';
 import { finalLockError } from '@/lib/final-lock';
-import { mergeSummaryOverwrite, SUMMARY_MAX_LEN } from '@/lib/import/summaries';
+import { SUMMARY_MAX_LEN } from '@/lib/import/summaries';
+import { mergeReportContent, FINAL_LOCKED, type ContentChanges, type ContentField } from '@/lib/report-content';
+import { cleanSummary, type SummaryChanges, type SummaryConflicts } from '@/lib/summary-merge';
 import { PDF_NOTE_KEYS, PaPdfSettingsSchema } from '@/lib/pa-pdf';
 import { dropProposalKeys } from '@/lib/summary-proposals';
 
@@ -427,74 +429,67 @@ export async function resyncDriftedFinals(): Promise<ResyncResult> {
 }
 
 /**
- * Simpan satu kelompok narasi HRD ke final_reports.content[field] (ringkasan aspek, ringkasan pertanyaan
- * kualitatif, isian PDF Pegawai). Tidak mengubah status/skor — hanya menulis narasi. Membuat baris draf
- * bila belum ada. Terkunci bila laporan sudah 'finalized' (Buka Kembali dulu) — sumber kebenaran yang
- * dilihat pegawai tak berubah diam-diam. Entri kosong dibuang.
+ * Simpan narasi HRD ke final_reports.content[field] (ringkasan aspek, ringkasan pertanyaan kualitatif, isian PDF
+ * Pegawai). Yang dikirim HANYA isian yang berubah beserta isi lama yang terakhir dilihat penulisnya; digabung per isian
+ * di database (lib/report-content.ts, 0080) sehingga dua orang yang mengisi bersamaan tak saling menimpa. Isian yang
+ * sudah diubah orang lain tidak ditulis dan isi terbarunya dikembalikan (`conflicts`). Nilai kosong = hapus isian.
+ * Tidak mengubah status/skor; laporan dibuat sebagai draf bila belum ada. Terkunci bila laporan sudah 'finalized'.
  */
-const SummariesInput = z.record(z.string(), z.string().trim().max(2000));
-type ContentField = 'aspectSummaries' | 'qualSummaries' | 'pdfNotes';
+const SummaryChangesInput = z.record(z.string(), z.object({ base: z.string().max(20000), value: z.string().trim().max(SUMMARY_MAX_LEN) }));
+export type SaveSummaryResult = { ok: true; conflicts?: SummaryConflicts } | { ok: false; error: string };
 async function saveContentRecord(
-  employeeId: string, values: Record<string, string>, field: ContentField,
+  employeeId: string, raw: SummaryChanges, field: ContentField,
   log: { action: string; what: string },
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const summaries: Record<string, string> = {};
-  for (const [k, v] of Object.entries(values)) { if (v.trim()) summaries[k] = v.trim(); }
+): Promise<SaveSummaryResult> {
+  const changes = Object.fromEntries(Object.entries(raw).filter(([, c]) => cleanSummary(c.value) !== cleanSummary(c.base)));
 
   const supabase = await createClient();
   const actor = await resolveReportWriteActor(supabase, employeeId);
   if (!actor.ok) return { ok: false, error: actor.error };
   const db = actor.db;
+  if (!Object.keys(changes).length) return { ok: true };
 
   const { data: ap } = await db.from('periods').select('id, has_360').eq('status', 'active').limit(1).maybeSingle();
   if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
 
-  const { data: existing } = await db.from('final_reports')
-    .select('id, content, status').eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
+  const { data: existing, error: readErr } = await db.from('final_reports')
+    .select('status').eq('employee_id', employeeId).eq('period_id', ap.id).maybeSingle();
+  if (readErr) return { ok: false, error: 'Gagal membaca laporan. Coba lagi.' };
+  if (existing?.status === 'finalized') return { ok: false, error: FINAL_LOCKED };
 
-  if (existing?.status === 'finalized') {
-    return { ok: false, error: 'Laporan sudah final — Buka Kembali (ke Draf) terlebih dahulu untuk mengedit ringkasan.' };
-  }
-
-  if (existing) {
-    const content = { ...(existing.content as Record<string, unknown> ?? {}), [field]: summaries };
-    // .select() agar tahu jumlah baris terupdate — RLS yang menolak diam-diam (0 baris,
-    // tanpa error) tak lagi lolos sebagai "tersimpan".
-    const { data: upd, error } = await db.from('final_reports')
-      .update({ content }).eq('id', existing.id).select('id');
-    if (error) return { ok: false, error: 'Gagal menyimpan: ' + error.message };
-    if (!upd || upd.length === 0) return { ok: false, error: 'Gagal menyimpan ringkasan (akses ditolak / laporan tak ditemukan)' };
-  } else {
+  let create: { finalScore: number | null } | undefined;
+  if (!existing) {
     const cf = await computeFinalSafe(db, ap.id, ap.has_360, employeeId);
     if (!cf.ok) return { ok: false, error: cf.error };
-    const { error } = await db.from('final_reports').insert({
-      employee_id: employeeId, period_id: ap.id, final_score: cf.final, status: 'draft',
-      content: { [field]: summaries },
-    });
-    if (error) return { ok: false, error: 'Gagal menyimpan: ' + error.message };
+    create = { finalScore: cf.final };
   }
+  const res = await mergeReportContent(db, { employeeId, periodId: ap.id }, { [field]: changes }, create);
+  if (!res.ok) return res;
+  const conflicts = res.conflicts[field];
 
-  const { data: emp } = await db.from('employees').select('name').eq('id', employeeId).maybeSingle();
-  await logReportAction(actor, {
-    action: log.action, category: 'laporan',
-    summary: `Menyimpan ${log.what} untuk ${emp?.name ?? employeeId}`,
-    targetType: 'employee', targetId: employeeId, targetLabel: emp?.name ?? null,
-    meta: { via_grant: actor.viaGrant },
-  });
+  if (res.saved > 0) {
+    const { data: emp } = await db.from('employees').select('name').eq('id', employeeId).maybeSingle();
+    await logReportAction(actor, {
+      action: log.action, category: 'laporan',
+      summary: `Menyimpan ${log.what} untuk ${emp?.name ?? employeeId}`,
+      targetType: 'employee', targetId: employeeId, targetLabel: emp?.name ?? null,
+      meta: { via_grant: actor.viaGrant, items: res.saved },
+    });
+  }
   revalidatePath(`/laporan/${employeeId}`);
-  return { ok: true };
+  return conflicts ? { ok: true, conflicts } : { ok: true };
 }
 
 /** Ringkasan HRD per aspek (kalibrasi naratif) → content.aspectSummaries. */
-export async function saveAspectSummaries(employeeId: string, raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
-  const parsed = SummariesInput.safeParse(raw);
+export async function saveAspectSummaries(employeeId: string, raw: unknown): Promise<SaveSummaryResult> {
+  const parsed = SummaryChangesInput.safeParse(raw);
   if (!parsed.success) return { ok: false, error: 'Ringkasan tidak valid' };
   return saveContentRecord(employeeId, parsed.data, 'aspectSummaries', { action: 'report.save_summary', what: 'ringkasan aspek 360°' });
 }
 
 /** Ringkasan HRD per PERTANYAAN KUALITATIF (esai) → content.qualSummaries. */
-export async function saveQualSummaries(employeeId: string, raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
-  const parsed = SummariesInput.safeParse(raw);
+export async function saveQualSummaries(employeeId: string, raw: unknown): Promise<SaveSummaryResult> {
+  const parsed = SummaryChangesInput.safeParse(raw);
   if (!parsed.success) return { ok: false, error: 'Ringkasan tidak valid' };
   return saveContentRecord(employeeId, parsed.data, 'qualSummaries', { action: 'report.save_qual_summary', what: 'ringkasan pertanyaan kualitatif 360°' });
 }
@@ -503,8 +498,8 @@ export async function saveQualSummaries(employeeId: string, raw: unknown): Promi
  * Isian tambahan PDF Pegawai (Kesimpulan, Masukan Lain dari Penilai) → content.pdfNotes.
  * Hanya kunci yang dikenal (PDF_NOTE_KEYS) yang disimpan.
  */
-export async function savePdfNotes(employeeId: string, raw: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
-  const parsed = SummariesInput.safeParse(raw);
+export async function savePdfNotes(employeeId: string, raw: unknown): Promise<SaveSummaryResult> {
+  const parsed = SummaryChangesInput.safeParse(raw);
   if (!parsed.success) return { ok: false, error: 'Isian tidak valid' };
   const known = Object.fromEntries(Object.entries(parsed.data).filter(([k]) => (PDF_NOTE_KEYS as readonly string[]).includes(k)));
   return saveContentRecord(employeeId, known, 'pdfNotes', { action: 'report.save_pdf_notes', what: 'isian PDF Pegawai (kesimpulan / masukan lain)' });
@@ -554,11 +549,12 @@ export async function savePaPdfSettings(rawPeriodId: string, raw: unknown): Prom
  * pemegang grant Review tingkat Meringkas/Finalisasi, berlingkup. Parsing & pratinjau di klien
  * (lib/import/summaries.ts); di sini SEMUA aturan ditegakkan ulang: otorisasi + lingkup per pegawai
  * (resolveReportWriter), kunci laporan Final, kunci item = aspek/pertanyaan periode aktif, panjang.
- * TIMPA per (pegawai × jenis) dgn sel kosong = pertahankan isi lama (mergeSummaryOverwrite).
+ * Hanya isian yang tercantum, berisi, dan berbeda dari isi di pratinjau yang dikirim; isian lain tetap (pemilik 2027-01-02).
+ * Isian yang diubah orang lain sesudah pratinjau dibuka tidak ditimpa dan dilaporkan di `failed`.
  * Hanya menulis teks naratif — status & skor tak tersentuh (baris baru = draf dgn Skor Akhir live,
  * sama seperti saveAspectSummaries).
  */
-const ImportItems = z.record(z.string(), z.string().max(SUMMARY_MAX_LEN).nullable());
+const ImportItems = z.record(z.string(), z.object({ base: z.string().max(20000), value: z.string().trim().min(1).max(SUMMARY_MAX_LEN) }));
 const ImportInput = z.array(z.object({
   employeeId: z.string().uuid(),
   aspect: ImportItems.optional(),
@@ -597,12 +593,12 @@ export async function importSummaries(raw: unknown): Promise<ImportSummariesResu
   // Nama + dept + laporan periode aktif, per potongan id (cegah URL .in() kepanjangan; ≤150 baris/potongan).
   const ids = items.map((i) => i.employeeId);
   const empBy = new Map<string, { name: string; dept: string | null }>();
-  const repBy = new Map<string, { id: string; status: string; content: unknown }>();
+  const repBy = new Map<string, { status: string }>();
   for (let i = 0; i < ids.length; i += 150) {
     const chunk = ids.slice(i, i + 150);
     const [{ data: emps, error: e1 }, { data: reps, error: e2 }] = await Promise.all([
       db.from('employees').select('id, name, dept').in('id', chunk),
-      db.from('final_reports').select('id, employee_id, status, content').eq('period_id', ap.id).in('employee_id', chunk),
+      db.from('final_reports').select('employee_id, status').eq('period_id', ap.id).in('employee_id', chunk),
     ]);
     // Gagal baca status = tolak (kunci Final gagal tertutup).
     if (e1 || e2) return { ok: false, error: 'Gagal membaca data pegawai/laporan' };
@@ -638,26 +634,23 @@ export async function importSummaries(raw: unknown): Promise<ImportSummariesResu
   let saved = 0;
   const one = async (it: (typeof items)[number]) => {
     const name = empBy.get(it.employeeId)!.name;
-    const existing = repBy.get(it.employeeId);
-    const prev = ((existing?.content ?? {}) as Record<string, unknown>);
-    const next: Record<string, unknown> = { ...prev };
-    if (it.aspect) next.aspectSummaries = mergeSummaryOverwrite(prev.aspectSummaries as Record<string, string> | undefined, it.aspect);
-    if (it.qual) next.qualSummaries = mergeSummaryOverwrite(prev.qualSummaries as Record<string, string> | undefined, it.qual);
-    if (it.notes) next.pdfNotes = mergeSummaryOverwrite(prev.pdfNotes as Record<string, string> | undefined, it.notes);
-
-    if (existing) {
-      const { data: upd, error } = await db.from('final_reports').update({ content: next }).eq('id', existing.id).select('id');
-      if (error) { failed.push({ name, reason: error.message }); return; }
-      if (!upd || upd.length === 0) { failed.push({ name, reason: 'akses ditolak / laporan tak ditemukan' }); return; }
-    } else {
+    const changes: ContentChanges = {
+      ...(it.aspect && { aspectSummaries: it.aspect }), ...(it.qual && { qualSummaries: it.qual }), ...(it.notes && { pdfNotes: it.notes }),
+    };
+    let create: { finalScore: number | null } | undefined;
+    if (!repBy.has(it.employeeId)) {
       if (lateErr) { failed.push({ name, reason: lateErr }); return; }
       const cf = await computeFinalSafe(db, ap.id, ap.has_360, it.employeeId, { skipLateRefresh: true });
       if (!cf.ok) { failed.push({ name, reason: cf.error }); return; }
-      const { error } = await db.from('final_reports').insert({
-        employee_id: it.employeeId, period_id: ap.id, final_score: cf.final, status: 'draft', content: next,
-      });
-      if (error) { failed.push({ name, reason: error.message }); return; }
+      create = { finalScore: cf.final };
     }
+    const res = await mergeReportContent(db, { employeeId: it.employeeId, periodId: ap.id }, changes, create);
+    if (!res.ok) { failed.push({ name, reason: res.error }); return; }
+    const clash = Object.values(res.conflicts).flatMap((c) => Object.keys(c ?? {}));
+    if (clash.length) {
+      failed.push({ name, reason: `${clash.map((k) => `"${k}"`).join(', ')} baru diubah orang lain, jadi tidak ditimpa. Periksa isinya, lalu impor lagi bila perlu` });
+    }
+    if (res.saved === 0) return;
     saved += 1;
     const kinds = [it.aspect && 'ringkasan aspek', it.qual && 'ringkasan pertanyaan kualitatif', it.notes && 'isian PDF Pegawai'].filter(Boolean).join(' & ');
     await logReportAction(writer, {

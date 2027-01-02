@@ -14,7 +14,7 @@ import { savePdfNotes, savePaPdfSettings, saveAspectSummaries } from '@/app/(app
 const mockCreate = vi.mocked(createClient);
 const mockCreateAdmin = vi.mocked(createAdminClient);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function use(c: MockClient) { mockCreate.mockResolvedValue(c as any); }
+function use(c: MockClient) { mockCreate.mockResolvedValue(Object.assign(c, { rpc: async () => ({ data: null, error: { code: 'PGRST202' } }) }) as any); }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function useAdmin(c: MockClient) { mockCreateAdmin.mockReturnValue(c as any); }
 
@@ -32,12 +32,13 @@ describe('savePdfNotes — isian PDF Pegawai di final_reports.content.pdfNotes',
       employees: [{ data: HRD }, { data: { name: 'Pegawai 046' } }],
       periods: [{ data: { id: 'p1', has_360: true } }],
       final_reports: [
+        { data: { status: 'draft' } },
         { data: { id: 'fr1', status: 'draft', content: { aspectSummaries: { A: 'x' } } } },
         { data: [{ id: 'fr1' }] },
       ],
     } });
     use(c);
-    const r = await savePdfNotes(EMP, { Kesimpulan: ' Baik ', 'Masukan Lain dari Penilai': '', Asing: 'buang' });
+    const r = await savePdfNotes(EMP, { Kesimpulan: { base: '', value: ' Baik ' }, 'Masukan Lain dari Penilai': { base: '', value: '' }, Asing: { base: '', value: 'buang' } });
     expect(r).toEqual({ ok: true });
     const upd = c.calls.find((x) => x.table === 'final_reports' && x.op === 'update');
     expect(upd?.payload).toEqual({ content: { aspectSummaries: { A: 'x' }, pdfNotes: { Kesimpulan: 'Baik' } } });
@@ -49,7 +50,7 @@ describe('savePdfNotes — isian PDF Pegawai di final_reports.content.pdfNotes',
       periods: [{ data: { id: 'p1', has_360: true } }],
       final_reports: [{ data: { id: 'fr1', status: 'finalized', content: {} } }],
     } }));
-    const r = await savePdfNotes(EMP, { Kesimpulan: 'x' });
+    const r = await savePdfNotes(EMP, { Kesimpulan: { base: '', value: 'x' } });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toMatch(/Buka Kembali/);
   });
@@ -58,10 +59,10 @@ describe('savePdfNotes — isian PDF Pegawai di final_reports.content.pdfNotes',
     const c = makeClient({ user: { id: UID }, tables: {
       employees: [{ data: HRD }, { data: { name: 'X' } }],
       periods: [{ data: { id: 'p1', has_360: true } }],
-      final_reports: [{ data: { id: 'fr1', status: 'draft', content: { pdfNotes: { Kesimpulan: 'k' } } } }, { data: [{ id: 'fr1' }] }],
+      final_reports: [{ data: { status: 'draft' } }, { data: { id: 'fr1', status: 'draft', content: { pdfNotes: { Kesimpulan: 'k' } } } }, { data: [{ id: 'fr1' }] }],
     } });
     use(c);
-    expect(await saveAspectSummaries(EMP, { A: 'ringkas' })).toEqual({ ok: true });
+    expect(await saveAspectSummaries(EMP, { A: { base: '', value: 'ringkas' } })).toEqual({ ok: true });
     const upd = c.calls.find((x) => x.table === 'final_reports' && x.op === 'update');
     expect(upd?.payload).toEqual({ content: { pdfNotes: { Kesimpulan: 'k' }, aspectSummaries: { A: 'ringkas' } } });
   });

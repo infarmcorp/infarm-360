@@ -30,7 +30,7 @@ Hampir semua aksi yang mengubah data hanya bisa dilakukan saat ada **periode akt
 3. Masukkan **Sandi**, lalu klik **Masuk**.
 
 Kolom nama selalu tampil sejak halaman dibuka. Pegawai baru otomatis muncul di daftar. Ada juga cadangan
-**Masuk dengan email manual**. Ikon mata di samping kolom sandi menampilkan atau menyembunyikan ketikan.
+**Masuk dengan email manual**. Bila daftar nama sedang tidak dapat dimuat, halaman langsung menampilkan kolom email. Ikon mata di samping kolom sandi menampilkan atau menyembunyikan ketikan.
 
 | Tombol | Fungsi | Kapan muncul | Konfirmasi |
 |---|---|---|---|

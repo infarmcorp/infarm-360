@@ -58,7 +58,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0078` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0080` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -173,6 +173,11 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   + diri + anak buah SPV yang keluar, apa pun modenya, bukan Manager · Direksi = pegawai tanpa atasan + anak buah SPV yang keluar · Manager = diri + staf tanpa SPV/koordinator · SPV tim+diri · Koordinator tim;
   pegawai berkoordinator hanya oleh koordinatornya, **juga menolak HRD**, gagal baca = ditolak), tulis atomik `kpi_save_with_audit`/`kpi_delete_with_audit`. Audit KPI tak boleh
   diubah/dihapus dari client.
+- **Isi penilaian 360° hanya ditulis penilainya** (0079, pemilik 2027-01-02; TEKNIS.md §5.1): HRD atas penilaian orang lain = baca + Paksa Selesai
+  (atas nama HRD yang login, jangan dipindah ke service_role; ditolak untuk penilaiannya sendiri). **Jangan** tambah pengecualian HRD di RLS/trigger penilaian.
+- **Simpan tanpa saling menimpa** (0080; TEKNIS.md §5.8): `final_reports.content` hanya ditulis lewat `mergeReportContent` (per isian, membawa isi lama yang
+  dilihat); atasan & tim koordinator hanya lewat `lib/team-write.ts`. Impor ringkasan tak pernah menghapus isian (pemilik 2027-01-02).
+- Akun contoh tanpa sandi di kode (`SEED_DEMO_PASSWORD`); nama contoh tak pernah tampil di production (`loadLoginRoster`).
 - Periode terkunci & form tertutup ditolak server (`assessment_writable`, trigger). Kirim ulang hanya sampai
   deadline (`assessment_locked_after_deadline`).
 - **Baca database wajib login + pegawai aktif** (0066): kebijakan RLS baru **jangan** `using (true)` tanpa `to authenticated` —
@@ -378,8 +383,8 @@ bersama (2026-11-03/04). Aturan token & "kartu flat tanpa bayangan / font sistem
   > 1000 baris — PostgREST memotong diam-diam (bug 2026-07-08: 51/52 Skor 360° salah).
 - **Jangan** `npm audit fix --force` (menurunkan Next 16 → 9). `xlsx@0.20.3` dari CDN SheetJS.
 - Rumus menentukan keputusan SDM nyata dan salahnya tak memunculkan error → `npm test` wajib hijau saat kode
-  disentuh (±1477 tes / 89 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
-- `npm run verify:rls` (94 pemeriksaan, fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
+  disentuh (±1539 tes / 94 file). Server Action diuji dengan mock `tests/helpers/mock-supabase.ts`.
+- `npm run verify:rls` (172 pemeriksaan, sesudah 0079; fixture `RLSTEST-*` self-cleaning) manual pra-rilis & tiap ubah RLS.
 - Migrasi baru: idempoten, nomor urut, terapkan ke staging dulu; urutan rilis → TEKNIS.md §1. Kode yang memanggil
   fungsi database baru WAJIB punya cadangan cara lama bila fungsinya belum ada (`rpcMissing`, `lib/supabase/rpc.ts`),
   dan `scripts/check-migrations.sql` diperbarui.

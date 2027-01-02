@@ -71,7 +71,7 @@ describe('login hanya lewat Google', () => {
       ...makeClient({ tables: { employees: [{ data: rows }, { data: rows[0] }] } }),
       auth: { admin: { listUsers: async () => ({ data: { users: rows.map((r) => ({ id: r.id, email: 'x@x.id' })) }, error: null }), getUserById } },
     } as never);
-    expect(await loadLoginRoster()).toEqual([{ id: ID2, name: 'Budi', role: 'hrd', dept: 'HRD-GA' }]);
+    expect(await loadLoginRoster()).toEqual({ users: [{ id: ID2, name: 'Budi', role: 'hrd', dept: 'HRD-GA' }], failed: false });
     expect(await emailForLoginId(ID)).toBeNull();
     expect(getUserById).not.toHaveBeenCalled();
   });

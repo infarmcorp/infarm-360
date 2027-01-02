@@ -21,12 +21,12 @@ const ROLE_LABEL: Record<string, string> = {
 };
 const ROLE_ORDER = ['employee', 'spv', 'manager', 'hrd', 'direksi'];
 
-export function LoginForm({ next, users }: { next: string; users: LoginOption[] }) {
+export function LoginForm({ next, users, listFailed }: { next: string; users: LoginOption[]; listFailed: boolean }) {
   const router = useRouter();
   const [role, setRole] = useState('');
   const [loginId, setLoginId] = useState(''); // id pegawai terpilih dari daftar (email dicari server)
   const [email, setEmail] = useState(''); // input email manual
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(listFailed); // daftar gagal dimuat → langsung login dengan email
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -82,6 +82,12 @@ export function LoginForm({ next, users }: { next: string; users: LoginOption[] 
 
   return (
     <form onSubmit={handleSubmit} className="space-y-3">
+      {listFailed && (
+        <p className="flex items-start gap-1.5 rounded-control bg-warn-tint px-3 py-2 text-xs text-warn-ink font-semibold">
+          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
+          Daftar nama sedang tidak dapat dimuat. Masuk dengan email dan sandi Anda, atau muat ulang halaman ini.
+        </p>
+      )}
       {!manual ? (
         <>
           {/* Peran = penyaring opsional. <select> native → andal di semua HP. */}
@@ -146,13 +152,15 @@ export function LoginForm({ next, users }: { next: string; users: LoginOption[] 
         {loading ? 'Memproses…' : 'Masuk'}
       </button>
 
-      <button
-        type="button"
-        onClick={() => { setManual((v) => !v); setEmail(''); setLoginId(''); setRole(''); setError(null); }}
-        className="w-full text-xs text-ink-soft hover:text-brand hover:underline"
-      >
-        {manual ? '← Pilih dari daftar' : 'Masuk dengan email manual'}
-      </button>
+      {!listFailed && (
+        <button
+          type="button"
+          onClick={() => { setManual((v) => !v); setEmail(''); setLoginId(''); setRole(''); setError(null); }}
+          className="w-full text-xs text-ink-soft hover:text-brand hover:underline"
+        >
+          {manual ? '← Pilih dari daftar' : 'Masuk dengan email manual'}
+        </button>
+      )}
 
       {PW_RESET_ON ? (
         <Link href="/auth/lupa-sandi" className="block text-center text-xs font-semibold text-brand-ink hover:underline">

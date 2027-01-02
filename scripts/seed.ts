@@ -6,12 +6,14 @@
  *          + culture_aspects + indicators + qualitative_questions + weight_schemes.
  * TIDAK mengisi: kpi_scores, mappings, assessments, result_360 (diisi via UI nanti).
  *
- * Idempoten: aman dijalankan ulang (skip yang sudah ada).
+ * Idempoten: aman dijalankan ulang (skip yang sudah ada; sandi akun yang sudah ada TIDAK berubah → ganti-sandi-contoh.ts).
+ * Wajib: SEED_DEMO_PASSWORD di .env.local. Menolak project production.
  */
 import { readFileSync } from 'fs';
 import { createClient } from '@supabase/supabase-js';
 import { INITIAL_USERS, SPV_TEAMS, INSTANT_QUARTERS, Q_QUANT, Q_QUAL, INITIAL_MAPPINGS, INITIAL_KPI_HIST } from './seed-data';
 import { DEMO_USERS } from '../lib/auth/demo-users';
+import { demoPassword, envFrom, refuseProduction } from './lib/demo-accounts';
 
 // Relasi legacy → enum relation_kind DB (jaga semantik kelas penilai: atasan/peer/cross).
 const RELATION_MAP: Record<string, 'Atasan' | 'Peer' | 'Cross' | 'Self' | 'Bawahan'> = {
@@ -20,14 +22,11 @@ const RELATION_MAP: Record<string, 'Atasan' | 'Peer' | 'Cross' | 'Self' | 'Bawah
 };
 
 // --- Muat env dari .env.local ---
-const env: Record<string, string> = {};
-for (const line of readFileSync('.env.local', 'utf8').split('\n')) {
-  const m = line.match(/^\s*([A-Z_]+)\s*=\s*"?([^"\n]*)"?\s*$/);
-  if (m) env[m[1]] = m[2];
-}
-const URL = env.NEXT_PUBLIC_SUPABASE_URL;
+const env = envFrom(readFileSync('.env.local', 'utf8'));
+const URL = refuseProduction(env.NEXT_PUBLIC_SUPABASE_URL);
+const PASSWORD = demoPassword({ SEED_DEMO_PASSWORD: env.SEED_DEMO_PASSWORD ?? process.env.SEED_DEMO_PASSWORD });
 const SERVICE = env.SUPABASE_SERVICE_ROLE_KEY;
-if (!URL || !SERVICE) throw new Error('NEXT_PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY tidak ada di .env.local');
+if (!SERVICE) throw new Error('SUPABASE_SERVICE_ROLE_KEY tidak ada di .env.local');
 
 const sb = createClient(URL, SERVICE, { auth: { autoRefreshToken: false, persistSession: false } });
 
@@ -58,7 +57,7 @@ async function main() {
     let id = existing.get(u.email);
     if (!id) {
       const { data, error } = await sb.auth.admin.createUser({
-        email: u.email, password: u.password, email_confirm: true,
+        email: u.email, password: PASSWORD, email_confirm: true,
         user_metadata: { name: u.name, emp_code: u.emp_code },
       });
       if (error) throw new Error(`createUser ${u.email}: ${error.message}`);

@@ -120,6 +120,7 @@ Semua di Vercel Dashboard (jangan commit). Hanya `NEXT_PUBLIC_*` yang boleh samp
 | `VERCEL_ENV` · `VERCEL_PROJECT_PRODUCTION_URL` | otomatis Vercel | `VERCEL_ENV=production` = satu-satunya kondisi maintenance ditegakkan |
 | `BACKUP_PASSPHRASE` | secret GitHub | kata sandi enkripsi backup harian (§8.2) |
 | `ALLOW_PROD`, `VU`, dll. | skrip uji beban | lihat §7.5 |
+| `SEED_DEMO_PASSWORD` | lokal saja | sandi akun contoh untuk `seed.ts` & `ganti-sandi-contoh.ts` (≥ 12 karakter). Jangan dipasang di Vercel |
 | `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` | server, **Preview saja, khusus branch `fitur/ringkas-ai`** | "Ringkas otomatis" + halaman Pengaturan AI. Fitur ini dipisah dari `dev` (2026-12-30) dan kodenya hanya ada di branch itu; di `dev` kedua kunci tidak dibaca. Yang tetap di `dev`: `lib/ai/summary-prompt.ts` (penyusun bahan & penyamar nama) karena dipakai Koneksi Claude; aturan penulisan untuk Claude ada di database (`summary_rules`, 0077), bukan kode. Jangan set di scope Production |
 | `MCP_ENABLED`, `MCP_CLIENT_IDS` | server | Koneksi Claude (§5.7). Client ID dipisah koma, dari `scripts/mcp-staging.ts daftar` (staging) atau `scripts/mcp-production.ts daftar` (production). Di production nyalakan hanya setelah langkah aktivasi §5.7 |
 | `VIOLATION_REPORTER_SECRET` | server (Preview/staging **dan** Production, nilai berbeda per lingkungan boleh) | kunci rahasia penanda pelapor Laporkan Pelanggaran (§5.4, 0062), ≥ 32 karakter acak (mis. `openssl rand -hex 32`). **Jangan pernah diganti** setelah dipakai — laporan lama hilang dari Laporan Saya pelapornya. Kosong → laporan terkirim tanpa penanda, Laporan Saya "belum aktif" |
@@ -989,7 +990,8 @@ panduan Notion per peran.
 
 | Skrip | Fungsi |
 |---|---|
-| `seed.ts` / `seed-data.ts` | seed idempoten (roster = `lib/auth/demo-users.ts`) |
+| `seed.ts` / `seed-data.ts` | seed idempoten (roster = `lib/auth/demo-users.ts`, tanpa sandi). Wajib `SEED_DEMO_PASSWORD` (≥ 12 karakter); menolak production |
+| `ganti-sandi-contoh.ts` | ganti sandi akun contoh yang sudah ada menjadi `SEED_DEMO_PASSWORD` — staging saja; tanpa `--apply` hanya menampilkan |
 | `apply-migration.mjs` | terapkan satu file migrasi (`SUPABASE_DB_URL`) |
 | `batal-0079.sql` | kembalikan aturan sebelum 0079 (hanya bila 0079 harus dibatalkan) |
 | `check-migrations.sql` | cek semua migrasi yang terpasang di sebuah DB |

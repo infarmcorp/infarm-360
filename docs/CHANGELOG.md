@@ -8,6 +8,12 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Januari 2027
 
+### 2027-01-02 — Sandi akun contoh dikeluarkan dari kode, pesan jelas bila daftar login gagal (di `dev`, belum dirilis)
+- Akun contoh untuk uji coba tidak lagi punya sandi yang tertulis di kode. Sandinya diisi sendiri di komputer yang membuatnya, dan pembuatan akun
+  contoh ditolak bila sandinya kosong, terlalu pendek, atau tujuannya database production.
+- Di website asli, bila daftar nama di halaman login gagal dimuat, yang tampil kini pesan gagal dan kolom email. Sebelumnya yang muncul nama-nama
+  contoh. Masuk dengan email atau Google tetap bisa.
+
 ### 2027-01-02 — Ringkasan laporan dan susunan tim tidak lagi bisa hilang diam-diam (di `dev`, belum dirilis)
 - Bila dua orang mengisi ringkasan laporan yang sama pada waktu bersamaan, isian mereka kini digabung. Sebelumnya yang menyimpan belakangan
   menghapus tulisan orang lain. Bila keduanya mengubah kotak yang sama, orang kedua diberi tahu, melihat isi terbarunya, dan memilih mana yang

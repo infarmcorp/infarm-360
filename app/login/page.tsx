@@ -25,7 +25,7 @@ export default async function LoginPage({
   if (data.user) redirect(next);
 
   // Roster dropdown login ala legacy — TANPA email & sandi (halaman publik; email dicari di server).
-  const users = await loadLoginRoster();
+  const roster = await loadLoginRoster();
   // Menyambungkan Claude menerima login sandi maupun Google (lib/mcp/fresh-login.ts, pemilik 2026-12-29).
   const showGoogle = await googleLoginReady();
 
@@ -42,7 +42,7 @@ export default async function LoginPage({
           <h1 className="text-lg sm:text-[22px] leading-tight font-bold text-ink">Infarm Performance Appraisal</h1>
         </div>
         {showGoogle && <GoogleButton next={next} initialError={typeof sp.google === 'string' ? sp.google : undefined} />}
-        <LoginForm next={next} users={users} />
+        <LoginForm next={next} users={roster.users} listFailed={roster.failed} />
       </div>
     </main>
   );

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { loadOrphans } from '@/lib/orphan-team';
 import { upperApprovers } from '@/lib/team-reach';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { canAdmin, canSection, isFullHrd, isHrdDept, HRD_SECTIONS } from '@/lib/auth/roles';
+import { canAdmin, canSection, isAppAdmin, isFullHrd, isHrdDept, HRD_SECTIONS } from '@/lib/auth/roles';
 import { hasStaleGoogle } from '@/lib/auth/google-login';
 import { logHrdAction } from '@/lib/audit/log';
 import { mappingsToReactivate, pairKey } from '@/lib/employee-activation';
@@ -627,11 +627,15 @@ export async function resetPassword(id: string, newPassword: string): Promise<Re
   // hanya oleh HRD berakses penuh (cegah pengambilalihan akun ber-hak lebih tinggi).
   if (!auth.full && await isPrivileged(supabase, id)) return { ok: false, error: PRIVILEGED_MSG };
 
+  const { data: emp, error: eErr } = await supabase.from('employees').select('name, is_hrd_admin, hrd_sections').eq('id', id).maybeSingle();
+  if (eErr) return { ok: false, error: 'Gagal membaca data pegawai. Coba lagi.' };
+  // Hanya masuk lewat Google: sandi baru = orang lain bisa bertindak atas namanya. (Aksi lain ditolak database, 0078.)
+  if (isAppAdmin(emp)) return { ok: false, error: 'Akun ini tidak dapat diubah dari aplikasi.' };
+
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.updateUserById(id, { password: newPassword });
   if (error) return { ok: false, error: 'Gagal: ' + error.message };
 
-  const { data: emp } = await supabase.from('employees').select('name').eq('id', id).maybeSingle();
   await logHrdAction({
     action: 'employee.reset_password', category: 'pegawai',
     summary: `Mereset sandi pegawai ${emp?.name ?? id}`, // sandi TIDAK dicatat

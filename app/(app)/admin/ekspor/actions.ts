@@ -2,7 +2,7 @@
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { fetchAllPaged, fetchAllByIds } from '@/lib/supabase/paginate';
-import { canSection } from '@/lib/auth/roles';
+import { canSection, withoutAppAdmin } from '@/lib/auth/roles';
 import { finalScoreOf, kpiAvgOf, displayedFinalOf, playerClassOf, playerLabelOf, perfLabelOf } from '@/lib/scoring';
 import { classOf, avg, weightedScore360, effectiveModel, type Groups360, type Model360 } from '@/lib/score360';
 import type { RelationKind, WeightValues } from '@/lib/database.types';
@@ -55,8 +55,8 @@ async function periodMaps(admin: Admin, periodId?: string | null) {
 async function exportEmployeesImpl(): Promise<ExportResult> {
   if (!(await requireHrd())) return { ok: false, error: 'Hanya HRD' };
   const admin = createAdminClient();
-  const { data: emps } = await admin.from('employees').select('id, emp_code, name, dept, role, is_active').order('emp_code');
-  const list = emps ?? [];
+  const { data: emps } = await admin.from('employees').select('id, emp_code, name, dept, role, is_active, hrd_sections').order('emp_code');
+  const list = withoutAppAdmin(emps);
   const nameById = new Map(list.map((e) => [e.id, e.name]));
   const { data: teams } = await admin.from('spv_team_members').select('spv_id, employee_id');
   const spvByEmp = new Map<string, string>();

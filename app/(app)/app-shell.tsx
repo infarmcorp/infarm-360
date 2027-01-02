@@ -4,10 +4,11 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { KPI_AUDIT_HREF } from '@/lib/kpi-links';
+import { isAppAdmin } from '@/lib/auth/roles';
 import {
   Star, FileText, Target, Users, TrendingUp, LayoutDashboard, CalendarRange,
   Network, HelpCircle, Scale, ShieldAlert, ClipboardCheck, Flag, PenLine,
-  Menu, X, LogOut, Building2, Briefcase, Award, Clock, CircleCheckBig, UserCog, ScrollText, Bell, Download, KeyRound, AlertTriangle, ChevronDown, ChevronRight, Check, Sprout,
+  Menu, X, LogOut, Building2, Briefcase, Award, Clock, CircleCheckBig, UserCog, ScrollText, Bell, Download, KeyRound, AlertTriangle, ChevronDown, ChevronRight, Check, Sprout, SlidersHorizontal,
 } from 'lucide-react';
 import { setHrdMode } from './mode-actions';
 import { BrandLogo } from '@/components/brand-logo';
@@ -29,7 +30,8 @@ type AdminItem = Item & { section?: string };
 function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator: boolean, hrdSections: string[] | null, pageGrants: { section: string; scope: string }[] = [], isExternal = false, direksiKpi = false): Section[] {
   // Akses HRD granular (Jalur A, migrasi 0023): hrd_sections NULL/kosong = akses penuh;
   // berisi daftar = hanya bagian tercantum. Item tanpa `section` (mis. Suksesi) selalu tampil.
-  const allowSec = (s?: string) => !s || !hrdSections || hrdSections.length === 0 || hrdSections.includes(s);
+  const appAdmin = isAppAdmin({ is_hrd_admin: canAdmin, hrd_sections: hrdSections }); // 0078: semua menu HRD
+  const allowSec = (s?: string) => appAdmin || !s || !hrdSections || hrdSections.length === 0 || hrdSections.includes(s);
   const filterAdmin = (items: AdminItem[]) => items.filter((it) => allowSec(it.section));
   // Tampilan admin hanya bila punya izin HRD (canAdmin) DAN sedang di mode admin.
   // Mode "posisi-asli" (base) = bukan adminView; HRD-posisi base = perlakuan SPV (legacy).
@@ -132,11 +134,12 @@ function menuFor(role: Role, canAdmin: boolean, hrdMode: HrdMode, isCoordinator:
     const pengaturan = filterAdmin([
       { href: '/admin/pegawai', label: 'Kelola Pegawai', icon: UserCog, section: 'pegawai' },
     ]);
-    const isFullHrd = !hrdSections || hrdSections.length === 0;
+    const isFullHrd = appAdmin || !hrdSections || hrdSections.length === 0;
     if (isFullHrd) pengaturan.push({ href: '/admin/akses', label: 'Manajemen Akses', icon: KeyRound });
     // Aturan untuk Claude menyusun ringkasan: HRD penuh saja (pemilik 2026-12-31), bukan semua pemegang bagian Laporan.
     if (isFullHrd) pengaturan.push({ href: '/admin/aturan-ringkasan', label: 'Aturan Penulisan Ringkasan', icon: PenLine });
     if (pengaturan.length) sections.push({ title: 'Administrasi', items: pengaturan });
+    if (appAdmin) sections.push({ title: 'Admin Aplikasi', items: [{ href: '/admin/aplikasi', label: 'Pengaturan Aplikasi', icon: SlidersHorizontal }] });
   }
 
   if (role === 'direksi') {
@@ -207,6 +210,9 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(initialCollapsed);   // sidebar desktop ditutup
   const [popover, setPopover] = useState<'pages' | 'todos' | null>(null);
   const sections = menuFor(role, canAdmin, hrdMode, isCoordinator, hrdSections, pageGrants, isExternal, direksiKpi);
+
+  const appAdmin = isAppAdmin({ is_hrd_admin: canAdmin, hrd_sections: hrdSections });
+  const canSwitchMode = canAdmin && !appAdmin; // Admin Aplikasi tak punya posisi pegawai
 
   const isActive = (href: string) => {
     const path = href.split('?')[0];
@@ -284,7 +290,7 @@ export function AppShell({
       {/* Toggle dual-mode: tampil bila punya izin HRD (canAdmin). Mode 'base' (token 'spv')
           = bertindak sesuai posisi asli (Pegawai/SPV); 'admin' = mengoperasikan aplikasi. */}
       <div className="border-b border-line">
-      {canAdmin && (
+      {canSwitchMode && (
         <div className="px-3.5 py-3">
           {modeSwitch(false)}
           <p className="text-[10px] text-ink-soft text-center mt-1.5">
@@ -294,7 +300,7 @@ export function AppShell({
       )}
 
       {/* Period indicator + deadline — kartu krem */}
-      <div className={`px-3.5 py-3 ${canAdmin ? 'border-t border-brand/15' : ''}`}>
+      <div className={`px-3.5 py-3 ${canSwitchMode ? 'border-t border-brand/15' : ''}`}>
         <div className="bg-infarm-cream rounded-xl px-3 py-2.5 text-xs">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
@@ -389,7 +395,7 @@ export function AppShell({
       <div className="p-3 border-t border-line">
         <div className="px-1 mb-2">
           <div className="text-xs font-bold text-ink truncate">{name}</div>
-          <div className="text-[10px] text-ink-soft">{dept} · {ROLE_LABEL[role]} · <span className="font-mono">{empCode}</span></div>
+          <div className="text-[10px] text-ink-soft">{appAdmin ? 'Pengelola aplikasi' : `${dept} · ${ROLE_LABEL[role]}`} · <span className="font-mono">{empCode}</span></div>
         </div>
         <Link
           href="/akun"
@@ -517,7 +523,7 @@ export function AppShell({
                   </div>
                 )}
               </div>
-              {canAdmin && modeSwitch(true)}
+              {canSwitchMode && modeSwitch(true)}
             </div>
           )}
         </div>

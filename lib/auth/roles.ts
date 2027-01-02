@@ -43,6 +43,23 @@ export const HRD_SECTION_LABELS: Record<HrdSection, string> = {
 };
 
 /**
+ * ADMIN APLIKASI (0078, pemilik 2027-01-02) — akun developer/pengelola aplikasi, terpisah dari HRD Admin pegawai agar Log
+ * Aktivitas menunjukkan siapa yang mengubah. Penanda = nilai 'aplikasi' di `hrd_sections` (sengaja DI LUAR HRD_SECTIONS:
+ * tak bisa dicentang di Atur Akses, dan database menolak perubahan dari aplikasi).
+ *   - Semua bagian HRD, kecuali Laporan: Review & Finalisasi hanya LIHAT, lewat baris page_grants yang dibuat skripnya.
+ *   - Satu-satunya yang boleh mengubah saklar aplikasi (/admin/aplikasi).
+ *   - Bukan pegawai (`is_external`): tak menilai, tak dinilai, tak tampil di daftar mana pun (`withoutAppAdmin`).
+ */
+export const APP_ADMIN_SECTION = 'aplikasi';
+/** Awalan nama pelaku di Log Aktivitas; dipakai filter Pelaku. Perubahan lewat SQL memakai awalan yang sama. */
+export const APP_ADMIN_NAME = 'Admin Aplikasi';
+const hasAppFlag = (m: { hrd_sections?: string[] | null } | null | undefined) => !!m?.hrd_sections?.includes(APP_ADMIN_SECTION);
+export const isAppAdmin = (m: ActorRow | null | undefined): boolean => canAdmin(m) && hasAppFlag(m);
+/** Buang akun Admin Aplikasi dari daftar pegawai. Barisnya wajib memuat kolom `hrd_sections`. */
+export const withoutAppAdmin = <T extends { hrd_sections: string[] | null }>(rows: T[] | null | undefined): T[] =>
+  (rows ?? []).filter((r) => !hasAppFlag(r));
+
+/**
  * Boleh membuka bagian admin `section`? (akses HRD granular, Jalur A / migrasi 0023).
  *   - Bukan HRD (canAdmin false) → selalu false.
  *   - `hrd_sections` NULL / kosong → AKSES PENUH (semua bagian) — perilaku lama.
@@ -52,6 +69,7 @@ export const HRD_SECTION_LABELS: Record<HrdSection, string> = {
  */
 export function canSection(m: ActorRow | null | undefined, section: HrdSection): boolean {
   if (!canAdmin(m)) return false;
+  if (isAppAdmin(m)) return section !== 'laporan'; // Review & Finalisasi lewat grant Lihat (lihat isAppAdmin)
   const secs = m?.hrd_sections;
   if (!secs || secs.length === 0) return true; // penuh (default)
   return secs.includes(section);
@@ -65,6 +83,7 @@ export function canSection(m: ActorRow | null | undefined, section: HrdSection):
  */
 export function isFullHrd(m: ActorRow | null | undefined): boolean {
   if (!canAdmin(m)) return false;
+  if (isAppAdmin(m)) return true;
   const secs = m?.hrd_sections;
   return !secs || secs.length === 0;
 }

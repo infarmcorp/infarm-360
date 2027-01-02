@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
-import { canSection } from '@/lib/auth/roles';
+import { APP_ADMIN_NAME, canSection } from '@/lib/auth/roles';
 import { AuditClient, type AuditRow } from './audit-client';
 import { CARD, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
@@ -27,9 +27,9 @@ function nextDay(dateStr: string): string {
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; cat?: string; q?: string; period?: string }>;
+  searchParams: Promise<{ page?: string; cat?: string; q?: string; period?: string; by?: string }>;
 }) {
-  const { page: pageParam, cat, q, period } = await searchParams;
+  const { page: pageParam, cat, q, period, by: byParam } = await searchParams;
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
@@ -47,6 +47,8 @@ export default async function AuditPage({
 
   const page = Math.max(0, Number.parseInt(pageParam ?? '0', 10) || 0);
   const category = cat ?? 'all';
+  // Pelaku: HRD (pegawai) atau Admin Aplikasi (0078), dari nama yang tersimpan di log.
+  const by = byParam === 'hrd' || byParam === 'aplikasi' ? byParam : 'all';
   // Sanitasi kata kunci: buang karakter khusus grammar PostgREST (.or) agar aman disisipkan.
   const needle = (q ?? '').trim().replace(/[,()*:%\\]/g, ' ').trim();
 
@@ -62,6 +64,8 @@ export default async function AuditPage({
     .from('hrd_audit_log')
     .select('id, actor_name, action, category, summary, target_label, created_at', { count: 'exact' });
   if (category !== 'all') query = query.eq('category', category);
+  if (by === 'aplikasi') query = query.ilike('actor_name', `${APP_ADMIN_NAME}%`);
+  if (by === 'hrd') query = query.or(`actor_name.is.null,actor_name.not.ilike."${APP_ADMIN_NAME}*"`);
   if (selPeriod?.start_date && selPeriod?.end_date) {
     query = query.gte('created_at', selPeriod.start_date).lt('created_at', nextDay(selPeriod.end_date));
   }
@@ -95,6 +99,7 @@ export default async function AuditPage({
         pageSize={PAGE_SIZE}
         total={count ?? 0}
         cat={category}
+        by={by}
         q={q ?? ''}
         period={periodParam}
         periods={(periods ?? []).map((p) => ({ id: p.id, label: p.label }))}

@@ -1,5 +1,6 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { DEMO_USERS } from '@/lib/auth/demo-users';
+import { withoutAppAdmin } from '@/lib/auth/roles';
 
 /**
  * Satu opsi dropdown "Pilih dari daftar" di halaman login. SENGAJA tanpa email: halaman login
@@ -23,7 +24,7 @@ export async function loadLoginRoster(): Promise<LoginOption[]> {
   try {
     const admin = createAdminClient();
     const { data: emps, error } = await admin
-      .from('employees').select('id, name, role, dept').eq('is_active', true);
+      .from('employees').select('id, name, role, dept, hrd_sections').eq('is_active', true);
     if (error || !emps?.length) throw error ?? new Error('kosong');
 
     // Hanya pegawai yang punya akun auth ber-email (sama seperti sebelumnya) — email TIDAK disimpan.
@@ -36,7 +37,8 @@ export async function loadLoginRoster(): Promise<LoginOption[]> {
       if (data.users.length < 200) break;
       page++;
     }
-    const roster = emps
+    // Admin Aplikasi (0078) hanya masuk lewat Google → tak pernah ada di daftar halaman publik ini.
+    const roster = withoutAppAdmin(emps)
       .filter((e) => hasEmail.has(e.id))
       .map((e) => ({ id: e.id, name: e.name, role: e.role, dept: e.dept }));
     if (roster.length) return roster;
@@ -53,8 +55,8 @@ export async function emailForLoginId(id: string): Promise<string | null> {
   if (!UUID_RE.test(id)) return DEMO_USERS.find((u) => u.emp_code === id)?.email ?? null;
   try {
     const admin = createAdminClient();
-    const { data: emp } = await admin.from('employees').select('id').eq('id', id).eq('is_active', true).maybeSingle();
-    if (!emp) return null;
+    const { data: emp } = await admin.from('employees').select('id, hrd_sections').eq('id', id).eq('is_active', true).maybeSingle();
+    if (!emp || !withoutAppAdmin([emp]).length) return null;
     const { data, error } = await admin.auth.admin.getUserById(id);
     if (error) return null;
     return data.user?.email ?? null;

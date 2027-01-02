@@ -51,9 +51,9 @@ const fmt = (iso: string) => formatDateTimeWib(iso);
  * mengambil data baru. Tak ada penyaringan sisi-klien atas 500 baris seperti sebelumnya.
  */
 export function AuditClient({
-  rows, page, pageSize, total, cat, q, period, periods,
+  rows, page, pageSize, total, cat, by, q, period, periods,
 }: {
-  rows: AuditRow[]; page: number; pageSize: number; total: number; cat: string; q: string;
+  rows: AuditRow[]; page: number; pageSize: number; total: number; cat: string; by: string; q: string;
   period: string; periods: { id: string; label: string }[];
 }) {
   const router = useRouter();
@@ -65,13 +65,15 @@ export function AuditClient({
   const from = total === 0 ? 0 : page * pageSize + 1;
   const to = Math.min(total, page * pageSize + rows.length);
 
-  const go = (next: { page?: number; cat?: string; q?: string; period?: string }) => {
+  const go = (next: { page?: number; cat?: string; by?: string; q?: string; period?: string }) => {
     const p = new URLSearchParams();
     const nc = next.cat ?? cat;
+    const nby = next.by ?? by;
     const nq = next.q ?? term;
     const nper = next.period ?? period;
     const np = next.page ?? 0;
     if (nc && nc !== 'all') p.set('cat', nc);
+    if (nby !== 'all') p.set('by', nby);
     if (nper && nper !== 'all') p.set('period', nper);
     if (nq.trim()) p.set('q', nq.trim());
     if (np > 0) p.set('page', String(np));
@@ -79,7 +81,7 @@ export function AuditClient({
     router.push(qs ? `/admin/audit?${qs}` : '/admin/audit');
   };
 
-  const active = cat !== 'all' || period !== 'all' || q.trim() !== '';
+  const active = cat !== 'all' || by !== 'all' || period !== 'all' || q.trim() !== '';
 
   return (
     <div className={`${CARD} flex flex-col`}>
@@ -121,6 +123,15 @@ export function AuditClient({
           </select>
         </div>
         <div>
+          <label className={FIELD_LABEL} htmlFor="audit-by">Pelaku</label>
+          <select id="audit-by" value={by} onChange={(e) => go({ by: e.target.value, page: 0 })}
+            className={`${FIELD} font-semibold`}>
+            <option value="all">Semua Pelaku</option>
+            <option value="hrd">Pegawai (HRD dan atasan)</option>
+            <option value="aplikasi">Admin Aplikasi</option>
+          </select>
+        </div>
+        <div>
           <label className={FIELD_LABEL} htmlFor="audit-cat">Kategori</label>
           <select id="audit-cat" value={cat} onChange={(e) => go({ cat: e.target.value, page: 0 })}
             className={`${FIELD} font-semibold`}>
@@ -129,7 +140,7 @@ export function AuditClient({
           </select>
         </div>
         {active && (
-          <button type="button" onClick={() => { setTerm(''); go({ cat: 'all', q: '', period: 'all', page: 0 }); }}
+          <button type="button" onClick={() => { setTerm(''); go({ cat: 'all', by: 'all', q: '', period: 'all', page: 0 }); }}
             className="text-[13px] font-semibold min-h-9 px-4 rounded-xl bg-neutral-tint text-ink-soft hover:text-ink">Bersihkan</button>
         )}
       </div>

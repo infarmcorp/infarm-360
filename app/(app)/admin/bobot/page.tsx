@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { Scale, UserCog, Calculator, ArrowRight, type LucideIcon } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
-import { canSection } from '@/lib/auth/roles';
+import { canSection, withoutAppAdmin } from '@/lib/auth/roles';
 import type { WeightValues, RelationKind } from '@/lib/database.types';
 import { weightedScore360, round2, effectiveModel, type Groups360 } from '@/lib/score360';
 import { WeightForm } from './weight-form';
@@ -74,15 +74,15 @@ export default async function BobotPage() {
       supabase.from('assessments').select('id, assessor_id, target_id').eq('period_id', ap.id).eq('status', 'submitted').order('id').range(from, to)),
     fetchAllPaged<{ assessor_id: string; target_id: string; relation: RelationKind }>((from, to) =>
       supabase.from('mappings').select('assessor_id, target_id, relation').eq('period_id', ap.id).order('assessor_id').order('target_id').range(from, to)),
-    fetchAllPaged<{ id: string; name: string; dept: string | null; role: string }>((from, to) =>
-      supabase.from('employees').select('id, name, dept, role').order('id').range(from, to)),
+    fetchAllPaged<{ id: string; name: string; dept: string | null; role: string; hrd_sections: string[] | null }>((from, to) =>
+      supabase.from('employees').select('id, name, dept, role, hrd_sections').order('id').range(from, to)),
     supabase.from('employee_weight_overrides').select('employee_id, model, weights').eq('period_id', ap.id),
   ]);
   // Pencarian nama mencakup SEMUA pegawai (termasuk Direksi) agar tak ada baris "—" di tabel.
   const empById = new Map(empAll.map((e) => [e.id, e]));
 
   // Dropdown "Bobot Khusus per Pegawai" — pegawai non-Direksi (cakupan penilaian normal).
-  const empList = empAll.filter((e) => e.role !== 'direksi').map((e) => ({ id: e.id, name: e.name, dept: e.dept ?? '—' }));
+  const empList = withoutAppAdmin(empAll).filter((e) => e.role !== 'direksi').map((e) => ({ id: e.id, name: e.name, dept: e.dept ?? '—' }));
   const overrides: Override[] = (ovrRes.data ?? [])
     .map((o) => ({
       employeeId: o.employee_id,

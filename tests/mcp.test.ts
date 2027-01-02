@@ -55,7 +55,7 @@ import { FRESH_LOGIN_SEC, isFreshLogin } from '@/lib/mcp/fresh-login';
 import { isClaudeCallback, mcpEnabled } from '@/lib/mcp/config';
 import { draftQuestions, pickQuarter } from '@/lib/mcp/data';
 import { dueIsPast } from '@/lib/mcp/due';
-import { setClaudeBlock } from '@/app/(app)/admin/akses/claude-actions';
+import { setClaudeBlock } from '@/app/(app)/admin/aplikasi/claude-actions';
 import { disconnectClaude, setClaudeWrite } from '@/app/(app)/akun/claude-actions';
 
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
@@ -162,7 +162,7 @@ describe('/api/mcp — siapa yang boleh masuk', () => {
     access = { data: { employee_id: 'u1', blocked_at: '2026-12-29T00:00:00Z' }, error: null };
     const blocked = await call('tools/list');
     expect(blocked.status).toBe(403);
-    expect(await blocked.text()).toContain('dimatikan HRD');
+    expect(await blocked.text()).toContain('dimatikan');
     access = { data: null, error: { message: 'relation does not exist' } };
     expect((await call('tools/list')).status).toBe(503);
   });
@@ -318,7 +318,9 @@ describe('alat', () => {
 describe('pemberian & pemutusan akses', () => {
   const ID = '11111111-1111-4111-8111-111111111111';
   const writes = () => queries.filter((q) => q.op !== 'select');
-  it('HRD penuh memblokir & membuka blokir, tercatat di log', async () => {
+  const APP = { role: 'employee', is_hrd_admin: true, hrd_sections: ['aplikasi'] };
+  it('Admin Aplikasi memblokir & membuka blokir (0078), tercatat di log', async () => {
+    me = APP;
     expect(await setClaudeBlock({ employeeIds: [ID], block: true })).toEqual({ ok: true, count: 1 });
     expect(await setClaudeBlock({ employeeIds: [ID], block: false })).toEqual({ ok: true, count: 1 });
     expect(writes()).toMatchObject([
@@ -328,12 +330,12 @@ describe('pemberian & pemutusan akses', () => {
     expect((writes()[0].payload as { blocked_at: string }[])[0].blocked_at).toBeTruthy();
     expect(logHrdAction.mock.calls.map((c) => c[0].action)).toEqual(['access.block_claude', 'access.unblock_claude']);
   });
-  it('ditolak: bukan HRD, HRD terbatas, tanpa sesi, target eksternal, diri sendiri, input rusak, atau fitur mati', async () => {
-    for (const m of [{ role: 'employee' }, { role: 'spv' }, { role: 'direksi' }, { role: 'hrd', is_hrd_admin: true, hrd_sections: ['laporan'] }, null]) {
+  it('ditolak: bukan HRD, HRD penuh & terbatas, tanpa sesi, target eksternal, diri sendiri, input rusak, atau fitur mati', async () => {
+    for (const m of [{ role: 'employee' }, { role: 'spv' }, { role: 'direksi' }, { role: 'hrd', is_hrd_admin: true, hrd_sections: null }, { role: 'hrd', is_hrd_admin: true, hrd_sections: ['laporan'] }, null]) {
       me = m;
       expect((await setClaudeBlock({ employeeIds: [ID], block: true })).ok, JSON.stringify(m)).toBe(false);
     }
-    me = { role: 'hrd', is_hrd_admin: true, hrd_sections: null };
+    me = APP;
     employee = { data: { ...EMP, is_external: true }, error: null };
     expect((await setClaudeBlock({ employeeIds: [ID], block: true })).ok).toBe(false);
     employee = { data: { ...EMP, id: 'u1' }, error: null };
@@ -348,6 +350,7 @@ describe('pemberian & pemutusan akses', () => {
     expect(writes()).toEqual([]);
   });
   it('blokir banyak: eksternal dilewati, tercatat satu log', async () => {
+    me = APP;
     const ids = ['1', '2', '3'].map((n) => ID.slice(0, -1) + n);
     employee = { data: ids.map((id, i) => ({ ...EMP, id, name: `P${i}`, is_external: i === 2 })), error: null };
     expect(await setClaudeBlock({ employeeIds: ids, block: true })).toEqual({ ok: true, count: 2 });

@@ -5,6 +5,7 @@ import { createAdminClient, createClient } from '@/lib/supabase/server';
 import { CARD, CardTitle, Note, PageTitle } from '@/components/infarm-ui';
 import { INFARM_PAGE } from '@/app/infarm-fonts';
 import { GUIDE_VIDEO } from '@/lib/panduan';
+import { isAppAdmin } from '@/lib/auth/roles';
 import { mcpClientIds, mcpEnabled, MCP_PATH } from '@/lib/mcp/config';
 import { mcpEligibility, type McpActor } from '@/lib/mcp/access';
 import { claudeReach } from '@/components/claude-permissions';
@@ -22,7 +23,7 @@ export default async function AkunPage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/login');
   const { data: me } = await supabase.from('employees')
-    .select('name, dept, role, emp_code').eq('id', user.id).maybeSingle();
+    .select('name, dept, role, emp_code, is_hrd_admin, hrd_sections').eq('id', user.id).maybeSingle();
 
   const access = mcpEnabled() ? await mcpEligibility(user.id) : null;
   const claude = access?.ok ? await claudeConnection(supabase, access.actor) : null;
@@ -68,14 +69,14 @@ export default async function AkunPage() {
         </div>
 
         {/* Kolom kanan — ganti sandi */}
-        <Section title="Ganti Sandi" icon={KeyRound}>
+        {!isAppAdmin(me) && <Section title="Ganti Sandi" icon={KeyRound}>
           <div className="mb-4">
             <Note tone="warn">
               Masih memakai <strong>sandi awal bersama</strong>? Segera ganti dengan sandi pribadi demi menjaga integritas penilaian 360°.
             </Note>
           </div>
           <AkunForm />
-        </Section>
+        </Section>}
       </div>
     </main>
   );

@@ -65,6 +65,8 @@ const FIX: Record<string, Fixture> = {
   DIR: { code: 'RLSTEST-DIR', email: 'rlstest.dir@infarm.test', name: 'RLS Test Dir', role: 'direksi' },
   // HRD TERBATAS: izin HRD Admin tapi hanya bagian Ekspor (hrd_sections) — uji 0045.
   HRL: { code: 'RLSTEST-HRL', email: 'rlstest.hrl@infarm.test', name: 'RLS Test HRD Terbatas', role: 'employee' },
+  // ADMIN APLIKASI (0078): izin HRD + penanda 'aplikasi'.
+  APP: { code: 'RLSTEST-APP', email: 'rlstest.app@infarm.test', name: 'RLS Test Admin Aplikasi', role: 'employee' },
 };
 const ALL_EMAILS = Object.values(FIX).map((f) => f.email);
 const id: Record<string, string> = {}; // key (SPV/EMP/...) → auth user id
@@ -131,6 +133,8 @@ async function setup() {
   { const { error } = await admin.from('employees').insert(empRows); if (error) throw new Error('employees: ' + error.message); }
   { const { error } = await admin.from('employees').update({ is_hrd_admin: true, hrd_sections: ['ekspor'] }).eq('id', id.HRL);
     if (error) throw new Error('employees (HRL): ' + error.message); }
+  { const { error } = await admin.from('employees').update({ is_hrd_admin: true, is_external: true, hrd_sections: ['aplikasi'] }).eq('id', id.APP);
+    if (error) throw new Error('employees (APP): ' + error.message); }
   // Tim: SPV→EMP, SP2→OTH.
   { const { error } = await admin.from('spv_team_members').insert([
       { spv_id: id.SPV, employee_id: id.EMP },
@@ -560,6 +564,27 @@ async function main() {
       check('Akun HRD dinonaktifkan BACA penilaian DITOLAK [0066]', (await asmtVisible(x)) === 0);
       await admin.from('employees').update({ is_active: true }).eq('id', id.HRD);
       await x.auth.signOut();
+    }
+
+    console.log('\n== ADMIN APLIKASI (0078) ==');
+    {
+      const app = await loginAs(FIX.APP.email);
+      const can = async (sec: string) => (await app.rpc('hrd_can', { sec })).data;
+      check('Admin Aplikasi TULIS bagian Pemetaan & Pertanyaan DIIZINKAN [0078]', (await can('pemetaan')) === true && (await can('pertanyaan')) === true);
+      check('Admin Aplikasi TULIS bagian Laporan DITOLAK [0078]', (await can('laporan')) === false);
+      check('Admin Aplikasi setara HRD penuh [0078]', (await app.rpc('is_full_hrd')).data === true);
+      const change = async (c: typeof app, who: string, patch: Record<string, unknown>) => {
+        const { data, error } = await c.from('employees').update(patch).eq('id', who).select('id');
+        return !!error || (data?.length ?? 0) === 0;
+      };
+      const hrd = await loginAs(FIX.HRD.email);
+      check('HRD MENGUBAH akun Admin Aplikasi DITOLAK [0078]', await change(hrd, id.APP, { name: 'Diubah' }));
+      check('HRD MENONAKTIFKAN akun Admin Aplikasi DITOLAK [0078]', await change(hrd, id.APP, { is_active: false }));
+      check('HRD MEMBERI penanda Admin Aplikasi DITOLAK [0078]', await change(hrd, id.EMP, { is_hrd_admin: true, hrd_sections: ['aplikasi'] }));
+      check('Admin Aplikasi MENGUBAH akunnya sendiri DITOLAK [0078]', await change(app, id.APP, { hrd_sections: null }));
+      const { error: mErr } = await admin.from('mappings').insert({ period_id: aid.periodId, assessor_id: id.APP, target_id: id.EMP, relation: 'Cross' });
+      check('Admin Aplikasi masuk pemetaan 360° DITOLAK database [0078]', !!mErr);
+      await app.auth.signOut(); await hrd.auth.signOut();
     }
 
     console.log(`\n== HASIL: ${pass} lolos, ${fail} gagal ==`);

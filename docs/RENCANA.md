@@ -47,6 +47,12 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑⬜ **Akun Admin Aplikasi** (2027-01-02, di `dev`, belum dirilis). Langkah di [TEKNIS.md](TEKNIS.md) §3.8:
+  - 🔑 jalankan perubahan database **0078** di staging, buat akunnya, lalu coba;
+  - 🔑 nyalakan verifikasi 2 langkah di Gmail-nya, dan beri tahu HRD serta Direksi bahwa akun ini ada;
+  - 🔑 saat rilis: Google sudah aktif di production, jalankan 0078, buat akunnya, baru kodenya dirilis;
+  - 🔑 sesudahnya HRD mengganti sandi akun HRD yang dulu dipakai bersama;
+  - ⬜ saat rilis: perbarui panduan HRD di Notion (saringan Pelaku di Log Aktivitas) dan Daily Report.
 - 🔑🔄 **Aturan Penulisan Ringkasan** (dirilis 2026-12-31): tabelnya sudah ada di staging dan production, dan HRD sudah mengunggah aturan
   versi 1. Claude wajib memakai aturan terbaru, menunggu semua penilaian wajib pegawai masuk, dan bertanya dulu bila penilaian opsional
   belum masuk. Sisa: 🔑 putuskan dua tambahan aturan yang diusulkan Claude (penilai hanya satu orang; Kesimpulan boleh menyebut KPI).

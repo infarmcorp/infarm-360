@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/server';
 import { DEMO_USERS } from '@/lib/auth/demo-users';
 import { withoutAppAdmin } from '@/lib/auth/roles';
+import { mcpIsProduction as isProduction } from '@/lib/mcp/config';
 
 /**
  * Satu opsi dropdown "Pilih dari daftar" di halaman login. SENGAJA tanpa email: halaman login
@@ -11,16 +12,19 @@ export type LoginOption = { id: string; name: string; role: string; dept: string
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Roster demo (dev tanpa service key): id = emp_code, tetap tanpa email. */
+/** `failed` = daftar tak bisa dimuat (kosong); halaman login menawarkan login email. */
+export type LoginRoster = { users: LoginOption[]; failed: boolean };
+
+/** Roster demo (pengembangan tanpa service key, TAK PERNAH di production): id = emp_code, tetap tanpa email. */
 function demoRoster(): LoginOption[] {
   return DEMO_USERS.map((u) => ({ id: u.emp_code, name: u.name, role: u.role, dept: u.dept }));
 }
 
 /**
  * Roster login dari DB (employees aktif yang punya akun auth ber-email), agar pegawai yang ditambah
- * lewat "Kelola Pegawai" otomatis muncul. Fallback ke DEMO_USERS bila service key tak tersedia.
+ * lewat "Kelola Pegawai" otomatis muncul. Gagal memuat → production: daftar kosong + `failed`; selain itu DEMO_USERS.
  */
-export async function loadLoginRoster(): Promise<LoginOption[]> {
+export async function loadLoginRoster(): Promise<LoginRoster> {
   try {
     const admin = createAdminClient();
     const { data: emps, error } = await admin
@@ -32,7 +36,7 @@ export async function loadLoginRoster(): Promise<LoginOption[]> {
     let page = 1;
     for (;;) {
       const { data, error: lErr } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-      if (lErr) break;
+      if (lErr) throw lErr; // daftar terpotong membuat sebagian orang mengira akunnya hilang
       data.users.forEach((u) => { if (u.email) hasEmail.add(u.id); });
       if (data.users.length < 200) break;
       page++;
@@ -41,18 +45,18 @@ export async function loadLoginRoster(): Promise<LoginOption[]> {
     const roster = withoutAppAdmin(emps)
       .filter((e) => hasEmail.has(e.id))
       .map((e) => ({ id: e.id, name: e.name, role: e.role, dept: e.dept }));
-    if (roster.length) return roster;
-  } catch { /* fallback di bawah */ }
-  return demoRoster();
+    if (roster.length) return { users: roster, failed: false };
+  } catch { /* gagal memuat: ditangani di bawah */ }
+  return isProduction() ? { users: [], failed: true } : { users: demoRoster(), failed: false };
 }
 
 /**
  * Email login untuk `id` dari dropdown — hanya pegawai AKTIF (nonaktif → null, akunnya juga di-ban
- * di Auth). id non-UUID = roster demo (emp_code). null = tak dikenal; pemanggil wajib membalas
+ * di Auth). id non-UUID = roster demo (emp_code; ditolak di production). null = tak dikenal; pemanggil wajib membalas
  * pesan gagal yang sama dengan sandi salah.
  */
 export async function emailForLoginId(id: string): Promise<string | null> {
-  if (!UUID_RE.test(id)) return DEMO_USERS.find((u) => u.emp_code === id)?.email ?? null;
+  if (!UUID_RE.test(id)) return isProduction() ? null : DEMO_USERS.find((u) => u.emp_code === id)?.email ?? null;
   try {
     const admin = createAdminClient();
     const { data: emp } = await admin.from('employees').select('id, hrd_sections').eq('id', id).eq('is_active', true).maybeSingle();

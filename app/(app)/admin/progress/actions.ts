@@ -15,7 +15,8 @@ import { notifyTaskManager } from '@/lib/task-manager-notify';
 /**
  * Progress 360 (HRD): pantau kelengkapan pengisian + intervensi.
  *  - forceComplete: tandai penilaian (assessor→target) sebagai 'submitted' walau kosong
- *    (RLS asmt_hrd mengizinkan HRD tulis assessment mana pun). Menghentikan flag pending.
+ *    (satu-satunya perubahan HRD atas penilaian orang lain yang diizinkan database, 0079). Isinya tak disentuh.
+ *    Ditulis atas nama HRD yang login — penanda forced_by_hrd dikenali dari sana, jangan pindah ke service_role.
  *  - sendReminder/massReminder: email via Resend (DORMAN — aktif bila RESEND_API_KEY diset).
  */
 type Result = { ok: true; msg?: string } | { ok: false; error: string };
@@ -82,6 +83,10 @@ export async function forceComplete(assessorId: string, targetId: string): Promi
   const supabase = await createClient();
   const auth = await requireHrd(supabase);
   if (!auth.ok) return { ok: false, error: auth.error };
+  // HRD sebagai penilai mengikuti aturan yang sama seperti pegawai lain (pemilik 2027-01-02).
+  if (assessorId === auth.userId) {
+    return { ok: false, error: 'Penilaian Anda sendiri tidak dapat dipaksa selesai. Isi dan kirim lewat menu Penilaian.' };
+  }
 
   const { data: ap } = await supabase.from('periods').select('id').eq('status', 'active').limit(1).maybeSingle();
   if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
@@ -96,6 +101,13 @@ export async function forceComplete(assessorId: string, targetId: string): Promi
   // bila laporan target sudah Final (Buka Kembali dulu). Gagal membaca status → ditolak.
   const lock = await finalLockError(createAdminClient(), ap.id, [targetId]);
   if (lock) return { ok: false, error: lock };
+
+  // Daftar di layar bisa sudah usang: penilai baru saja mengirim, atau HRD lain membatalkan penilaiannya.
+  const { data: existing, error: readErr } = await supabase.from('assessments').select('status')
+    .eq('period_id', ap.id).eq('assessor_id', assessorId).eq('target_id', targetId).maybeSingle();
+  if (readErr) return { ok: false, error: 'Status penilaian tidak dapat dibaca. Muat ulang halaman, lalu coba lagi.' };
+  if (existing?.status === 'submitted') return { ok: false, error: 'Penilaian ini sudah terkirim. Muat ulang halaman.' };
+  if (existing?.status === 'invalidated') return { ok: false, error: 'Penilaian ini sudah dibatalkan, jadi tidak perlu dipaksa selesai.' };
 
   const { error } = await supabase.from('assessments').upsert(
     { period_id: ap.id, assessor_id: assessorId, target_id: targetId, status: 'submitted', submitted_at: new Date().toISOString() },

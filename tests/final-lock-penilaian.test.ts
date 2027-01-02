@@ -144,9 +144,39 @@ function progressClient(withUpsert: boolean): MockClient {
     employees: [{ data: HRD }],
     periods: [{ data: { id: 'p1' } }],
     mappings: [{ data: { id: 'm1' } }],
-    assessments: withUpsert ? [{ error: null }] : [],
+    assessments: withUpsert ? [{ data: null }, { error: null }] : [],
   } });
 }
+
+describe('forceComplete — hanya untuk penilaian orang lain yang belum terkirim (0079)', () => {
+  it('penilaian HRD sendiri → ditolak tanpa membaca atau menulis penilaian', async () => {
+    const c = use(progressClient(true));
+    useAdmin(makeClient({}));
+    const r = await forceComplete(UID, TARGET);
+    expect(r).toEqual({ ok: false, error: expect.stringContaining('menu Penilaian') });
+    expect(writes(c)).toHaveLength(0);
+  });
+
+  it.each([['submitted', 'sudah terkirim'], ['invalidated', 'sudah dibatalkan']])('status %s → pesan jelas, tak ada penulisan', async (status, msg) => {
+    const c = use(makeClient({ user: { id: UID }, tables: {
+      employees: [{ data: HRD }], periods: [{ data: { id: 'p1' } }], mappings: [{ data: { id: 'm1' } }],
+      assessments: [{ data: { status } }, { error: null }],
+    } }));
+    useAdmin(makeClient({}));
+    expect(await forceComplete(ASR, TARGET)).toEqual({ ok: false, error: expect.stringContaining(msg) });
+    expect(writes(c)).toHaveLength(0);
+  });
+
+  it('status tak terbaca → ditolak', async () => {
+    const c = use(makeClient({ user: { id: UID }, tables: {
+      employees: [{ data: HRD }], periods: [{ data: { id: 'p1' } }], mappings: [{ data: { id: 'm1' } }],
+      assessments: [{ data: null, error: { message: 'putus' } }, { error: null }],
+    } }));
+    useAdmin(makeClient({}));
+    expect((await forceComplete(ASR, TARGET)).ok).toBe(false);
+    expect(writes(c)).toHaveLength(0);
+  });
+});
 
 describe('forceComplete — kunci laporan Final target', () => {
   it('target belum Final → penilaian ditandai selesai', async () => {

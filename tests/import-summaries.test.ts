@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-  classifySummaryRows, buildSummaryPayload, mergeSummaryOverwrite, normKind, type SummaryContext,
+  classifySummaryRows, buildSummaryPayload, normKind, type SummaryContext,
 } from '@/lib/import/summaries';
 import { makeClient, type MockClient } from './helpers/mock-supabase';
 
@@ -17,7 +17,7 @@ import { refreshLatePenalties } from '@/lib/late-server';
 
 /* ─────────────────────────── logika murni ─────────────────────────── */
 
-const A = { id: 'a1', code: 'EMP001', name: 'Ani', status: 'draft' };
+const A = { id: 'a1', code: 'EMP001', name: 'Ani', status: 'draft', aspectSummaries: { Integritas: 'lama' } };
 const B = { id: 'b1', code: 'EMP002', name: 'Budi', status: 'finalized' };
 const C = { id: 'c1', code: 'EMP003', name: 'Cici', status: null };
 const CTX: SummaryContext = {
@@ -57,7 +57,7 @@ describe('Isian PDF Pegawai (Kesimpulan, Masukan Lain dari Penilai)', () => {
       row('EMP001', 'Isian PDF Pegawai', 'Masukan Lain dari Penilai', ''),
     ], CTX);
     expect(buildSummaryPayload(r)).toEqual([
-      { employeeId: 'a1', aspect: { Integritas: 'baik' }, notes: { Kesimpulan: 'stabil', 'Masukan Lain dari Penilai': null } },
+      { employeeId: 'a1', aspect: { Integritas: { base: 'lama', value: 'baik' } }, notes: { Kesimpulan: { base: '', value: 'stabil' } } },
     ]);
   });
 });
@@ -121,7 +121,7 @@ describe('classifySummaryRows', () => {
 });
 
 describe('buildSummaryPayload', () => {
-  it('kelompok per pegawai; kosong → null; grup tanpa teks sama sekali tak dikirim', () => {
+  it('hanya item berisi yang dikirim, lengkap dengan isi lamanya; yang kosong tak dikirim (isinya tetap)', () => {
     const r = classifySummaryRows([
       row('EMP001', 'Aspek', 'Integritas', 'baik'),
       row('EMP001', 'Aspek', 'Kerja Sama Tim', ''),
@@ -129,20 +129,17 @@ describe('buildSummaryPayload', () => {
       row('EMP003', 'Aspek', 'Integritas', ''),                          // pegawai hanya kosong
     ], CTX);
     expect(buildSummaryPayload(r)).toEqual([
-      { employeeId: 'a1', aspect: { Integritas: 'baik', 'Kerja Sama Tim': null } },
+      { employeeId: 'a1', aspect: { Integritas: { base: 'lama', value: 'baik' } } },
     ]);
   });
-});
 
-describe('mergeSummaryOverwrite', () => {
-  it('timpa: item di luar file terhapus; null = pertahankan isi lama', () => {
-    expect(mergeSummaryOverwrite(
-      { Integritas: 'lama', 'Kerja Sama Tim': 'lama2', Inovasi: 'hilang' },
-      { Integritas: 'baru', 'Kerja Sama Tim': null },
-    )).toEqual({ Integritas: 'baru', 'Kerja Sama Tim': 'lama2' });
-  });
-  it('null tanpa isi lama → tak ada entri', () => {
-    expect(mergeSummaryOverwrite(undefined, { Integritas: null })).toEqual({});
+  it('item yang isinya sama dengan isi saat ini tak dikirim — templat yang diunggah lagi tak memicu bentrok palsu', () => {
+    const r = classifySummaryRows([
+      row('EMP001', 'Aspek', 'Integritas', ' lama '),
+      row('EMP001', 'Aspek', 'Kerja Sama Tim', 'baru'),
+    ], CTX);
+    expect(r.map((x) => x.status)).toEqual(['same', 'ok']);
+    expect(buildSummaryPayload(r)).toEqual([{ employeeId: 'a1', aspect: { 'Kerja Sama Tim': { base: '', value: 'baru' } } }]);
   });
 });
 
@@ -151,11 +148,15 @@ describe('mergeSummaryOverwrite', () => {
 const mockCreate = vi.mocked(createClient);
 const mockCreateAdmin = vi.mocked(createAdminClient);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const use = (c: MockClient) => mockCreate.mockResolvedValue(c as any);
+const use = (c: MockClient) => mockCreate.mockResolvedValue(('rpc' in c ? c : withRpc(c)) as any);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const useAdmin = (c: MockClient) => mockCreateAdmin.mockReturnValue(c as any);
+const useAdmin = (c: MockClient) => mockCreateAdmin.mockReturnValue(('rpc' in c ? c : withRpc(c)) as any);
 
 const UID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+/** Perubahan satu isian: isi lama yang terlihat di pratinjau → isi dari file. */
+const ch = (base: string, value: string) => ({ base, value });
+/** Database tanpa fungsi 0080: jalur cadangan, sehingga isi yang ditulis terlihat di rekaman mock. */
+const withRpc = (c: MockClient, rpc = vi.fn(async (_fn: string, _args: unknown): Promise<{ data: unknown; error: unknown }> => ({ data: null, error: { code: 'PGRST202' } }))) => Object.assign(c, { rpc });
 const E1 = '11111111-1111-1111-1111-111111111111';
 const E2 = '22222222-2222-2222-2222-222222222222';
 const HRD = { role: 'hrd', is_hrd_admin: false, name: 'HRD' };
@@ -174,7 +175,7 @@ describe('importSummaries', () => {
     expect((await importSummaries([{ employeeId: 'bukan-uuid', aspect: {} }])).ok).toBe(false);
 
     use(makeClient({ user: { id: UID }, tables: { employees: [{ data: { role: 'spv' } }], page_grants: [{ data: [] }] } }));
-    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: 'x' } }]);
+    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: ch('', 'x') } }]);
     expect(r).toEqual({ ok: false, error: expect.stringMatching(/Hanya HRD/) });
   });
 
@@ -183,38 +184,39 @@ describe('importSummaries', () => {
       employees: [{ data: GRANT_HOLDER }],
       page_grants: [{ data: [{ section: 'review', scope: 'own_division', scopes: ['own_division'], can_edit: false, can_finalize: false }] }],
     } }));
-    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: 'x' } }]);
+    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: ch('', 'x') } }]);
     expect(r).toEqual({ ok: false, error: expect.stringMatching(/hanya-lihat/) });
   });
 
   it('tolak periode tanpa 360°', async () => {
     use(makeClient({ user: { id: UID }, tables: { employees: [{ data: HRD }], periods: [{ data: { id: 'p1', has_360: false } }] } }));
-    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: 'x' } }]);
+    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: ch('', 'x') } }]);
     expect(r).toEqual({ ok: false, error: expect.stringMatching(/tanpa penilaian 360/) });
   });
 
-  it('HRD: timpa ringkasan aspek (kosong = isi lama), qual & key lain di content tetap; Final dilewati', async () => {
+  it('HRD: hanya isian di file yang berubah; aspek tak tercantum, qual & key lain di content tetap; Final dilewati', async () => {
     const c = makeClient({ user: { id: UID }, tables: {
       employees: [{ data: HRD }, { data: [{ id: E1, name: 'Ani', dept: 'Ops' }, { id: E2, name: 'Budi', dept: 'Ops' }] }],
       periods: [ACTIVE],
       ...CONFIG,
       final_reports: [
         { data: [
-          { id: 'r1', employee_id: E1, status: 'in_review', content: { aspectSummaries: { Integritas: 'lama', 'Kerja Sama Tim': 'tetap', Inovasi: 'x' }, qualSummaries: { 'Apa kekuatan utama?': 'q' }, other: 1 } },
-          { id: 'r2', employee_id: E2, status: 'finalized', content: {} },
+          { employee_id: E1, status: 'in_review' },
+          { employee_id: E2, status: 'finalized' },
         ] },
+        { data: { id: 'r1', status: 'in_review', content: { aspectSummaries: { Integritas: 'lama', 'Kerja Sama Tim': 'tetap', Inovasi: 'x' }, qualSummaries: { 'Apa kekuatan utama?': 'q' }, other: 1 } } },
         { data: [{ id: 'r1' }] }, // update r1
       ],
     } });
     use(c);
     const r = await importSummaries([
-      { employeeId: E1, aspect: { Integritas: 'baru', 'Kerja Sama Tim': null } },
-      { employeeId: E2, aspect: { Integritas: 'baru' } },
+      { employeeId: E1, aspect: { Integritas: ch('lama', 'baru') } },
+      { employeeId: E2, aspect: { Integritas: ch('', 'baru') } },
     ]);
     expect(r).toEqual({ ok: true, saved: 1, skipped: [{ name: 'Budi', reason: 'Laporan sudah Final' }], failed: [] });
     const upd = c.calls.find((x) => x.op === 'update');
     expect(upd?.payload).toEqual({ content: {
-      aspectSummaries: { Integritas: 'baru', 'Kerja Sama Tim': 'tetap' },
+      aspectSummaries: { Integritas: 'baru', 'Kerja Sama Tim': 'tetap', Inovasi: 'x' },
       qualSummaries: { 'Apa kekuatan utama?': 'q' },
       other: 1,
     } });
@@ -223,17 +225,18 @@ describe('importSummaries', () => {
     expect(vi.mocked(logHrdAction).mock.calls[0][0]).toMatchObject({ action: 'report.import_summary', targetId: E1 });
   });
 
-  it('HRD: impor Isian PDF Pegawai → content.pdfNotes (timpa, kosong = isi lama), ringkasan lain tetap', async () => {
+  it('HRD: impor Isian PDF Pegawai → content.pdfNotes, ringkasan lain tetap', async () => {
     const c = makeClient({ user: { id: UID }, tables: {
       employees: [{ data: HRD }, { data: [{ id: E1, name: 'Ani', dept: 'Ops' }] }],
       periods: [ACTIVE], ...CONFIG,
       final_reports: [
-        { data: [{ id: 'r1', employee_id: E1, status: 'draft', content: { aspectSummaries: { Integritas: 'a' }, pdfNotes: { Kesimpulan: 'lama', 'Masukan Lain dari Penilai': 'tetap' } } }] },
+        { data: [{ employee_id: E1, status: 'draft' }] },
+        { data: { id: 'r1', status: 'draft', content: { aspectSummaries: { Integritas: 'a' }, pdfNotes: { Kesimpulan: 'lama', 'Masukan Lain dari Penilai': 'tetap' } } } },
         { data: [{ id: 'r1' }] },
       ],
     } });
     use(c);
-    const r = await importSummaries([{ employeeId: E1, notes: { Kesimpulan: 'baru', 'Masukan Lain dari Penilai': null } }]);
+    const r = await importSummaries([{ employeeId: E1, notes: { Kesimpulan: ch('lama', 'baru') } }]);
     expect(r).toEqual({ ok: true, saved: 1, skipped: [], failed: [] });
     expect(c.calls.find((x) => x.op === 'update')?.payload).toEqual({ content: {
       aspectSummaries: { Integritas: 'a' },
@@ -248,7 +251,7 @@ describe('importSummaries', () => {
       final_reports: [{ data: [{ id: 'r1', employee_id: E1, status: 'draft', content: {} }] }],
     } });
     use(c);
-    const r = await importSummaries([{ employeeId: E1, notes: { Saran: 'x' } }]);
+    const r = await importSummaries([{ employeeId: E1, notes: { Saran: ch('', 'x') } }]);
     expect(r).toMatchObject({ ok: true, saved: 0, skipped: [{ name: 'Ani' }] });
     expect(c.calls.some((x) => x.op === 'update' || x.op === 'insert')).toBe(false);
   });
@@ -260,7 +263,7 @@ describe('importSummaries', () => {
       final_reports: [{ data: [{ id: 'r1', employee_id: E1, status: 'draft', content: {} }] }],
     } });
     use(c);
-    const r = await importSummaries([{ employeeId: E1, qual: { 'Pertanyaan palsu': 'x' } }]);
+    const r = await importSummaries([{ employeeId: E1, qual: { 'Pertanyaan palsu': ch('', 'x') } }]);
     expect(r).toMatchObject({ ok: true, saved: 0, skipped: [{ name: 'Ani' }] });
     expect(c.calls.some((x) => x.op === 'update' || x.op === 'insert')).toBe(false);
   });
@@ -269,13 +272,13 @@ describe('importSummaries', () => {
     const c = makeClient({ user: { id: UID }, tables: {
       employees: [{ data: HRD }, { data: [{ id: E1, name: 'Ani', dept: 'Ops' }] }],
       periods: [ACTIVE], ...CONFIG,
-      final_reports: [{ data: [] }, { data: null }], // tak ada laporan; insert ok
+      final_reports: [{ data: [] }, { data: null }, { data: null }], // tak ada laporan; dibaca lagi; insert ok
       period_months: [{ data: [{ ym: '2026-07' }] }],
       kpi_scores: [{ data: [{ score: 90 }] }],
       result_360: [{ data: { score: 70 } }],
     } });
     use(c);
-    const r = await importSummaries([{ employeeId: E1, qual: { 'Apa kekuatan utama?': 'teliti' } }]);
+    const r = await importSummaries([{ employeeId: E1, qual: { 'Apa kekuatan utama?': ch('', 'teliti') } }]);
     expect(r).toMatchObject({ ok: true, saved: 1 });
     expect(refreshLatePenalties).toHaveBeenCalledTimes(1);
     expect(refreshLatePenalties).toHaveBeenCalledWith('p1', [E1]);
@@ -297,15 +300,16 @@ describe('importSummaries', () => {
         { id: SELF, name: 'Ulfa', dept: 'Marketing' },
       ] }],
       final_reports: [
-        { data: [{ id: 'r1', employee_id: E1, status: 'draft', content: {} }] },
+        { data: [{ employee_id: E1, status: 'draft' }] },
+        { data: { id: 'r1', status: 'draft', content: {} } },
         { data: [{ id: 'r1' }] },
       ],
     } });
     useAdmin(admin);
     const r = await importSummaries([
-      { employeeId: E1, aspect: { Integritas: 'a' } },
-      { employeeId: E2, aspect: { Integritas: 'b' } },
-      { employeeId: SELF, aspect: { Integritas: 'c' } },
+      { employeeId: E1, aspect: { Integritas: ch('', 'a') } },
+      { employeeId: E2, aspect: { Integritas: ch('', 'b') } },
+      { employeeId: SELF, aspect: { Integritas: ch('', 'c') } },
     ]);
     expect(r).toMatchObject({ ok: true, saved: 1 });
     if (r.ok) {
@@ -316,13 +320,24 @@ describe('importSummaries', () => {
     expect(logAuditAsService).toHaveBeenCalledTimes(1);
   });
 
+  it('isian yang diubah orang lain sesudah pratinjau → tidak ditimpa, disebut namanya; isian lain tetap masuk', async () => {
+    const c = withRpc(makeClient({ user: { id: UID }, tables: {
+      employees: [{ data: HRD }, { data: [{ id: E1, name: 'Ani', dept: 'Ops' }] }],
+      periods: [ACTIVE], ...CONFIG, final_reports: [{ data: [{ employee_id: E1, status: 'draft' }] }],
+    } }), vi.fn(async () => ({ data: { locked: false, saved: 1, conflicts: { aspectSummaries: { Integritas: 'tulisan orang lain' } } }, error: null })));
+    use(c);
+    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: ch('lama', 'dari file'), 'Kerja Sama Tim': ch('', 'dari file') } }]);
+    expect(r).toEqual({ ok: true, saved: 1, skipped: [], failed: [{ name: 'Ani', reason: expect.stringMatching(/"Integritas" baru diubah orang lain/) }] });
+    expect(c.calls.some((x) => x.op === 'update' || x.op === 'insert')).toBe(false); // hanya lewat fungsi database
+  });
+
   it('gagal membaca laporan → tolak seluruhnya (kunci Final gagal tertutup)', async () => {
     use(makeClient({ user: { id: UID }, tables: {
       employees: [{ data: HRD }, { data: [{ id: E1, name: 'Ani', dept: 'Ops' }] }],
       periods: [ACTIVE], ...CONFIG,
       final_reports: [{ data: null, error: { message: 'boom' } }],
     } }));
-    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: 'a' } }]);
+    const r = await importSummaries([{ employeeId: E1, aspect: { Integritas: ch('', 'a') } }]);
     expect(r).toEqual({ ok: false, error: expect.stringMatching(/Gagal membaca/) });
   });
 });

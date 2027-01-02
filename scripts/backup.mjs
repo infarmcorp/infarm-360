@@ -11,7 +11,7 @@
  *
  * Hasil → backups/backup-<timestamp>/
  *   ├── _manifest.json              (ringkasan: tanggal + jumlah baris per tabel)
- *   ├── <tabel>.json                (20 tabel publik)
+ *   ├── <tabel>.json                (semua tabel publik)
  *   ├── auth.users.json             (akun login + sandi TER-HASH)
  *   └── auth.identities.json        (kaitan akun ↔ email/provider)
  *
@@ -21,17 +21,6 @@
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import pg from 'pg';
 
-// Daftar acuan 20 tabel awal. Backup sebenarnya memakai SEMUA tabel publik yang ada di DB
-// (lihat query information_schema di bawah) agar tabel migrasi baru tak terlewat.
-const PUBLIC_TABLES = [
-  'employees', 'spv_team_members', 'periods', 'period_months',
-  'culture_aspects', 'indicators', 'qualitative_questions', 'weight_schemes',
-  'mappings', 'relation_correction_requests',
-  'kpi_scores', 'kpi_audit',
-  'assessments', 'assessment_indicator_scores', 'assessment_qual_answers',
-  'result_360', 'compliance_penalties', 'final_reports', 'succession_plans',
-  'hrd_audit_log',
-];
 // Tabel sistem Auth (akun login). Disertakan agar restore memulihkan login + sandi.
 const AUTH_TABLES = ['users', 'identities'];
 
@@ -47,8 +36,15 @@ if (!url) {
 }
 if (!url) { console.error('❌ SUPABASE_DB_URL tidak ditemukan (env proses / .env.local)'); process.exit(1); }
 
+// Tanggal & waktu disimpan persis seperti di database. Bawaan `pg` mengubahnya menjadi jam komputer: tanggal mundur
+// sehari bila backup dibuat di laptop WIB, dan pecahan detiknya terpotong.
+const { DATE, TIMESTAMP, TIMESTAMPTZ } = pg.types.builtins;
+for (const t of [DATE, TIMESTAMP, TIMESTAMPTZ]) pg.types.setTypeParser(t, (v) => v);
+
 const client = new pg.Client({ connectionString: url });
 await client.connect();
+// Satu potret: semua tabel dibaca pada keadaan yang sama walau pegawai sedang mengisi. Hanya baca.
+await client.query('begin isolation level repeatable read read only');
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const dir = `backups/backup-${stamp}`;
@@ -67,13 +63,11 @@ async function dump(label, sql) {
 }
 
 // Tabel publik ditemukan otomatis dari DB — tabel dari migrasi baru (page_grants, dll.)
-// ikut ter-backup tanpa perlu memperbarui daftar di atas (daftar itu kini hanya acuan).
+// ikut ter-backup tanpa perlu memperbarui skrip ini.
 const { rows: found } = await client.query(
   `select table_name from information_schema.tables
     where table_schema = 'public' and table_type = 'BASE TABLE' order by table_name`);
 const tables = found.map((r) => r.table_name);
-const extra = tables.filter((t) => !PUBLIC_TABLES.includes(t));
-if (extra.length) console.log(`ℹ️  Tabel di luar daftar acuan (ikut di-backup): ${extra.join(', ')}\n`);
 
 console.log('Tabel aplikasi:');
 for (const t of tables) await dump(t, `select * from public."${t}"`);
@@ -82,6 +76,7 @@ console.log('\nAkun login (Auth):');
 for (const t of AUTH_TABLES) await dump(`auth.${t}`, `select * from auth.${t}`);
 
 writeFileSync(`${dir}/_manifest.json`, JSON.stringify(manifest, null, 2));
+await client.query('commit');
 await client.end();
 
 console.log(`\n✅ Backup selesai — ${total} baris dari ${Object.keys(manifest.tables).length} tabel.`);

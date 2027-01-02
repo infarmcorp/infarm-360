@@ -26,7 +26,7 @@ export type AssessorRow = {
 /** Info read-only "per yang dinilai": berapa penilai ditugaskan & berapa sudah menilai dia. */
 export type TargetRow = { id: string; name: string; dept: string; total: number; done: number };
 
-export function ProgressClient({ rows, targetRows, readOnly = false }: { rows: AssessorRow[]; targetRows: TargetRow[]; readOnly?: boolean }) {
+export function ProgressClient({ rows, targetRows, readOnly = false, selfId }: { rows: AssessorRow[]; targetRows: TargetRow[]; readOnly?: boolean; selfId: string }) {
   const [q, setQ] = useState('');
   const [deptSel, setDeptSel] = useState<Set<string>>(new Set());     // kosong = semua divisi
   // Default: hanya penilai BELUM lengkap (perlu tindakan) → halaman fokus. Ubah/hapus filter Status
@@ -284,7 +284,8 @@ export function ProgressClient({ rows, targetRows, readOnly = false }: { rows: A
                             {p.mandatory ? 'Wajib' : p.ajuan ? 'Ajuan' : 'Opsional'}
                           </span>
                         </div>
-                        {!readOnly && (
+                        {/* Penilaian sendiri diisi lewat menu Penilaian (ditolak juga di server). */}
+                        {!readOnly && r.id !== selfId && (
                           <button type="button" onClick={() => act(() => forceComplete(r.id, p.targetId))} disabled={pending}
                             className={`${BTN_GHOST} shrink-0`}>
                             Paksa Selesai

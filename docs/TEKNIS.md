@@ -10,7 +10,7 @@ Status & pekerjaan terbuka di [RENCANA.md](RENCANA.md). Riwayat di [CHANGELOG.md
 3. [Aktivasi fitur dorman & Mode Maintenance](#3-aktivasi-fitur-dorman--mode-maintenance)
 4. [Rumus skor & klasifikasi](#4-rumus-skor--klasifikasi)
 5. [Manajemen Akses — model & penegakan](#5-manajemen-akses--model--penegakan)
-6. [Daftar migrasi 0001–0078](#6-daftar-migrasi-00010078)
+6. [Daftar migrasi 0001–0080](#6-daftar-migrasi-00010080)
 7. [Pengujian](#7-pengujian)
 8. [Backup & restore](#8-backup--restore)
 9. [PDF panduan in-app](#9-pdf-panduan-in-app)
@@ -120,6 +120,7 @@ Semua di Vercel Dashboard (jangan commit). Hanya `NEXT_PUBLIC_*` yang boleh samp
 | `VERCEL_ENV` · `VERCEL_PROJECT_PRODUCTION_URL` | otomatis Vercel | `VERCEL_ENV=production` = satu-satunya kondisi maintenance ditegakkan |
 | `BACKUP_PASSPHRASE` | secret GitHub | kata sandi enkripsi backup harian (§8.2) |
 | `ALLOW_PROD`, `VU`, dll. | skrip uji beban | lihat §7.5 |
+| `SEED_DEMO_PASSWORD` | lokal saja | sandi akun contoh untuk `seed.ts` & `ganti-sandi-contoh.ts` (≥ 12 karakter). Jangan dipasang di Vercel |
 | `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` | server, **Preview saja, khusus branch `fitur/ringkas-ai`** | "Ringkas otomatis" + halaman Pengaturan AI. Fitur ini dipisah dari `dev` (2026-12-30) dan kodenya hanya ada di branch itu; di `dev` kedua kunci tidak dibaca. Yang tetap di `dev`: `lib/ai/summary-prompt.ts` (penyusun bahan & penyamar nama) karena dipakai Koneksi Claude; aturan penulisan untuk Claude ada di database (`summary_rules`, 0077), bukan kode. Jangan set di scope Production |
 | `MCP_ENABLED`, `MCP_CLIENT_IDS` | server | Koneksi Claude (§5.7). Client ID dipisah koma, dari `scripts/mcp-staging.ts daftar` (staging) atau `scripts/mcp-production.ts daftar` (production). Di production nyalakan hanya setelah langkah aktivasi §5.7 |
 | `VIOLATION_REPORTER_SECRET` | server (Preview/staging **dan** Production, nilai berbeda per lingkungan boleh) | kunci rahasia penanda pelapor Laporkan Pelanggaran (§5.4, 0062), ≥ 32 karakter acak (mis. `openssl rand -hex 32`). **Jangan pernah diganti** setelah dipakai — laporan lama hilang dari Laporan Saya pelapornya. Kosong → laporan terkirim tanpa penanda, Laporan Saya "belum aktif" |
@@ -416,6 +417,12 @@ Tanpa tabel baru: `spv_team_members.spv_id` = atasan langsung apa pun perannya. 
 Mengubah izin (HRD Admin, bagian HRD, Koordinator + tim) & akun HRD/Direksi (ubah, nonaktifkan, reset sandi)
 hanya HRD berakses penuh; tak ada yang bisa mengubah izin dirinya sendiri (trigger `employees_guard_privileges`).
 
+**Penulis penilaian 360° (0079, pemilik 2027-01-02):** rating, komentar, dan esai hanya ditulis penilainya, dengan syarat yang sama untuk semua peran
+termasuk HRD (`assessment_writable`: periode aktif, form terbuka, pemetaan aktif). Atas penilaian orang lain HRD hanya bisa **membaca** dan **Paksa Selesai**
+(`forceComplete`, bagian Progress; belum ada/draf → terkirim, isi tak disentuh, ditolak untuk penilaiannya sendiri). Hapus draf dan batalkan/pulihkan validitas tetap
+lewat service_role. Ditegakkan kebijakan RLS **dan** trigger (`assessments_guard_owner`, `ais_guard_row`, `aqa_guard_row`) — jalur tulis baru
+wajib lewat Server Action, bukan pengecualian `hrd_can` di trigger.
+
 ### 5.0 Cek sesi per request (hemat Log Ingestion Supabase, 2026-11-05)
 Kuota Log Ingestion organisasi habis oleh `GET /auth/v1/user` dari server. Diukur di staging (alur sama, akun HRD
 Mode SPV): 105 → 17 panggilan. Pembagian tugas sekarang:
@@ -702,7 +709,16 @@ Alur: Claude → `/api/mcp` (401 + `WWW-Authenticate`) → `/.well-known/oauth-p
 
 ---
 
-## 6. Daftar migrasi 0001–0078
+### 5.8 Simpan tanpa saling menimpa (0080)
+- **Ringkasan laporan** (`content.aspectSummaries` / `qualSummaries` / `pdfNotes`): satu-satunya penulis = `mergeReportContent` (`lib/report-content.ts`).
+  Klien mengirim **hanya isian yang berubah** sebagai `{ base, value }` (`base` = isi yang terakhir dilihat). Di database baris laporan dikunci, tiap isian
+  dibandingkan: isi tersimpan = `base` → ditulis (kosong = dihapus); sudah lain → tidak ditulis dan dikembalikan di `conflicts`. Dipakai simpan otomatis,
+  Pakai usulan Claude, dan Impor Ringkasan. Keadaan editor = fungsi murni di `lib/summary-merge.ts`. **Jangan** menulis `content` dengan baca-lalu-timpa.
+- **Atasan & tim koordinator**: `lib/team-write.ts`. Kegagalan apa pun = susunan lama utuh dan aksi membalas gagal; penghapusan yang ditolak RLS tanpa galat juga dianggap gagal.
+
+---
+
+## 6. Daftar migrasi 0001–0080
 
 Status penerapan per DB → `scripts/check-migrations.sql`.
 
@@ -783,6 +799,8 @@ Status penerapan per DB → `scripts/check-migrations.sql`.
 | 0075 | nilai peran `manager` pada enum `user_role` + `dev_plan_direksi_reads` disamakan dengan urutan atasan baru (§5.1). Staging & production sudah (2026-12-26). Data contoh staging: `scripts/seed-manager-staging.ts` (`--hapus` untuk membersihkan) |
 | 0077 | Tabel `summary_rules` (satu baris `id=1`): Aturan Penulisan Ringkasan untuk Claude sebagai SATU dokumen `rules_doc` (20–30.000 karakter; judul di dalamnya memisahkan aturan umum & per jenis) + `version` & pengubah terakhir. Dibuat **kosong**; isi awal (Prompt Laporan PA v2.0) diunggah HRD. Hanya diubah HRD penuh (`isFullHrd`, menu Administrasi; pemilik 2026-12-31) di Mode Admin (`saveSummaryRules`, tolak bila versi sudah berubah) lewat unggah Word/.md dan unduh Word/.md (`lib/docx-text.ts`, tanpa pustaka Word; huruf tebal ↔ `**…**`); halaman menampilkan pratinjau rapi (`lib/simple-markdown.ts`, data bukan HTML). Service_role saja + `no_oauth_token`. Tanpa tabel → halaman menampilkan "hubungi admin aplikasi" dan `bahan_ringkasan` menolak. **Staging & production sebelum `bahan_ringkasan` dipakai** |
 | 0078 | Administrator Sistem (§3.8): fungsi `is_app_admin()`; `hrd_can`/`is_full_hrd` mengenali penanda `hrd_sections = {aplikasi}` (semua bagian kecuali tulis Laporan); trigger `employees_guard_app_admin` (akunnya tak bisa diubah dari aplikasi) dan `mappings_block_app_admin`. **Jalankan sebelum membuat akunnya** |
+| 0079 | Pengetatan akses penilaian 360°: isi penilaian hanya ditulis penilainya; HRD atas penilaian orang lain hanya Paksa Selesai (§5.1). Tanpa perubahan data, idempoten. **Staging lalu production, boleh sebelum rilis kode** (kode lama tetap jalan). Jangan menjalankan ulang 0036–0047 sesudahnya; bila terlanjur, jalankan 0079 lagi. Pembatalan: `scripts/batal-0079.sql` |
+| 0080 | Simpan utuh: `final_report_merge_content` (ringkasan laporan digabung per isian, §5.8) · `employee_set_boss`, `coordinator_set_team`, `coordinator_revoke` (susunan tim diganti dalam satu transaksi). `security invoker`: hak tulis tetap dari RLS pemanggil. Aditif, tanpa perubahan data. **Staging lalu production, sebelum rilis kode** (kode baru punya cadangan cara lama). Pembatalan: `drop function` keempatnya; kode kembali ke cadangannya |
 | 0076 | Koneksi Claude otomatis untuk semua pegawai aktif: kolom `mcp_access.blocked_at` + `blocked_by` (blokir oleh HRD penuh). Tanpa kolom → koneksi tetap jalan, tombol Blokir gagal dengan pesan "hubungi admin aplikasi". **Staging sudah (2026-12-29); production sebelum fiturnya dirilis** |
 
 ---
@@ -804,7 +822,7 @@ Skrip integrasi `scripts/verify-rls.ts` (bukan unit test): membuat fixture `RLST
 login per peran (anon key), menguji `kpi_scores` (SPV → tim+diri, Employee → diri, HRD/Direksi → semua;
 tulis lintas-SPV ditolak; SPV tulis diri diizinkan) dan raw 360° (SPV ditolak; HRD, penilai, target sesuai
 aturan), plus celah 0045 (HRD terbatas, isi penilaian saat form ditutup, permohonan palsu, bobot ≠ 100,
-respons suksesi draf, log ACC, Catatan di Luar Pemetaan hanya service_role, Rencana Pengembangan & catatan sesi baca pemilik/HRD/Direksi atas timnya). **85 pemeriksaan.** Menghapus seluruh fixture di `finally`; tulis memakai
+respons suksesi draf, log ACC, Catatan di Luar Pemetaan hanya service_role, Rencana Pengembangan & catatan sesi baca pemilik/HRD/Direksi atas timnya) dan penulis penilaian (0079; HRD penuh, HRD bagian Progress, service_role). **172 pemeriksaan**, jalankan **sesudah** 0079 terpasang (sebelumnya pemeriksaan bertanda [0079] memang gagal). Menghapus seluruh fixture di `finally`; tulis memakai
 `UPDATE score=score`. Butuh anon + service role key di `.env.local`. Manual pra-rilis, tak di CI.
 Ulangi tiap ada migrasi/perubahan RLS.
 
@@ -903,7 +921,7 @@ npm uninstall --no-save pg
 Hanya membaca DB. Hasil `backups/backup-<tanggal-jam>/`: `_manifest.json` (tanggal + jumlah baris),
 `<tabel>.json` (semua tabel publik — dibaca dari `information_schema` agar tabel baru tak terlewat),
 `auth.users.json` (sandi ter-hash), `auth.identities.json`. Tiap run = salinan **lengkap** yang berdiri
-sendiri. `backups/` di-gitignore. Ukuran ~1–8 MB. ⚠️ **Salin ke luar laptop** (Drive/eksternal, aturan 3-2-1).
+sendiri, dibaca sebagai satu potret, dengan tanggal & waktu persis seperti di database. `backups/` di-gitignore. Ukuran ~1–8 MB. ⚠️ **Salin ke luar laptop** (Drive/eksternal, aturan 3-2-1).
 `pg` sengaja dipasang sementara (bukan dependensi tetap).
 
 ### 8.2 Backup otomatis harian (GitHub Actions)
@@ -935,10 +953,20 @@ npm install --no-save pg
 node scripts/restore.mjs backups/backup-<tanggal-jam> PULIHKAN
 npm uninstall --no-save pg
 ```
-Kata `PULIHKAN` wajib. Satu transaksi (gagal → rollback total). FK/trigger dimatikan via
-`session_replication_role`. `--no-auth` = tanpa akun login. Restore = **upsert** (deteksi PK, jsonb, buang
-kolom generated): baris diubah → dikembalikan · baris dihapus → muncul lagi · baris baru sesudah backup → **tetap ada**.
-Diuji idempoten ke DB nyata (2026-06-25, jumlah baris cocok 100%).
+Kata `PULIHKAN` wajib. Skrip menampilkan project & alamat tujuan (tandai PRODUCTION) sebelum mulai. Satu transaksi
+(gagal → rollback total, kode keluar 1).
+- **Tabel** = semua isi `_manifest.json`, **tanpa daftar tetap** → tabel dari migrasi baru otomatis ikut
+  (`scripts/lib/restore-plan.mjs`, dikunci `tests/restore-plan.test.ts`; jangan menulis daftar tabel di skrip).
+- **Diperiksa sebelum menulis:** berkas hilang/rusak, jumlah baris beda dari manifest, tabel atau kolom berisi data yang tak ada di
+  database tujuan → berhenti. Jadi semua migrasi harus sudah terpasang di tujuan; backup dev tak bisa masuk ke database yang
+  tabelnya lebih sedikit. Kolom yang memang sudah dihapus: `--abaikan-kolom-hilang`.
+- **Dicocokkan sebelum disimpan:** tiap baris backup harus ada di database dengan isi yang sama. Nomor urut otomatis dilanjutkan.
+- FK/trigger dimatikan via `session_replication_role`; bila ditolak → urutan induk → anak dari relasi database dan trigger dimatikan
+  per tabel selama transaksi.
+- `--no-auth` = tanpa akun login. Backup lama dari laptop WIB (tanggal mundur sehari) dibetulkan saat dimuat.
+
+Restore = **upsert** (deteksi PK, jsonb, buang kolom generated): baris diubah → dikembalikan · baris dihapus → muncul lagi · baris baru sesudah backup → **tetap ada**.
+Diuji 2027-01-02 di PostgreSQL 17 lokal dengan semua migrasi: backup → kosong → restore, isi semua tabel sama.
 
 ### 8.5 Pilihan keandalan
 App di Vercel (serverless, tanpa disk permanen) → "simpan ke file lokal" tidak bisa menghimpun data
@@ -962,9 +990,11 @@ panduan Notion per peran.
 
 | Skrip | Fungsi |
 |---|---|
-| `seed.ts` / `seed-data.ts` | seed idempoten (roster = `lib/auth/demo-users.ts`) |
+| `seed.ts` / `seed-data.ts` | seed idempoten (roster = `lib/auth/demo-users.ts`, tanpa sandi). Wajib `SEED_DEMO_PASSWORD` (≥ 12 karakter); menolak production |
+| `ganti-sandi-contoh.ts` | ganti sandi akun contoh yang sudah ada menjadi `SEED_DEMO_PASSWORD` — staging saja; tanpa `--apply` hanya menampilkan |
 | `apply-migration.mjs` | terapkan satu file migrasi (`SUPABASE_DB_URL`) |
-| `check-migrations.sql` | cek migrasi 0001–0053 yang terpasang di sebuah DB |
+| `batal-0079.sql` | kembalikan aturan sebelum 0079 (hanya bila 0079 harus dibatalkan) |
+| `check-migrations.sql` | cek semua migrasi yang terpasang di sebuah DB |
 | `backup.mjs` · `restore.mjs` · `backup-to-excel.mjs` | §8 |
 | `verify-rls.ts` | §7.2 |
 | `import-360-backfill.mjs` | impor skor 360° eksternal (dry-run default; `--apply`, `--create-missing`, `--period=`); CSV `BACKFILL-*.csv` di-gitignore |

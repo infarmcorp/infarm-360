@@ -5,7 +5,7 @@ import { makeClient } from './helpers/mock-supabase';
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn(), createAdminClient: vi.fn() }));
 
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { loadLoginRoster } from '@/lib/auth/login-roster';
+import { emailForLoginId, loadLoginRoster } from '@/lib/auth/login-roster';
 import { LOGIN_FAILED } from '@/lib/auth/login-messages';
 import { signInWithLoginId } from '@/app/login/actions';
 import { DEMO_USERS } from '@/lib/auth/demo-users';
@@ -45,7 +45,10 @@ function sessionWith(valid: { email: string; password: string }) {
   return { auth: { signInWithPassword } };
 }
 
-beforeEach(() => { vi.clearAllMocks(); });
+const STAGING = () => { vi.stubEnv('VERCEL_ENV', 'preview'); vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://staging.supabase.co'); };
+const PRODUCTION = () => { vi.stubEnv('VERCEL_ENV', 'production'); vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://apa-saja.supabase.co'); };
+
+beforeEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
 describe('loadLoginRoster — data yang dikirim ke halaman login', () => {
   it('TIDAK mengandung email; hanya id, nama, peran, divisi', async () => {
@@ -53,7 +56,8 @@ describe('loadLoginRoster — data yang dikirim ke halaman login', () => {
       { id: ID_A, name: 'Andi', role: 'employee', dept: 'Ops' },
       { id: ID_B, name: 'Budi', role: 'spv', dept: 'Ops' },
     ] }] }, [{ id: ID_A, email: 'andi@x.id' }, { id: ID_B, email: 'budi@x.id' }]) as never);
-    const roster = await loadLoginRoster();
+    const { users: roster, failed } = await loadLoginRoster();
+    expect(failed).toBe(false);
     expect(roster).toEqual([
       { id: ID_A, name: 'Andi', role: 'employee', dept: 'Ops' },
       { id: ID_B, name: 'Budi', role: 'spv', dept: 'Ops' },
@@ -68,7 +72,7 @@ describe('loadLoginRoster — data yang dikirim ke halaman login', () => {
       { id: ID_A, name: 'Andi', role: 'employee', dept: 'Ops' },
       { id: ID_B, name: 'Budi', role: 'spv', dept: 'Ops' },
     ] }] }, [{ id: ID_A, email: 'andi@x.id' }]) as never);
-    expect((await loadLoginRoster()).map((u) => u.id)).toEqual([ID_A]);
+    expect((await loadLoginRoster()).users.map((u) => u.id)).toEqual([ID_A]);
   });
 
   it('hanya pegawai AKTIF yang diambil', async () => {
@@ -79,11 +83,41 @@ describe('loadLoginRoster — data yang dikirim ke halaman login', () => {
     expect(admin.calls[0].filters).toContainEqual(['eq', 'is_active', true]);
   });
 
-  it('fallback demo (service key tak ada) juga tanpa email', async () => {
+  it('di luar production: fallback demo (service key tak ada) juga tanpa email', async () => {
+    STAGING();
     mockAdmin.mockImplementation(() => { throw new Error('supabaseKey is required'); });
-    const roster = await loadLoginRoster();
+    const { users: roster, failed } = await loadLoginRoster();
+    expect(failed).toBe(false);
     expect(roster.length).toBe(DEMO_USERS.length);
     expect(JSON.stringify(roster)).not.toMatch(/@/);
+  });
+
+  it('PRODUCTION: gagal memuat → daftar kosong + penanda gagal, tak pernah nama contoh', async () => {
+    const one = [{ id: ID_A, name: 'Andi', role: 'employee', dept: 'Ops' }];
+    const noList = adminWith({ employees: [{ data: one }] }, []);
+    noList.auth.admin.listUsers.mockResolvedValue({ data: { users: [] }, error: { message: 'putus' } } as never);
+    const cases = [
+      () => { throw new Error('supabaseKey is required'); },
+      () => adminWith({ employees: [{ error: { message: 'putus' } }] }, []),
+      () => adminWith({ employees: [{ data: [] }] }, []),
+      () => noList,
+    ];
+    for (const make of cases) {
+      PRODUCTION();
+      mockAdmin.mockImplementation(make as never);
+      expect(await loadLoginRoster()).toEqual({ users: [], failed: true });
+    }
+    // Alamat database production atau tak diketahui dianggap production walau bukan di Vercel.
+    vi.stubEnv('VERCEL_ENV', ''); vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', '');
+    mockAdmin.mockImplementation(cases[0] as never);
+    expect((await loadLoginRoster()).users).toEqual([]);
+  });
+
+  it('kode akun contoh tidak dikenali di production', async () => {
+    PRODUCTION();
+    expect(await emailForLoginId(DEMO_USERS[0].emp_code)).toBeNull();
+    STAGING();
+    expect(await emailForLoginId(DEMO_USERS[0].emp_code)).toBe(DEMO_USERS[0].email);
   });
 });
 

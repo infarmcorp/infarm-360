@@ -30,7 +30,7 @@ Hampir semua aksi yang mengubah data hanya bisa dilakukan saat ada **periode akt
 3. Masukkan **Sandi**, lalu klik **Masuk**.
 
 Kolom nama selalu tampil sejak halaman dibuka. Pegawai baru otomatis muncul di daftar. Ada juga cadangan
-**Masuk dengan email manual**. Ikon mata di samping kolom sandi menampilkan atau menyembunyikan ketikan.
+**Masuk dengan email manual**. Bila daftar nama sedang tidak dapat dimuat, halaman langsung menampilkan kolom email. Ikon mata di samping kolom sandi menampilkan atau menyembunyikan ketikan.
 
 | Tombol | Fungsi | Kapan muncul | Konfirmasi |
 |---|---|---|---|
@@ -729,6 +729,7 @@ dan dashboard sub-aspek ikut.
   yang sudah menilai pegawai ini, mis. `7/10 orang · 70%`).
 - Filter **Divisi** dan **Status** berupa centang multi-pilih ("Pilih semua"/"Bersihkan"; kosong = semua) + cari nama.
 - **Paksa Selesai**: menandai satu penilaian selesai secara manual. Tidak mengubah skor dan tidak dihitung terlambat.
+  Tidak tersedia untuk penilaian Anda sendiri: isi dan kirim lewat menu **Penilaian**.
 - **Undangan** memuat peran, email login, **sandi baru**, tombol login, daftar yang belum dinilai, dan panduan ringkas.
   ⚠️ Mengirim undangan **menyetel ulang sandi** orang itu. Saat ini hanya alamat `@gmail.com` yang dikirimi;
   alamat lain dilewati tanpa mengubah sandinya.
@@ -742,7 +743,7 @@ dan dashboard sub-aspek ikut.
 | **Undangan** (per orang) | Undangan + sandi baru | Per baris | Ya — "Kirim Undangan ke {nama}?" |
 | **Kirim Pengingat** (per orang) | Pengingat | Penilai belum lengkap | — |
 | **Rincian (N)** / **Tutup** | Daftar target yang belum dinilai (relasi + Wajib/Opsional) | Ada yang tertunda; hanya HRD | — |
-| **Paksa Selesai** | Tandai selesai | Di Rincian | — |
+| **Paksa Selesai** | Tandai selesai | Di Rincian, kecuali penilaian Anda sendiri | — |
 
 **Sandi & onboarding — tombol mana?**
 
@@ -881,11 +882,12 @@ Pegawai, banyak pegawai sekaligus.
   yang ada sekarang), isi atau sunting di Excel, lalu unggah. File Ekspor lengkap juga bisa langsung diunggah.
 - Sebelum disimpan, muncul **pratinjau** per baris: ✓ akan diimpor, kosong, dilewati, atau bermasalah beserta
   alasannya.
-- **Aturan menimpa:** untuk tiap pegawai, ringkasan jenis yang ada di file **menggantikan seluruh** ringkasan
-  jenis itu. Aspek/pertanyaan yang **tidak tercantum** di file akan **terhapus**. Sel ringkasan **kosong** tidak
-  menghapus apa pun (isi lama tetap).
+- **Yang diganti hanya isian yang tercantum di file dan isinya berbeda.** Aspek/pertanyaan yang **tidak tercantum** dan sel
+  ringkasan **kosong** tetap seperti semula. Impor tidak pernah menghapus ringkasan; untuk menghapus, kosongkan kotaknya di laporan.
+- Bila sebuah isian diubah orang lain sesudah halaman dibuka, isian itu **tidak ditimpa** dan namanya disebut di hasil impor.
+  Periksa isinya, lalu impor lagi bila perlu.
 - Bila satu baris bermasalah (kode/nama aspek salah ketik, duplikat, lebih dari 2000 karakter), seluruh baris
-  pegawai itu untuk jenis yang sama **tidak diimpor**, supaya ringkasan yang benar tidak ikut terhapus.
+  pegawai itu untuk jenis yang sama **tidak diimpor**, supaya ringkasan seseorang tidak masuk separuh.
 - Tidak diimpor: laporan **Final** (Buka Kembali dulu), baris periode lain, pegawai di luar lingkup akses, dan
   laporan diri sendiri (penerima akses). Skor dan status laporan tidak berubah. Tiap pegawai tercatat di Log
   Aktivitas.
@@ -939,6 +941,9 @@ hanya ada untuk periode aktif.
 - Kedua ringkasan **tersimpan otomatis** (sekitar 5 detik setelah berhenti mengetik dan saat pindah kotak),
   dengan status "belum disimpan / menyimpan… / ✓ tersimpan otomatis". Tidak ada tombol simpan manual. Saat
   Final, ringkasan terkunci.
+- **Dua orang mengisi laporan yang sama:** yang disimpan hanya kotak yang Anda ubah, jadi isian rekan di kotak lain aman. Bila kotak
+  yang **sama** baru diubah orang lain, tulisan Anda belum disimpan tetapi tetap ada di layar. Muncul kotak kuning berisi isi terbaru;
+  pilih **Pakai isi terbaru** atau **Pakai tulisan saya**.
 - **Format ringkasan:** `**teks**` = **tebal** · baris diawali `- ` atau `* ` = poin berindentasi · baris
   berikutnya tanpa tanda = lanjutan poin (mis. judul poin tebal lalu penjelasannya) · baris kosong = paragraf
   baru. Bila ada tanda format, di bawah kotak muncul **Pratinjau**. Laporan di layar dan PDF menampilkan versi

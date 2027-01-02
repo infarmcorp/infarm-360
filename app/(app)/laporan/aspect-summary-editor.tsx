@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Sparkles, Lock, Star, Check, X, WandSparkles } from 'lucide-react';
 import { CARD, CardTitle } from '@/components/infarm-ui';
-import { dropSummaryProposal, saveAspectSummaries } from '@/app/(app)/admin/laporan/actions';
+import { dropSummaryProposal, saveAspectSummaries, type SaveSummaryResult } from '@/app/(app)/admin/laporan/actions';
 import { Button } from '@/components/button';
 import { callAction } from '@/lib/call-action';
 import { hasSummaryMarkup } from '@/lib/summary-format';
 import { formatDateTimeWib } from '@/lib/datetime';
 import type { Proposal } from '@/lib/summary-proposals';
+import { adopt, keepMine, openEditor, settle, takeLatest, typeInto, unsaved, type EditorState, type SummaryChanges } from '@/lib/summary-merge';
 import { SummaryText } from './summary-text';
 
 /**
@@ -21,10 +22,12 @@ import { SummaryText } from './summary-text';
  * tak hilang (pola sama dengan form penilaian). TERKUNCI bila laporan sudah
  * `finalized`: harus "Buka Kembali (ke Draf)" dulu untuk mengedit (cegah ubah diam-diam
  * isi yang sudah dilihat pegawai).
+ *
+ * PER ISIAN (0080): yang dikirim hanya isian yang berubah beserta isi lama yang terakhir dilihat. Isian yang sudah
+ * diubah orang lain tidak ditimpa — ketikan pengguna tetap di layar, isi terbarunya tampil, dan ia memilih salah satu.
  */
 type SaveState = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
-type SaveResult = { ok: true } | { ok: false; error: string };
-type SaveFn = (employeeId: string, vals: Record<string, string>) => Promise<SaveResult>;
+type SaveFn = (employeeId: string, changes: SummaryChanges) => Promise<SaveSummaryResult>;
 
 export function AspectSummaryEditor({
   employeeId, aspects, initial, locked = false, saveAction = saveAspectSummaries,
@@ -45,15 +48,17 @@ export function AspectSummaryEditor({
   /** Usulan dari konektor Claude HRD (0070): baru masuk ringkasan setelah HRD menekan Pakai. */
   proposal?: Proposal & { kind: 'aspect' | 'qual' | 'notes' };
 }) {
-  const [vals, setVals] = useState<Record<string, string>>(() => {
-    const o: Record<string, string> = {};
-    aspects.forEach((a) => { o[a] = initial[a] ?? ''; });
-    return o;
-  });
+  const [state, setState] = useState<EditorState>(() => openEditor(aspects, initial));
+  const { vals, conflicts } = state;
   const [saveState, setSaveState] = useState<SaveState>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
   const router = useRouter();
-  const hydratedRef = useRef(false); // lewati render awal (mount)
-  const savingRef = useRef(false);
+  // Salinan keadaan terkini untuk simpan otomatis yang berjalan di luar render (timer, jawaban server).
+  const live = useRef(state);
+  function update(fn: (s: EditorState) => EditorState) {
+    live.current = fn(live.current);
+    setState(live.current);
+  }
 
   // Usulan Claude: kunci yang sudah dipakai/dibuang langsung hilang tanpa menunggu muat ulang.
   const [gone, setGone] = useState<Set<string>>(new Set());
@@ -62,55 +67,73 @@ export function AspectSummaryEditor({
   const markOf = (k: string) => `${proposal?.at}|${k}`;
   const proposed = locked || !proposal ? [] : aspects.filter((a) => proposal.items[a] && !gone.has(markOf(a)));
 
-  async function settleProposal(keys: string[], use: boolean) {
-    if (!proposal || propBusy || savingRef.current) return;
-    setPropBusy(true); setPropError(null);
-    if (use) {
-      const next = { ...vals };
-      for (const k of keys) next[k] = proposal.items[k];
-      setVals(next);
-      // Simpan DULU; usulan baru dihapus setelah ringkasannya benar-benar tersimpan.
-      savingRef.current = true;
-      const saved = await callAction(() => saveAction(employeeId, next));
-      savingRef.current = false;
-      if (!saved.ok) { setPropBusy(false); setSaveState('error'); setPropError(saved.error); return; }
+  // Simpanan berjalan satu per satu: yang berikutnya menunggu jawaban sebelumnya, jadi dasarnya selalu terbaru.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  function save(): Promise<SaveSummaryResult> {
+    const run = queue.current.then(async (): Promise<SaveSummaryResult> => {
+      const sent = unsaved(live.current);
+      if (Object.keys(sent).length === 0) return { ok: true };
+      setSaveState('saving'); setSaveError(null);
+      const res = await callAction(() => saveAction(employeeId, sent));
+      if (!res.ok) { setSaveState('error'); setSaveError(res.error); return res; }
+      update((s) => settle(s, sent, res.conflicts));
       setSaveState('saved');
+      router.refresh(); // sinkronkan tampilan dgn isi DB
+      return res;
+    });
+    queue.current = run;
+    return run;
+  }
+
+  async function settleProposal(keys: string[], use: boolean) {
+    if (!proposal || propBusy) return;
+    setPropBusy(true); setPropError(null);
+    let done = keys;
+    if (use) {
+      update((s) => keys.reduce((acc, k) => typeInto(acc, k, proposal.items[k]), s));
+      // Simpan DULU; usulan baru dihapus setelah ringkasannya benar-benar tersimpan.
+      const saved = await save();
+      if (!saved.ok) { setPropBusy(false); setPropError(saved.error); return; }
+      done = keys.filter((k) => !(k in live.current.conflicts));
+      if (done.length < keys.length) setPropError('Sebagian usulan belum masuk laporan karena isiannya baru diubah orang lain. Pilih dulu isi yang dipakai di bawah.');
+      if (!done.length) { setPropBusy(false); return; }
     }
-    const res = await callAction(() => dropSummaryProposal({ employeeId, kind: proposal.kind, keys }));
+    const res = await callAction(() => dropSummaryProposal({ employeeId, kind: proposal.kind, keys: done }));
     setPropBusy(false);
     if (!res.ok) { setPropError(res.error); return; }
-    setGone((g) => new Set([...g, ...keys.map(markOf)]));
+    setGone((g) => new Set([...g, ...done.map(markOf)]));
     router.refresh();
   }
 
-  const changed = aspects.some((a) => (vals[a] ?? '') !== (initial[a] ?? ''));
-
-  async function flush() {
-    if (locked || savingRef.current) return;
-    savingRef.current = true; setSaveState('saving');
-    const res = await saveAction(employeeId, vals);
-    savingRef.current = false;
-    setSaveState(res.ok ? 'saved' : 'error');
-    if (res.ok) router.refresh(); // sinkronkan tampilan dgn isi DB
-  }
+  // Isi terbaru dari server (muat ulang, simpanan orang lain): isian yang tak sedang diubah ikut diperbarui.
+  const storedKey = JSON.stringify(aspects.map((a) => [a, initial[a] ?? '']));
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    // Disengaja di effect: menyelaraskan salinan simpan otomatis (ref di luar render) dengan data server yang baru datang.
+    update((s) => adopt(s, aspects, initial));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storedKey]);
 
   // AUTO-SIMPAN: debounce 5s setelah perubahan terakhir.
+  const pendingKey = locked ? '{}' : JSON.stringify(unsaved(state));
   useEffect(() => {
-    if (!hydratedRef.current) { hydratedRef.current = true; return; }
-    if (locked || !changed) return;
+    if (pendingKey === '{}') return;
     // Disengaja: status "menunggu simpan" menyertai timer simpan otomatis (sistem luar = timer + server).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSaveState('pending');
-    const t = setTimeout(() => { void flush(); }, 5000);
+    const t = setTimeout(() => { void save(); }, 5000);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vals]);
+  }, [pendingKey]);
+
+  const clash = aspects.filter((a) => a in conflicts);
 
   if (aspects.length === 0) return null;
 
   const STATUS_TEXT: Record<SaveState, string> = {
     idle: '', pending: 'Perubahan belum disimpan…', saving: 'Menyimpan…',
-    saved: 'Tersimpan otomatis', error: 'Gagal menyimpan — coba ubah lagi',
+    saved: 'Tersimpan otomatis', error: `Belum tersimpan. ${saveError ?? 'Coba ubah lagi.'}`,
   };
 
   return (
@@ -162,12 +185,27 @@ export function AspectSummaryEditor({
             <textarea
               value={vals[a] ?? ''}
               disabled={locked}
-              onChange={(e) => { setVals((v) => ({ ...v, [a]: e.target.value })); }}
-              onBlur={() => { if (!locked && changed) void flush(); }} // simpan segera saat pindah fokus
+              onChange={(e) => { const text = e.target.value; update((s) => typeInto(s, a, text)); }}
+              onBlur={() => { if (!locked) void save(); }} // simpan segera saat pindah fokus
               rows={Math.min(14, Math.max(3, (vals[a] ?? '').split('\n').length + 1))}
               placeholder={`Ringkasan kalibrasi HRD untuk ${noun} "${a}"…`}
               className="block w-full text-[13px] p-3 bg-surface outline-none focus:ring-2 focus:ring-inset focus:ring-brand-tint resize-y text-ink leading-relaxed placeholder:text-ink-soft disabled:bg-neutral-tint disabled:text-ink-soft no-print"
             />
+            {!locked && a in conflicts && (
+              <div className="border-t border-line bg-warn-tint px-3 py-2.5 no-print">
+                <p className="text-xs font-semibold text-warn-ink">
+                  Isian ini baru diubah orang lain. Tulisan Anda di atas belum disimpan. Pilih isi yang dipakai.
+                </p>
+                <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.05em] text-warn-ink">Isi terbaru di laporan</p>
+                {conflicts[a]
+                  ? <SummaryText text={conflicts[a]} className="mt-1 text-[13px] text-ink leading-relaxed" />
+                  : <p className="mt-1 text-[13px] text-ink-soft">Kosong (baru dihapus).</p>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => { update((s) => takeLatest(s, a)); }}>Pakai isi terbaru</Button>
+                  <Button variant="ghost" size="sm" onClick={() => { update((s) => keepMine(s, a)); void save(); }}>Pakai tulisan saya</Button>
+                </div>
+              </div>
+            )}
             {/* Pratinjau berformat (tebal/poin) — selalu dipakai saat cetak/Unduh PDF. */}
             {(vals[a] ?? '').trim() && (
               <div className={`border-t border-line bg-infarm-surface ${hasSummaryMarkup(vals[a] ?? '') ? '' : 'hidden print:block'} print:border-0 print:bg-transparent`}>
@@ -198,7 +236,12 @@ export function AspectSummaryEditor({
             baris kosong = paragraf baru.
           </p>
         )}
-        {!locked && saveState !== 'idle' && (
+        {!locked && clash.length > 0 && (
+          <p className="text-xs font-semibold text-warn-ink no-print">
+            {clash.length} isian belum disimpan karena baru diubah orang lain. Pilih isi yang dipakai di kotak kuning.
+          </p>
+        )}
+        {!locked && saveState !== 'idle' && !(saveState === 'saved' && clash.length > 0) && !(saveState === 'pending' && pendingKey === '{}') && (
           <p className={`flex items-center gap-1 text-xs font-semibold no-print ${
             saveState === 'error' ? 'text-danger-ink' : saveState === 'saved' ? 'text-brand-ink' : 'text-warn-ink'
           }`}>

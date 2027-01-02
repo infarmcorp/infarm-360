@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Check, FileUp, X } from 'lucide-react';
 import { CARD, CardTitle, TABLE_HEAD } from '@/components/infarm-ui';
 import { importSummaries } from './actions';
+import { callAction } from '@/lib/call-action';
 import {
   classifySummaryRows, buildSummaryPayload, SUMMARY_SHEET, SUMMARY_KIND_LABEL,
   type SummaryEmp, type SummaryRow,
@@ -13,11 +14,7 @@ import { PDF_NOTE_KEYS } from '@/lib/pa-pdf';
 
 export type ImportSummaryEmp = SummaryEmp & {
   dept: string;
-  aspectSummaries: Record<string, string>;
-  qualSummaries: Record<string, string>;
-  /** Isian PDF Pegawai (Kesimpulan, Masukan Lain dari Penilai). */
-  pdfNotes: Record<string, string>;
-};
+} & Required<Pick<SummaryEmp, 'aspectSummaries' | 'qualSummaries' | 'pdfNotes'>>;
 
 const STATUS_LABEL: Record<string, string> = { draft: 'Draf', in_review: 'Ditinjau Supervisor', finalized: 'Final' };
 
@@ -55,19 +52,20 @@ export function ImportSummaries({ employees, aspects, questions, periodLabel, se
 
   const payload = useMemo(() => buildSummaryPayload(rows ?? []), [rows]);
   const counts = useMemo(() => {
-    const c = { ok: 0, empty: 0, skip: 0, bad: 0 };
+    const c = { ok: 0, empty: 0, same: 0, skip: 0, bad: 0 };
     (rows ?? []).forEach((r) => {
       if (r.status === 'ok') c.ok += 1; else if (r.status === 'empty') c.empty += 1;
+      else if (r.status === 'same') c.same += 1;
       else if (r.status === 'skip') c.skip += 1; else c.bad += 1;
     });
     return c;
   }, [rows]);
 
   function apply() {
-    if (payload.length === 0) { setMsg({ ok: false, text: 'Tidak ada ringkasan valid yang dapat diimpor.' }); return; }
+    if (payload.length === 0) { setMsg({ ok: false, text: 'Tidak ada ringkasan baru yang dapat diimpor.' }); return; }
     setMsg(null);
     start(async () => {
-      const res = await importSummaries(payload);
+      const res = await callAction(() => importSummaries(payload));
       if (!res.ok) { setMsg({ ok: false, text: res.error }); return; }
       const notes = [
         ...res.skipped.map((s) => `${s.name}: ${s.reason}`),
@@ -120,8 +118,8 @@ export function ImportSummaries({ employees, aspects, questions, periodLabel, se
         {' '}{code('aspek_atau_pertanyaan')}, {code('ringkasan')}. Isian PDF Pegawai berisi dua baris per pegawai: {code('Kesimpulan')} dan {code('Masukan Lain dari Penilai')}. <button type="button" onClick={template} className="text-brand-ink font-semibold hover:underline">Unduh templat (berisi ringkasan saat ini)</button>.
       </p>
       <p className="text-xs text-ink-soft leading-relaxed">
-        Ringkasan di file <strong>menggantikan</strong> seluruh ringkasan jenis yang sama per pegawai; item yang tidak tercantum terhapus.
-        Sel kosong dilewati. Laporan Final tidak diubah.
+        Hanya isian yang tercantum di file dan isinya berbeda yang <strong>diganti</strong>. Isian yang tidak tercantum dan sel kosong tetap seperti semula.
+        Laporan Final tidak diubah.
       </p>
       <p className="text-xs text-ink-soft leading-relaxed">
         Format di dalam sel (pindah baris = Alt+Enter): {code('**teks**')} = tebal · baris diawali {code('- ')} atau {code('* ')} = poin
@@ -137,6 +135,7 @@ export function ImportSummaries({ employees, aspects, questions, periodLabel, se
           <p className="text-xs text-ink-soft">
             <span className="data-value font-semibold text-ink">{counts.ok}</span> ringkasan akan diimpor ·{' '}
             <span className="data-value">{counts.empty}</span> kosong (isi lama tetap) ·{' '}
+            <span className="data-value">{counts.same}</span> sama dengan isi saat ini ·{' '}
             <span className="data-value">{counts.skip}</span> dilewati ·{' '}
             <span className={`data-value ${counts.bad ? 'text-danger-ink font-semibold' : ''}`}>{counts.bad}</span> bermasalah
           </p>
@@ -157,7 +156,7 @@ export function ImportSummaries({ employees, aspects, questions, periodLabel, se
                     <td className="py-1.5 px-2">
                       {r.status === 'ok'
                         ? <span className="inline-flex items-center gap-1 text-brand-ink font-semibold"><Check className="w-3 h-3" aria-hidden />Akan diimpor</span>
-                        : <span className={r.status === 'empty' ? 'text-ink-faint' : r.status === 'skip' ? 'text-warn-ink' : 'text-danger-ink'}>{r.status !== 'empty' && <X className="mr-0.5 inline w-3 h-3 -mt-0.5" aria-hidden />}{r.reason}</span>}
+                        : <span className={r.status === 'empty' || r.status === 'same' ? 'text-ink-soft' : r.status === 'skip' ? 'text-warn-ink' : 'text-danger-ink'}>{r.status !== 'empty' && r.status !== 'same' && <X className="mr-0.5 inline w-3 h-3 -mt-0.5" aria-hidden />}{r.reason}</span>}
                     </td>
                   </tr>
                 ))}

@@ -150,7 +150,7 @@ export default async function ProgressPage() {
             : <span className="font-semibold text-warn-ink">belum ditetapkan — status Tepat Waktu/Terlambat belum bisa dibedakan (atur di Kelola Periode)</span>}
         </p>
       </PageTitle>
-      <ProgressClient rows={rowsOut} targetRows={targetRowsOut} readOnly={viaGrant} />
+      <ProgressClient rows={rowsOut} targetRows={targetRowsOut} readOnly={viaGrant} selfId={user.id} />
     </Shell>
   );
 }

@@ -30,10 +30,9 @@ function setup(target: { is_hrd_admin: boolean; dept: string; role?: string }): 
       { data: { role: target.role ?? 'employee', ...target } },            // data pegawai saat ini
       { error: null },                                                     // update
     ],
-    spv_team_members: [{ error: null }],
   } });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  mockCreate.mockResolvedValue(c as any);
+  mockCreate.mockResolvedValue(Object.assign(c, { rpc: async () => ({ data: null, error: null }) }) as any);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   mockAdmin.mockReturnValue(adminClient() as any);
   return c;

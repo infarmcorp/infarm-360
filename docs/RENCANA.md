@@ -47,6 +47,12 @@ Tanda: ⬜ belum · 🔄 sebagian · 🔑 butuh tindakan pemilik app (akses dash
 ## 2. Harus dikerjakan
 
 ### Rilis & operasional
+- 🔑⬜ **Perbaikan audit 2027-01-02** (pemulihan backup, pengetatan akses penilaian, simpan ringkasan & tim, sandi akun contoh; belum dirilis):
+  - 🔑 jalankan perubahan database **0079** lalu **0080** di staging, jalankan pemeriksaan hak akses, lalu coba;
+  - 🔑 ganti sandi akun contoh yang sudah ada di staging;
+  - 🔑 saat rilis: backup, jalankan 0079 lalu 0080 di production, baru kodenya dirilis;
+  - 🔑 beri tahu HRD: impor ringkasan tidak lagi menghapus isian yang tidak tercantum, dan penilaian sendiri tidak bisa dipaksa selesai;
+  - perbarui halaman Notion terkait saat rilis.
 - 🔑⬜ **Akun Administrator Sistem** (2027-01-02, di `dev`, belum dirilis). Langkah di [TEKNIS.md](TEKNIS.md) §3.8:
   - 🔑 jalankan perubahan database **0078** di staging, buat akunnya, lalu coba;
   - 🔑 nyalakan verifikasi 2 langkah di Gmail-nya, dan beri tahu HRD serta Direksi bahwa akun ini ada;

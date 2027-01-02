@@ -8,6 +8,36 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ## Januari 2027
 
+### 2027-01-02 — Sandi akun contoh dikeluarkan dari kode, pesan jelas bila daftar login gagal (di `dev`, belum dirilis)
+- Akun contoh untuk uji coba tidak lagi punya sandi yang tertulis di kode. Sandinya diisi sendiri di komputer yang membuatnya, dan pembuatan akun
+  contoh ditolak bila sandinya kosong, terlalu pendek, atau tujuannya database production.
+- Di website asli, bila daftar nama di halaman login gagal dimuat, yang tampil kini pesan gagal dan kolom email. Sebelumnya yang muncul nama-nama
+  contoh. Masuk dengan email atau Google tetap bisa.
+
+### 2027-01-02 — Ringkasan laporan dan susunan tim tidak lagi bisa hilang diam-diam (di `dev`, belum dirilis)
+- Bila dua orang mengisi ringkasan laporan yang sama pada waktu bersamaan, isian mereka kini digabung. Sebelumnya yang menyimpan belakangan
+  menghapus tulisan orang lain. Bila keduanya mengubah kotak yang sama, orang kedua diberi tahu, melihat isi terbarunya, dan memilih mana yang
+  dipakai. Tulisannya sendiri tidak hilang.
+- **Impor Ringkasan dari Excel** hanya mengganti isian yang tercantum di file dan isinya berbeda. Aspek yang tidak tercantum kini tetap ada
+  (sebelumnya terhapus).
+- Mengganti atasan pegawai, menyimpan anggota tim koordinator, dan mencabut peran koordinator kini berhasil semuanya atau batal semuanya.
+  Sebelumnya gangguan di tengah jalan bisa membuat pegawai kehilangan atasan atau tim menjadi kosong, kadang dengan pesan "berhasil".
+
+### 2027-01-02 — Pengetatan akses penilaian 360° (di `dev`, belum dirilis)
+- Rating, komentar, dan esai hanya bisa diisi atau diubah oleh penilainya sendiri. Aturan ini kini dijaga langsung di database dan berlaku sama
+  untuk semua peran, termasuk HRD. HRD tetap bisa membaca seperti sebelumnya.
+- **Paksa Selesai** di Progress 360 Feedback tetap ada, tetapi tidak lagi untuk penilaian HRD sendiri: penilaian sendiri diisi lewat menu
+  Penilaian seperti pegawai lain. Bila penilaian ternyata sudah terkirim atau sudah dibatalkan, pesannya kini jelas.
+
+### 2027-01-02 — Pemulihan data dari backup kini lengkap dan diperiksa (di `dev`, belum dirilis)
+- Sebelumnya pemulihan hanya mengembalikan 20 tabel awal. Tabel yang lebih baru (misalnya rencana pengembangan, tim koordinator, riwayat
+  laporan) ikut tersimpan di backup tetapi tidak dipulihkan, dan tidak ada pemberitahuan. Kini semua isi backup dipulihkan, termasuk tabel
+  yang baru dibuat kelak.
+- Backup diperiksa dulu sebelum ada yang ditulis. Berkas hilang atau jumlah data yang tidak cocok membuat pemulihan berhenti. Setelah dimuat,
+  setiap baris dicocokkan lagi; bila ada yang kurang, semuanya dibatalkan dan database kembali seperti semula.
+- Alamat database tujuan ditampilkan sebelum mulai, dengan tanda jelas bila itu production.
+- Tanggal di backup yang dibuat dari laptop tidak lagi mundur satu hari. Backup lama yang telanjur begitu dibetulkan saat dipulihkan.
+
 ### 2027-01-02 — Akun Administrator Sistem terpisah dari HRD Admin (di `dev`, belum dirilis)
 - Pengelola aplikasi kini punya akun sendiri. Sebelumnya ia memakai akun HRD, sehingga Log Aktivitas tidak bisa menunjukkan apakah perubahan
   dibuat HRD atau pengelola aplikasi. Kini tercatat sebagai **Administrator Sistem**, dan Log Aktivitas punya saringan **Dilakukan oleh**.

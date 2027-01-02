@@ -5,16 +5,16 @@
  * ringkasan) agar HRD bisa unduh → sunting di Excel → unggah lagi.
  *
  * Aturan (keputusan pengguna 2026-10-13):
- *  - TIMPA per (pegawai × jenis): bila file memuat ≥1 ringkasan berisi untuk pasangan itu, seluruh
- *    ringkasan jenis tsb diganti isi file — item yang tak tercantum di file TERHAPUS.
- *  - SEL KOSONG dilewati: item tercantum dgn ringkasan kosong TIDAK menghapus isi lama (server
- *    mempertahankan nilai lamanya — dikirim sebagai `null`).
+ *  - Hanya item yang tercantum, berisi, dan berbeda dari isi saat ini yang diubah. Item yang tak tercantum TETAP
+ *    (pemilik 2027-01-02; dulu terhapus). Impor tidak pernah menghapus ringkasan.
+ *  - SEL KOSONG dilewati: item tercantum dgn ringkasan kosong TIDAK menghapus isi lama.
  *  - Satu baris bermasalah (item tak dikenal, terlalu panjang, duplikat) MEMBLOKIR seluruh grup
- *    (pegawai × jenis) — kalau tidak, salah ketik nama aspek akan diam-diam menghapus ringkasan
- *    aspek yang benar.
+ *    (pegawai × jenis), supaya ringkasan seseorang tidak masuk separuh tanpa disadari.
+ *  - Tiap item membawa isi lama yang terlihat di pratinjau (`base`): bila sudah diubah orang lain, server tak menimpanya.
  */
 import { pickField } from './parse';
 import { PDF_NOTE_KEYS } from '@/lib/pa-pdf';
+import { cleanSummary, type SummaryChanges } from '@/lib/summary-merge';
 
 export const SUMMARY_SHEET = 'Ringkasan Naratif';
 export const SUMMARY_MAX_LEN = 2000; // selaras SummariesInput di admin/laporan/actions.ts
@@ -29,7 +29,16 @@ export type SummaryEmp = {
   id: string; code: string; name: string;
   /** Status laporan periode aktif (null = belum ada laporan). */
   status: string | null;
+  /** Ringkasan tersimpan saat halaman dibuka (kosong = belum ada). */
+  aspectSummaries?: Record<string, string>;
+  qualSummaries?: Record<string, string>;
+  /** Isian PDF Pegawai (Kesimpulan, Masukan Lain dari Penilai). */
+  pdfNotes?: Record<string, string>;
 };
+
+/** Isi tersimpan satu item menurut halaman yang sedang dibuka. */
+const storedText = (e: SummaryEmp, kind: SummaryKind, item: string) =>
+  ({ aspect: e.aspectSummaries, qual: e.qualSummaries, notes: e.pdfNotes })[kind]?.[item] ?? '';
 
 export type SummaryContext = {
   employees: SummaryEmp[];
@@ -40,7 +49,7 @@ export type SummaryContext = {
   selfId: string | null;
 };
 
-export type SummaryRowStatus = 'ok' | 'empty' | 'skip' | 'invalid' | 'blocked';
+export type SummaryRowStatus = 'ok' | 'empty' | 'same' | 'skip' | 'invalid' | 'blocked';
 export type SummaryRow = {
   line: number;            // nomor baris Excel (header = baris 1)
   code: string;
@@ -72,7 +81,7 @@ export function normKind(s: string): SummaryKind | null {
 /**
  * Parse + klasifikasi baris impor ringkasan. Baris tanpa kode, jenis, item & ringkasan (baris kosong)
  * dibuang. Urutan status per baris: invalid (data salah) → skip (sengaja dilewati: periode lain /
- * Final / laporan sendiri) → empty (ringkasan kosong) → ok; lalu grup yang memuat baris invalid
+ * Final / laporan sendiri) → empty (ringkasan kosong) → same (sama dengan isi saat ini) → ok; lalu grup yang memuat baris invalid
  * di-`blocked`.
  */
 export function classifySummaryRows(raw: Record<string, unknown>[], ctx: SummaryContext): SummaryRow[] {
@@ -116,6 +125,7 @@ export function classifySummaryRows(raw: Record<string, unknown>[], ctx: Summary
       else {
         seen.set(key, line);
         if (!text) set('empty', 'Ringkasan kosong — isi lama dipertahankan');
+        else if (cleanSummary(text) === cleanSummary(storedText(emp, kind, canon))) set('same', 'Sama dengan isi saat ini');
       }
     }
     rows.push(row);
@@ -127,7 +137,7 @@ export function classifySummaryRows(raw: Record<string, unknown>[], ctx: Summary
     if (r.status === 'invalid' && r.emp && r.kind) badGroups.set(`${r.emp.id}|${r.kind}`, r.line);
   }
   for (const r of rows) {
-    if ((r.status === 'ok' || r.status === 'empty') && r.emp && r.kind) {
+    if ((r.status === 'ok' || r.status === 'empty' || r.status === 'same') && r.emp && r.kind) {
       const bad = badGroups.get(`${r.emp.id}|${r.kind}`);
       if (bad != null) { r.status = 'blocked'; r.reason = `Tidak diimpor — ada masalah di baris ${bad} untuk pegawai & jenis yang sama`; }
     }
@@ -135,49 +145,22 @@ export function classifySummaryRows(raw: Record<string, unknown>[], ctx: Summary
   return rows;
 }
 
-/** Payload per pegawai: kunci → teks baru, atau `null` = sel kosong (pertahankan isi lama). */
+/** Payload per pegawai: kunci → teks baru + isi lama yang terlihat di pratinjau. */
 export type SummaryImportItem = {
   employeeId: string;
-  aspect?: Record<string, string | null>;
-  qual?: Record<string, string | null>;
-  notes?: Record<string, string | null>;
+  aspect?: SummaryChanges;
+  qual?: SummaryChanges;
+  notes?: SummaryChanges;
 };
 
-/**
- * Kelompokkan baris 'ok'/'empty' menjadi payload server. Grup (pegawai × jenis) hanya dikirim bila
- * memuat ≥1 ringkasan berisi — grup yang semuanya kosong tak menimpa apa pun.
- */
+/** Kelompokkan baris 'ok' menjadi payload server; baris lain tak dikirim (isinya tetap). */
 export function buildSummaryPayload(rows: SummaryRow[]): SummaryImportItem[] {
   const by = new Map<string, SummaryImportItem>();
-  const hasText = new Set<string>();
   for (const r of rows) {
-    if ((r.status !== 'ok' && r.status !== 'empty') || !r.emp || !r.kind) continue;
+    if (r.status !== 'ok' || !r.emp || !r.kind) continue;
     const it = by.get(r.emp.id) ?? { employeeId: r.emp.id };
-    const map = (it[r.kind] ??= {});
-    map[r.item] = r.status === 'ok' ? r.text : null;
-    if (r.status === 'ok') hasText.add(`${r.emp.id}|${r.kind}`);
+    (it[r.kind] ??= {})[r.item] = { base: storedText(r.emp, r.kind, r.item), value: r.text };
     by.set(r.emp.id, it);
   }
-  const out: SummaryImportItem[] = [];
-  for (const it of by.values()) {
-    for (const k of SUMMARY_KINDS) if (!hasText.has(`${it.employeeId}|${k}`)) delete it[k];
-    if (it.aspect || it.qual || it.notes) out.push(it);
-  }
-  return out;
-}
-
-/**
- * Terapkan TIMPA + sel-kosong-dilewati ke isi lama: hasil = item berisi dari file + isi lama untuk
- * item yang selnya kosong. Item yang tak tercantum di file terhapus.
- */
-export function mergeSummaryOverwrite(
-  existing: Record<string, string> | undefined,
-  incoming: Record<string, string | null>,
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(incoming)) {
-    const val = v != null ? v.trim() : (existing?.[k] ?? '').trim();
-    if (val) out[k] = val;
-  }
-  return out;
+  return [...by.values()];
 }

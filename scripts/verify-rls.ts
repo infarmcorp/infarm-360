@@ -65,6 +65,8 @@ const FIX: Record<string, Fixture> = {
   DIR: { code: 'RLSTEST-DIR', email: 'rlstest.dir@infarm.test', name: 'RLS Test Dir', role: 'direksi' },
   // HRD TERBATAS: izin HRD Admin tapi hanya bagian Ekspor (hrd_sections) — uji 0045.
   HRL: { code: 'RLSTEST-HRL', email: 'rlstest.hrl@infarm.test', name: 'RLS Test HRD Terbatas', role: 'employee' },
+  // HRD TERBATAS bagian Progress saja — uji 0079.
+  HRP: { code: 'RLSTEST-HRP', email: 'rlstest.hrp@infarm.test', name: 'RLS Test HRD Progress', role: 'employee' },
   // ADMIN APLIKASI (0078): izin HRD + penanda 'aplikasi'.
   APP: { code: 'RLSTEST-APP', email: 'rlstest.app@infarm.test', name: 'RLS Test Administrator Sistem', role: 'employee' },
 };
@@ -133,6 +135,8 @@ async function setup() {
   { const { error } = await admin.from('employees').insert(empRows); if (error) throw new Error('employees: ' + error.message); }
   { const { error } = await admin.from('employees').update({ is_hrd_admin: true, hrd_sections: ['ekspor'] }).eq('id', id.HRL);
     if (error) throw new Error('employees (HRL): ' + error.message); }
+  { const { error } = await admin.from('employees').update({ is_hrd_admin: true, hrd_sections: ['progress'] }).eq('id', id.HRP);
+    if (error) throw new Error('employees (HRP): ' + error.message); }
   { const { error } = await admin.from('employees').update({ is_hrd_admin: true, is_external: true, hrd_sections: ['aplikasi'] }).eq('id', id.APP);
     if (error) throw new Error('employees (APP): ' + error.message); }
   // Tim: SPV→EMP, SP2→OTH.
@@ -196,6 +200,98 @@ async function setup() {
   { const { error } = await admin.from('assessment_qual_answers').insert({
       assessment_id: aid.asmtId, question_id: aid.qId, answer: 'ESAI RAHASIA RLS',
     }); if (error) throw new Error('assessment_qual_answers: ' + error.message); }
+}
+
+/**
+ * 0079: isi penilaian hanya ditulis penilainya; HRD hanya punya Paksa Selesai untuk milik orang lain.
+ * Dijalankan untuk HRD penuh dan HRD terbatas bagian Progress, masing-masing dengan pasangan penilaian sendiri.
+ */
+async function verifyAssessmentOwner() {
+  const must = <T,>(r: { data: T; error: { message: string } | null }, what: string) => { if (r.error) throw new Error(`${what}: ${r.error.message}`); return r.data as NonNullable<T>; };
+  const LONG = 'Bukti perilaku yang cukup panjang';
+  const row = async (asmtId: string) => must(await admin.from('assessments').select('*').eq('id', asmtId).maybeSingle(), 'baca penilaian');
+
+  for (const [key, label] of [['HRD', 'HRD penuh'], ['HRP', 'HRD bagian Progress']] as const) {
+    const me = id[key];
+    const other = key === 'HRD' ? id.SP2 : id.SPV; // penilai lain yang dipakai untuk kelompok uji ini
+    const pair = (assessor_id: string, target_id: string) => ({ period_id: aid.periodId, assessor_id, target_id });
+    must(await admin.from('mappings').insert([
+      { ...pair(other, id.EMP), relation: 'Cross' }, { ...pair(other, id.OTH), relation: 'Cross' }, { ...pair(other, me), relation: 'Cross' },
+      { ...pair(other, id.DIR), relation: 'Cross' }, { ...pair(me, id.EMP), relation: 'Cross' }, { ...pair(me, id.OTH), relation: 'Cross' },
+    ]).select('id'), 'pemetaan uji');
+    // Draf & terkirim milik orang lain (salah satunya TENTANG HRD itu sendiri), lengkap dengan isinya.
+    const draft = must(await admin.from('assessments').insert({ ...pair(other, id.EMP), status: 'draft' }).select('id').single(), 'draf').id;
+    const sent = must(await admin.from('assessments').insert({ ...pair(other, me), status: 'submitted' }).select('id').single(), 'terkirim').id;
+    for (const a of [draft, sent]) {
+      must(await admin.from('assessment_indicator_scores').insert({ assessment_id: a, indicator_id: aid.indId, rating: 2, comment: LONG }).select('rating'), 'rating uji');
+      must(await admin.from('assessment_qual_answers').insert({ assessment_id: a, question_id: aid.qId, answer: LONG }).select('answer'), 'esai uji');
+    }
+    const c = await loginAs(FIX[key].email);
+    const denied = (r: { data: unknown[] | null; error: unknown }) => !!r.error || (r.data?.length ?? 0) === 0;
+    const scores = () => c.from('assessment_indicator_scores');
+    const essays = () => c.from('assessment_qual_answers');
+
+    for (const [a, what] of [[draft, 'draf orang lain'], [sent, 'penilaian terkirim tentang dirinya']] as const) {
+      check(`${label} UBAH rating/komentar ${what} DITOLAK [0079]`, denied(await scores().update({ rating: 5, comment: LONG + '!' }).eq('assessment_id', a).select('rating')));
+      check(`${label} TIMPA rating ${what} (upsert) DITOLAK [0079]`, denied(await scores().upsert({ assessment_id: a, indicator_id: aid.indId, rating: 5, comment: LONG }).select('rating')));
+      check(`${label} HAPUS rating ${what} DITOLAK [0079]`, denied(await scores().delete().eq('assessment_id', a).select('rating')));
+      check(`${label} UBAH esai ${what} DITOLAK [0079]`, denied(await essays().update({ answer: 'DIUBAH' }).eq('assessment_id', a).select('answer')));
+      check(`${label} HAPUS esai ${what} DITOLAK [0079]`, denied(await essays().delete().eq('assessment_id', a).select('answer')));
+      check(`${label} HAPUS kepala ${what} DITOLAK [0079]`, denied(await c.from('assessments').delete().eq('id', a).select('id')));
+      check(`${label} GANTI yang dinilai pada ${what} DITOLAK [0079]`, denied(await c.from('assessments').update({ target_id: id.DIR, status: 'submitted' }).eq('id', a).select('id')));
+      check(`${label} GANTI penilai pada ${what} DITOLAK [0079]`, denied(await c.from('assessments').update({ assessor_id: me }).eq('id', a).select('id')));
+      check(`${label} tetap BACA ${what} (kontrol positif) [0079]`, ((await scores().select('rating').eq('assessment_id', a)).data ?? [])[0]?.rating === 2
+        && ((await essays().select('answer').eq('assessment_id', a)).data ?? [])[0]?.answer === LONG);
+    }
+    check(`${label} KEMBALIKAN penilaian terkirim orang lain ke draf DITOLAK [0079]`, denied(await c.from('assessments').update({ status: 'draft' }).eq('id', sent).select('id')));
+    check(`${label} BATALKAN penilaian langsung lewat API DITOLAK [0079]`, denied(await c.from('assessments').update({ status: 'invalidated' }).eq('id', sent).select('id')));
+    check(`${label} BUAT draf atas nama penilai lain DITOLAK [0079]`, denied(await c.from('assessments').insert({ ...pair(other, id.DIR), status: 'draft' }).select('id')));
+    if (key === 'HRD') {
+      // Menghapus soal yang sudah dipakai ikut menghapus isi penilaian → harus tertahan.
+      check(`${label} HAPUS indikator yang sudah dinilai DITOLAK [0079]`, denied(await c.from('indicators').delete().eq('id', aid.indId).select('id')));
+      check(`${label} HAPUS periode yang berisi penilaian lewat API DITOLAK [0079]`, denied(await c.from('periods').delete().eq('id', aid.periodId).select('id')));
+    }
+
+    // Paksa Selesai — bentuk yang sama dengan forceComplete di aplikasi.
+    const force = (target: string) => c.from('assessments').upsert(
+      { ...pair(other, target), status: 'submitted', submitted_at: new Date().toISOString() }, { onConflict: 'period_id,assessor_id,target_id' });
+    { const { error } = await force(id.EMP); const r = await row(draft);
+      check(`${label} PAKSA SELESAI draf DIIZINKAN & bertanda dipaksa HRD (kontrol positif) [0079]`, !error && r.status === 'submitted' && r.forced_by_hrd === true, error?.message ?? ''); }
+    { const { error } = await force(id.OTH);
+      const { data: r } = await admin.from('assessments').select('status, forced_by_hrd').match(pair(other, id.OTH)).maybeSingle();
+      check(`${label} PAKSA SELESAI yang belum mulai DIIZINKAN & bertanda dipaksa HRD (kontrol positif) [0079]`, !error && r?.status === 'submitted' && r?.forced_by_hrd === true, error?.message ?? ''); }
+    check(`Isi draf tidak berubah setelah Paksa Selesai [0079]`, ((await admin.from('assessment_indicator_scores').select('rating').eq('assessment_id', draft)).data ?? [])[0]?.rating === 2);
+
+    // HRD sebagai penilai: aturan pegawai biasa.
+    check(`${label} KIRIM penilaiannya sendiri tanpa isi DITOLAK [0079]`, denied(await c.from('assessments').insert({ ...pair(me, id.OTH), status: 'submitted' }).select('id')));
+    const own = await c.from('assessments').insert({ ...pair(me, id.EMP), status: 'draft' }).select('id').single();
+    check(`${label} BUAT draf penilaiannya sendiri DIIZINKAN (kontrol positif) [0079]`, !own.error, own.error?.message ?? '');
+    if (own.data) {
+      const a = own.data.id;
+      const s = await scores().upsert({ assessment_id: a, indicator_id: aid.indId, rating: 4, comment: LONG });
+      const e = await essays().upsert({ assessment_id: a, question_id: aid.qId, answer: LONG });
+      const k = await c.from('assessments').update({ status: 'submitted' }).eq('id', a).select('id');
+      const r = await row(a);
+      check(`${label} ISI & KIRIM penilaiannya sendiri DIIZINKAN, tanpa tanda dipaksa (kontrol positif) [0079]`,
+        !s.error && !e.error && !denied(k) && r.status === 'submitted' && r.forced_by_hrd === false, (s.error ?? e.error ?? k.error)?.message ?? '');
+      check(`${label} KEMBALIKAN penilaiannya sendiri ke draf DITOLAK [0079]`, denied(await c.from('assessments').update({ status: 'draft' }).eq('id', a).select('id')));
+      check(`${label} HAPUS penilaiannya sendiri yang terkirim DITOLAK [0079]`, denied(await c.from('assessments').delete().eq('id', a).select('id')));
+      await admin.from('periods').update({ form_open: false }).eq('id', aid.periodId);
+      check(`${label} UBAH penilaiannya sendiri saat form DITUTUP DITOLAK [0079]`, denied(await scores().update({ rating: 5 }).eq('assessment_id', a).select('rating')));
+      await admin.from('periods').update({ form_open: true }).eq('id', aid.periodId);
+
+      // Jalur server: batalkan, pulihkan, hapus draf.
+      const inv = await admin.from('assessments').update({ status: 'invalidated', invalidated_at: new Date().toISOString(), invalidated_by: me, invalid_reason: 'uji RLS' }).eq('id', a).select('id');
+      check('Server BATALKAN validitas DIIZINKAN (kontrol positif) [0079]', !denied(inv), inv.error?.message ?? '');
+      check(`${label} PULIHKAN sendiri penilaiannya yang dibatalkan DITOLAK [0079]`, denied(await c.from('assessments').update({ status: 'submitted', invalidated_at: null, invalidated_by: null, invalid_reason: null }).eq('id', a).select('id')));
+      const back = await admin.from('assessments').update({ status: 'submitted', invalidated_at: null, invalidated_by: null, invalid_reason: null }).eq('id', a).select('id');
+      check('Server PULIHKAN validitas DIIZINKAN (kontrol positif) [0079]', !denied(back), back.error?.message ?? '');
+    }
+    must(await admin.from('assessments').insert({ ...pair(other, id.DIR), status: 'draft' }).select('id'), 'draf kedua');
+    const gone = await admin.from('assessments').delete().match(pair(other, id.DIR)).select('id');
+    check('Server HAPUS draf DIIZINKAN (kontrol positif) [0079]', !denied(gone), gone.error?.message ?? '');
+    await c.auth.signOut();
+  }
 }
 
 async function loginAs(email: string): Promise<SupabaseClient> {
@@ -586,6 +682,9 @@ async function main() {
       check('Administrator Sistem masuk pemetaan 360° DITOLAK database [0078]', !!mErr);
       await app.auth.signOut(); await hrd.auth.signOut();
     }
+
+    console.log('\n== PENILAIAN HANYA MILIK PENILAINYA (0079) ==');
+    await verifyAssessmentOwner();
 
     console.log(`\n== HASIL: ${pass} lolos, ${fail} gagal ==`);
   } finally {

@@ -13,7 +13,7 @@ const mockCreate = vi.mocked(createClient);
 const mockAdmin = vi.mocked(createAdminClient);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function use(c: MockClient) { mockCreate.mockResolvedValue(c as any); }
+function use(c: MockClient) { mockCreate.mockResolvedValue(Object.assign(c, { rpc: async () => ({ data: null, error: null }) }) as any); } // fungsi 0080 berhasil; rinciannya di team-write.test.ts
 
 const HRD = { role: 'hrd', is_hrd_admin: false };
 const UID = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -92,11 +92,8 @@ describe('setCoordinator — validasi input & otorisasi', () => {
     expect(r.ok).toBe(true);
   });
 
-  it('pencabutan (value=false) ikut membersihkan coordinator_team_members', async () => {
-    use(makeClient({ user: { id: UID }, tables: {
-      employees: [{ data: HRD }, { data: { name: 'Rina' } }, { error: null }],
-      coordinator_team_members: [{ error: null }],
-    } }));
+  it('pencabutan (value=false) diizinkan (tim ikut dikosongkan: team-write.test.ts)', async () => {
+    use(makeClient({ user: { id: UID }, tables: { employees: [{ data: HRD }, { data: { name: 'Rina' } }] } }));
     const r = await setCoordinator(EMP, false);
     expect(r.ok).toBe(true);
   });
@@ -182,7 +179,7 @@ describe('setCoordinatorTeam — anggota wajib SEDIVISI dgn koordinator (2026-10
         { data: [{ id: A, name: 'Citra', dept: 'Sales' }, { id: B, name: 'Dodi', dept: 'Sales' }] },
       ],
       // A sudah di tim koordinator ini sendiri → bukan halangan.
-      coordinator_team_members: [{ data: [{ coordinator_id: COORD, employee_id: A }] }, { error: null }, { error: null }],
+      coordinator_team_members: [{ data: [{ coordinator_id: COORD, employee_id: A }] }],
     } }));
     const r = await setCoordinatorTeam(COORD, [A, B]);
     expect(r.ok).toBe(true);

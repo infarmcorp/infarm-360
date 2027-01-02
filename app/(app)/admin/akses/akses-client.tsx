@@ -123,7 +123,7 @@ export function AksesClient({
   /** Jalankan aksi server + tampilkan status pada baris; patch state lokal bila sukses. */
   function run(id: string, fn: () => Promise<{ ok: boolean; msg?: string; error?: string }>, patch?: () => void) {
     startTransition(async () => {
-      const res = await fn();
+      const res = await callAction(fn);
       if (res.ok) { patch?.(); setMsg({ id, text: res.msg ?? 'Tersimpan.', ok: true }); }
       else setMsg({ id, text: res.error ?? 'Gagal.', ok: false });
     });

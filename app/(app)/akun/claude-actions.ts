@@ -34,7 +34,7 @@ export async function setClaudeWrite(raw: unknown): Promise<{ ok: true } | { ok:
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: 'Sesi berakhir. Silakan login ulang.' };
   const who = await mcpEligibility(user.id);
-  if (!who.ok) return { ok: false, error: who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan HRD.' : 'Akun Anda tidak dapat memakai koneksi Claude.' };
+  if (!who.ok) return { ok: false, error: who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan. Hubungi HRD bila perlu dibuka kembali.' : 'Akun Anda tidak dapat memakai koneksi Claude.' };
   if (write.data && !canWriteRole(who.actor.role)) return { ok: false, error: 'Izin Tulis belum tersedia untuk Direksi.' };
   if (!(await setMcpWrite(user.id, write.data))) return { ok: false, error: 'Izin belum bisa diubah. Hubungi admin aplikasi.' };
   await logClaudeChange(user.id, write.data ? 'write_on' : 'write_off', who.actor.name);

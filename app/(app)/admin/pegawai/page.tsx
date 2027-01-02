@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { canSection } from '@/lib/auth/roles';
+import { canSection, withoutAppAdmin } from '@/lib/auth/roles';
 import { PegawaiClient, type EmpRow, type SpvOpt } from './pegawai-client';
 import { PegawaiImport } from './pegawai-import';
 import { CARD, PageTitle } from '@/components/infarm-ui';
@@ -21,7 +21,7 @@ export default async function PegawaiPage() {
 
   const { data: emps } = await supabase
     .from('employees').select('id, emp_code, name, nickname, dept, role, is_hrd_admin, is_external, is_coordinator, hrd_sections, is_active, joined_on, left_on').order('emp_code');
-  const list = emps ?? [];
+  const list = withoutAppAdmin(emps);
 
   // Atasan per pegawai (1 SPV utama untuk tampilan; relasi DB tetap many-to-many).
   const { data: teams } = await supabase.from('spv_team_members').select('spv_id, employee_id');

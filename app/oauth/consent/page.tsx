@@ -36,7 +36,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   if (!who.ok) {
     return (
       <Shell title="Koneksi Tidak Tersedia">
-        <Text>{who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan HRD. Hubungi HRD bila perlu dibuka kembali.' : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
+        <Text>{who.reason === 'blocked' ? 'Koneksi Claude untuk akun Anda sedang dimatikan. Hubungi HRD bila perlu dibuka kembali.' : 'Akun Anda tidak dapat memakai koneksi ini. Hubungi HRD.'}</Text>
       </Shell>
     );
   }

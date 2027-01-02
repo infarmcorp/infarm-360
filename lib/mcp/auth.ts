@@ -29,5 +29,5 @@ export async function authenticateMcp(req: Request): Promise<McpAuth> {
   if (who.ok) return who;
   return who.reason === 'error'
     ? { ok: false, status: 503, error: 'Gagal memeriksa akun' }
-    : { ok: false, status: 403, error: who.reason === 'blocked' ? 'Koneksi Claude untuk akun ini dimatikan HRD' : 'Akun tidak aktif' };
+    : { ok: false, status: 403, error: who.reason === 'blocked' ? 'Koneksi Claude untuk akun ini dimatikan' : 'Akun tidak aktif' };
 }

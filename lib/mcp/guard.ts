@@ -1,6 +1,6 @@
 /**
  * Pengaman pintu MCP setelah identitas dipastikan (identitas tetap hanya di auth.ts / authenticateMcp):
- *   1. Saklar darurat di database (0071) — HRD penuh mematikan semua panggilan Claude tanpa deploy.
+ *   1. Saklar darurat di database (0071) — Administrator Sistem mematikan semua panggilan Claude tanpa deploy.
  *   2. Batas permintaan per orang per menit (audit MCP temuan 8), dihitung dari catatan pemakaian.
  *   3. Satu permintaan per kiriman dan ukuran kiriman dibatasi (dibaca di route).
  * Gagal membaca = ditolak (gagal tertutup).
@@ -15,7 +15,7 @@ export const MCP_MAX_BODY = 256 * 1024;
 /** Batas waktu satu alat; route diberi sedikit lebih (maxDuration). */
 export const MCP_TOOL_TIMEOUT_MS = 25_000;
 
-export const SWITCH_OFF = 'Koneksi Claude sedang dimatikan HRD. Coba lagi nanti atau hubungi HRD.';
+export const SWITCH_OFF = 'Koneksi Claude sedang dimatikan. Coba lagi nanti atau hubungi HRD.';
 
 /** Saklar darurat. Baris tidak ada / tabel belum dibuat = tidak pernah dimatikan; galat lain = mati. */
 export async function mcpSwitchOn(): Promise<boolean> {
@@ -24,7 +24,7 @@ export async function mcpSwitchOn(): Promise<boolean> {
   return data?.enabled !== false;
 }
 
-/** Simpan saklar darurat (HRD penuh, app/(app)/admin/akses/claude-actions.ts). */
+/** Simpan saklar darurat (Administrator Sistem, app/(app)/admin/akses/claude-actions.ts). */
 export async function setMcpSwitch(enabled: boolean, by: string): Promise<boolean> {
   const { error } = await createAdminClient().from('mcp_settings')
     .upsert({ id: 1, enabled, updated_by: by, updated_at: new Date().toISOString() }, { onConflict: 'id' });

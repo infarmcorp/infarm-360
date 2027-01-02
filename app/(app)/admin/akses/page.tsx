@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
-import { isFullHrd, GRANTABLE_PAGES, GRANTABLE_PAGE_LABELS, GRANTABLE_PAGE_KIND, PAGE_SCOPES, PAGE_SCOPE_LABELS } from '@/lib/auth/roles';
+import { isAppAdmin, isFullHrd, GRANTABLE_PAGES, GRANTABLE_PAGE_LABELS, GRANTABLE_PAGE_KIND, PAGE_SCOPES, PAGE_SCOPE_LABELS } from '@/lib/auth/roles';
 import { ACCESS_AUDIT_ACTIONS } from '@/lib/audit/log';
 import { AksesClient, type AksesEmployee } from './akses-client';
 import { type AksesLogRow } from './akses-log';
@@ -113,14 +113,15 @@ export default async function AdminAksesPage({
         employees={employees} pages={pages} scopes={scopes} coordTeams={coordTeams} meId={user.id}
         initialTab={initialTab}
         logRows={logRows} logPage={logPage} logPageSize={LOG_PAGE_SIZE} logTotal={logCount ?? 0}
-        claude={mcpEnabled() ? await loadClaudeAccess(admin) : null}
+        // Tab Koneksi Claude hanya untuk Administrator Sistem; aksinya memeriksa sendiri (claude-actions.ts).
+        claude={isAppAdmin(me) && mcpEnabled() ? await loadClaudeAccess(admin) : null}
       />
     </Shell>
   );
 }
 
 /**
- * Pemakaian koneksi Claude per pegawai aktif (akses otomatis sejak 2026-12-29) + blokir HRD (0076), saklar darurat &
+ * Pemakaian koneksi Claude per pegawai aktif (akses otomatis sejak 2026-12-29) + blokir (0076), saklar darurat &
  * pegawai yang dibuka (0071). Tabel 0068 belum ada / gagal baca → `ready: false`. Bagian 0071 belum ada → saklar `null`, daftar dibuka kosong.
  */
 async function loadClaudeAccess(admin: ReturnType<typeof createAdminClient>): Promise<ClaudeAccessData> {

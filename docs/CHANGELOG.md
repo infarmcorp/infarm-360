@@ -6,6 +6,17 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
 
 ---
 
+## Januari 2027
+
+### 2027-01-02 — Akun Administrator Sistem terpisah dari HRD Admin (di `dev`, belum dirilis)
+- Pengelola aplikasi kini punya akun sendiri. Sebelumnya ia memakai akun HRD, sehingga Log Aktivitas tidak bisa menunjukkan apakah perubahan
+  dibuat HRD atau pengelola aplikasi. Kini tercatat sebagai **Administrator Sistem**, dan Log Aktivitas punya saringan **Dilakukan oleh**.
+- Akun ini bisa membantu HRD seperti biasa (pemetaan, pertanyaan, periode, pemantauan). Review & Finalisasi hanya bisa dilihat: meringkas,
+  merilis, dan memfinalisasi tetap keputusan HRD.
+- Mematikan dan memblokir Koneksi Claude kini hanya bisa dilakukan akun ini. Tab Koneksi Claude di Manajemen Akses tidak tampil lagi untuk HRD, supaya HRD fokus pada penilaian.
+- Masuknya hanya lewat Google, dan namanya tidak ada di daftar nama halaman login, Kelola Pegawai, maupun pemetaan. HRD dan Direksi tetap
+  melihatnya sebagai pelaku di Log Aktivitas.
+
 ## Desember 2026
 
 ### 2026-12-31 — Claude selalu memakai aturan penulisan ringkasan dari HRD (di `dev`, belum dirilis)
@@ -21,6 +32,8 @@ Daftar perubahan database bernomor ada di [TEKNIS.md](TEKNIS.md) §6. Rincian pe
   diringkas. Claude juga bisa menyebut semua syarat meringkas bila ditanya.
 - Pertanyaan seperti "laporan kuartal ini sudah berapa yang Final?" kini dijawab dengan angka kuartal yang sedang berjalan dan kuartal
   sebelumnya sekaligus (atau Claude bertanya dulu), bukan diam-diam memilih salah satu.
+- Bila HRD meminta ringkasan tanpa menyebut pegawainya, Claude bertanya dulu pegawai yang mana; baru memilih acak dari yang
+  sudah siap bila HRD menjawab terserah.
 - Claude tidak memakai aturan yang ditempel atau dilampirkan di chat: aturan hanya berlaku bila disimpan di website.
 - Setelah perubahan ini terpasang, buka chat baru di Claude agar petunjuk terbaru terbaca.
 

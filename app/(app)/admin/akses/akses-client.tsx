@@ -83,7 +83,7 @@ export function AksesClient({
 }: {
   employees: AksesEmployee[]; pages: PageOpt[]; scopes: ScopeOpt[]; coordTeams: Record<string, string[]>; meId: string;
   initialTab?: string; logRows: AksesLogRow[]; logPage: number; logPageSize: number; logTotal: number;
-  /** null = koneksi Claude tidak aktif di lingkungan ini (tab disembunyikan). */
+  /** null = tab disembunyikan: bukan Administrator Sistem (0078), atau koneksi Claude tidak dipasang di lingkungan ini. */
   claude: ClaudeAccessData | null;
 }) {
   const [rows, setRows] = useState(employees);

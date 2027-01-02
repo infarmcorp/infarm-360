@@ -122,11 +122,11 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('saklar darurat (0071)', () => {
-  it('dimatikan HRD = semua panggilan ditolak sebelum alat mana pun berjalan', async () => {
+  it('dimatikan = semua panggilan ditolak sebelum alat mana pun berjalan', async () => {
     tables.mcp_settings = [{ id: 1, enabled: false }];
     const res = await call('tools/call', { name: 'laporan_pegawai', arguments: { pegawai: 'Budi' } });
     expect(res.status).toBe(503);
-    expect((await res.json()).error).toContain('dimatikan HRD');
+    expect((await res.json()).error).toContain('sedang dimatikan');
     expect(teamLoader).not.toHaveBeenCalled();
     expect(usage()).toEqual([]);
   });
@@ -139,13 +139,13 @@ describe('saklar darurat (0071)', () => {
     tables.mcp_settings = [];
     expect((await call('tools/list')).status).toBe(200);
   });
-  it('hanya HRD penuh yang bisa mengubahnya, dan tercatat di Log Akses', async () => {
-    as(HRD);
+  it('hanya Administrator Sistem yang bisa mengubahnya (0078), dan tercatat di Log Akses', async () => {
+    as({ ...HRD, role: 'employee', hrd_sections: ['aplikasi'] });
     expect(await setClaudeSwitch(false)).toEqual({ ok: true });
     expect(writes('mcp_settings')).toMatchObject([{ op: 'upsert', payload: { id: 1, enabled: false, updated_by: 'u1' } }]);
     expect(logHrdAction.mock.calls[0][0]).toMatchObject({ action: 'access.claude_switch', summary: expect.stringContaining('Mematikan') });
     expect(ACCESS_AUDIT_ACTIONS).toContain('access.claude_switch');
-    for (const o of [{ role: 'spv' }, { role: 'direksi' }, { ...HRD, hrd_sections: ['laporan'] }]) {
+    for (const o of [HRD, { role: 'spv' }, { role: 'direksi' }, { ...HRD, hrd_sections: ['laporan'] }]) {
       as(o);
       expect((await setClaudeSwitch(true)).ok, JSON.stringify(o)).toBe(false);
     }

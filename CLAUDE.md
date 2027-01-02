@@ -17,6 +17,9 @@ Peran (`employees.role`, logika di `lib/auth/roles.ts`):
   `hrd_mode` = `admin` | `spv` (base); **default login = base**.
 - **Direksi** — Dashboard Organisasi, ACC suksesi, ACC laporan **Manager**, SPV tanpa manager, dan pegawai tanpa atasan (laporan lain ditolak),
   Tinjauan Hasil Akhir (read-only).
+- **Administrator Sistem** (0078, pemilik 2027-01-02) — akun developer, bukan pegawai: `hrd_sections = {aplikasi}` (`isAppAdmin`). Semua menu HRD, Review &
+  Finalisasi **lihat saja**, satu-satunya pengatur Koneksi Claude (tab di Manajemen Akses, tak tampil untuk HRD; halaman sendiri ditolak pemilik 2027-01-02). Login Google
+  saja; tak boleh tampil di daftar pegawai mana pun (`withoutAppAdmin`, dikunci `tests/app-admin.test.ts`) tetapi **tetap** tampil sebagai pelaku di log. TEKNIS.md §3.8.
 - Tambahan sebagai **izin**, bukan peran baru: **Koordinator** (`is_coordinator` + `coordinator_team_members`)
   dan **grant halaman berlingkup** (`page_grants`).
 
@@ -55,7 +58,7 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   Vitest. Deploy Vercel (auto dari `main`, preview tiap branch). CI `.github/workflows/ci.yml` (test +
   typecheck + lint + build; lint bersih sejak 2026-10-16 — jangan tambah temuan baru). Backup harian `.github/workflows/backup.yml`. npm.
 - Supabase production ref `beajoczjpywozavatzmf`; ada project staging terpisah. 31 tabel publik, migrasi
-  `supabase/migrations/0001`–`0077` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
+  `supabase/migrations/0001`–`0078` (0060 `ai_settings` & 0064 = eksperimen dev, belum wajib di production). **Production berjalan tanpa API LLM**:
   "Ringkas otomatis"/Pengaturan AI (`lib/ai/`, `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` — Claude dibatasi tiga model 5.5, Gemini empat model `GEMINI_ALLOWED`, penyedia dipilih dari nama model) hanya dev/staging dan mati otomatis di production; ringkasan
   HRD ditulis manual. Jangan sebut fitur AI di PANDUAN/Notion selama belum dirilis. Route `/api/cron/*` tanpa sesi (dikecualikan di `lib/supabase/middleware.ts`)
   → **wajib** cek `Bearer $CRON_SECRET` sendiri, gagal tertutup. Email Rilis terjadwal dipicu GitHub Actions
@@ -195,11 +198,11 @@ PANDUAN/RENCANA/CHANGELOG ditulis **bahasa Indonesia awam** (tanpa RLS, nama fun
   dan `simpan_usulan_ringkasan` (`summary_proposals`, HRD bagian Laporan, kode pegawai persis; masuk laporan setelah HRD menekan Pakai; **aturan penulisannya
   diatur HRD penuh** (`isFullHrd`, menu Administrasi) di halaman Aturan Penulisan Ringkasan, satu dokumen unggah Word/.md + unduh Word/.md + pratinjau, tabel kosong `summary_rules` 0077 — pemilik 2026-12-30: **jangan** tanam aturan/cadangan di kode; Claude wajib memanggil `bahan_ringkasan` sebelum menulis dan `simpan_usulan_ringkasan` menolak `versi_aturan` yang bukan versi terbaru; keduanya juga menolak selama penilaian wajib untuk pegawai itu belum masuk semua; bila hanya opsional yang belum, wajib konfirmasi pengguna `lanjut_tanpa_opsional`, pemilik 2026-12-31), keduanya di
   balik satu izin Tulis `mcp_access.can_write` (dipilih orangnya, bawaan mati, **Direksi tidak pernah** — `canWriteRole`). Claude **jangan** menulis
-  langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (HRD penuh, Log
+  langsung ke `development_plans`. Pengaman pintu (`lib/mcp/guard.ts`, sesudah `authenticateMcp`): saklar darurat `mcp_settings` (Administrator Sistem, Log
   Akses), batas per menit, tanpa kiriman bertumpuk, batas ukuran & waktu — gagal baca = ditolak. **Tidak pernah** lewat
   Claude: rating 360°, KPI (tulis), persetujuan, rilis, finalisasi, bobot, periode, hak akses, Laporan Pelanggaran; jangan menulis
   `final_reports` dari MCP. **Semua pegawai aktif internal otomatis boleh** (pemilik 2026-12-29 — memberi akses per orang menambah pekerjaan HRD):
-  tanpa baris `mcp_access` = boleh, hanya baca; HRD penuh hanya bisa **memblokir** (`blocked_at`, 0076). Menyambungkan **wajib login ulang** sandi
+  tanpa baris `mcp_access` = boleh, hanya baca; Administrator Sistem hanya bisa **memblokir** (`blocked_at`, 0076). Menyambungkan **wajib login ulang** sandi
   atau Google (`isFreshLogin`, ≤ 10 menit, halaman persetujuan + `decideConsent` tetap ditampilkan; pemilik 2026-12-22 & 2026-12-29) — jangan dilonggarkan.
   Rencana: semua pegawai menyambung lewat **website induk** (satu konektor MCP untuk semua aplikasi Infarm); sambungan langsung dari Claude Pro ditutup
   setelah website induk siap. HRD Admin (pemilik 2026-12-30): tetap satu konektor; alat muncul per bagian HRD yang dipegang (Laporan → juga

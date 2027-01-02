@@ -5,7 +5,7 @@ import { appBaseUrl } from '@/lib/app-url';
 import { z } from 'zod';
 import { createClient, createAdminClient } from '@/lib/supabase/server';
 import { fetchAllPaged } from '@/lib/supabase/paginate';
-import { canSection } from '@/lib/auth/roles';
+import { canSection, withoutAppAdmin } from '@/lib/auth/roles';
 import { logHrdAction } from '@/lib/audit/log';
 import { finalLockError } from '@/lib/final-lock';
 import { randomBytes } from 'crypto';
@@ -229,8 +229,8 @@ export async function sendOnboarding(employeeId: string): Promise<Result> {
   const { data: ap } = await supabase.from('periods').select('id, label').eq('status', 'active').limit(1).maybeSingle();
   if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
 
-  const { data: emp } = await supabase.from('employees').select('name, role, is_hrd_admin, is_coordinator, is_active').eq('id', employeeId).maybeSingle();
-  if (!emp) return { ok: false, error: 'Pegawai tidak ditemukan' };
+  const { data: emp } = await supabase.from('employees').select('name, role, is_hrd_admin, is_coordinator, is_active, hrd_sections').eq('id', employeeId).maybeSingle();
+  if (!emp || !withoutAppAdmin([emp]).length) return { ok: false, error: 'Pegawai tidak ditemukan' };
   // Pegawai nonaktif: jangan reset sandi & kirim undangan (akun terkunci, di luar siklus).
   if (!emp.is_active) return { ok: false, error: 'Pegawai berstatus nonaktif — undangan tidak dikirim.' };
 
@@ -286,8 +286,8 @@ export async function massOnboarding(): Promise<Result> {
   const { data: ap } = await supabase.from('periods').select('id, label').eq('status', 'active').limit(1).maybeSingle();
   if (!ap) return { ok: false, error: 'Tidak ada periode aktif' };
 
-  const { data: emps } = await supabase.from('employees').select('id, name, role, is_hrd_admin, is_coordinator').eq('is_active', true);
-  const list = emps ?? [];
+  const { data: emps } = await supabase.from('employees').select('id, name, role, is_hrd_admin, is_coordinator, hrd_sections').eq('is_active', true);
+  const list = withoutAppAdmin(emps); // undangan menyetel sandi baru; Administrator Sistem hanya lewat Google
   const nameById = new Map(list.map((e) => [e.id, e.name]));
   const pending = await pendingByAssessor(supabase, ap.id);
 

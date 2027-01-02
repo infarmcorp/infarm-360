@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
-import { canAdmin } from '@/lib/auth/roles';
+import { canAdmin, isAppAdmin } from '@/lib/auth/roles';
 import { getTodos } from '@/lib/todos/compute';
 import { direksiReach, kpiHandled } from '@/lib/team-reach';
 import { AppShell, type Role } from './app-shell';
@@ -40,6 +40,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const jar = await cookies();
   const hrdMode = jar.get('hrd_mode')?.value === 'admin' ? 'admin' : 'spv';
   // Sidebar desktop ditutup? (cookie diset AppShell saat tombol ☰ ditekan) — dibaca di server agar tak berkedip.
+  // Administrator Sistem (0078) tak punya posisi pegawai → selalu Mode Admin; cookie dipasang di route itu.
+  if (isAppAdmin(emp) && hrdMode !== 'admin') redirect('/auth/mode-admin');
   const sidebarCollapsed = jar.get('sidebar_collapsed')?.value === '1';
 
   // Direksi: menu Input KPI hanya selama ada pegawai tanpa koordinator/SPV/manager. Gagal baca → menu tak tampil.

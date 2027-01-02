@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { Network, Wrench, Map as MapIcon, ArrowRight, Check, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { fetchAllPaged } from '@/lib/supabase/paginate';
-import { canSection } from '@/lib/auth/roles';
+import { canSection, withoutAppAdmin } from '@/lib/auth/roles';
 import { MappingForm } from './mapping-form';
 import { ReviewButton } from './review-button';
 import { MappingImport } from './mapping-import';
@@ -86,8 +86,8 @@ export default async function PemetaanPage({
 async function PemetaanTab({ supabase, periodId }: { supabase: Awaited<ReturnType<typeof createClient>>; periodId: string }) {
   // Hanya pegawai AKTIF yang boleh masuk pemetaan baru (dropdown + roster pratinjau impor) →
   // pegawai nonaktif tak muncul & namanya di Excel akan ditandai "tidak dikenal/dilewati".
-  const { data: emps } = await supabase.from('employees').select('id, emp_code, name, dept, is_external').eq('is_active', true).order('emp_code');
-  const employees = emps ?? [];
+  const { data: emps } = await supabase.from('employees').select('id, emp_code, name, dept, is_external, hrd_sections').eq('is_active', true).order('emp_code');
+  const employees = withoutAppAdmin(emps).map(({ hrd_sections: _unused, ...e }) => { void _unused; return e; });
   const empById = new Map(employees.map((e) => [e.id, e]));
   // Periode lain (untuk fitur "Salin Pemetaan"), terbaru dulu.
   const { data: otherPeriods } = await supabase
